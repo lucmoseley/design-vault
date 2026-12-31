@@ -1,4 +1,3 @@
-import importlib.util
 import json
 import os
 import subprocess
@@ -14,9 +13,11 @@ HERE = os.path.dirname(__file__)
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "video-sheet.py"
 )
-spec = importlib.util.spec_from_file_location("video_sheet", SCRIPT)
-sheet = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sheet)
+SCRIPTS = os.path.dirname(SCRIPT)
+sys.path.insert(0, SCRIPTS)
+import siblings  # noqa: E402
+
+sheet = siblings.load(SCRIPTS, os.path.basename(SCRIPT))
 
 FPS, FRAMES, CUT = 30, 60, 30
 RED_STEP = 4

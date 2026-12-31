@@ -3,10 +3,12 @@
 
 USAGE
   python3 check-frames.py last <url or file> --at SELECTOR --asset SVG [--asset SVG]
-        --out DIR [--background CSS] [--margin PX] [--wait SEL] [--timeout MS]
+        --out DIR [--background CSS] [--margin PX] [--wait SEL]
+        [--date YYYY-MM-DD] [--timeout MS]
         [--viewport WxH]
   python3 check-frames.py hash <url or file> --out DIR [--times MS,MS,…]
-        [--scale N] [--save FILE | --check FILE] [--wait SEL] [--timeout MS]
+        [--scale N] [--save FILE | --check FILE] [--wait SEL]
+        [--date YYYY-MM-DD] [--timeout MS]
         [--viewport WxH]
 
 `last`: the last frame of a build is the asset's own end frame. At device scale
@@ -30,9 +32,9 @@ backwards through them all, and fails a frame whose two renders differ. Key
 frames default to every keyframe's time, every animation's start and end, and
 time zero; --times names them in ms, `end` for the last. --save FILE stores
 each frame's SHA-256; --check FILE renders the frames FILE names, at its
-viewport and scale, and fails each whose hash changed. It writes
-DIR/frame-<ms>.png. A hash is of the PNG Chromium encodes, so a frame can
-change with the browser; --check names a browser change.
+viewport and scale and on its day, and fails each whose hash changed. It
+writes DIR/frame-<ms>.png. A hash is of the PNG Chromium encodes, so a frame
+can change with the browser; --check names a browser change.
 
 Both modes read the Web Animations API animations the page has made once it has
 loaded, its fonts are ready, --wait has matched and no new one has started for
@@ -74,6 +76,7 @@ crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
 import base64  # noqa: E402
+import datetime  # noqa: E402
 import dataclasses  # noqa: E402
 import hashlib  # noqa: E402
 import json  # noqa: E402
@@ -82,12 +85,12 @@ import xml.etree.ElementTree as ET  # noqa: E402
 
 import siblings  # noqa: E402
 
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
 UnmeasurableError = runner.UnmeasurableError
 
-ANIMATION_NAMES_JS = flow.LABEL_JS + flow.NAMING_JS
+ANIMATION_NAMES_JS = page_reading.LABEL_JS + page_reading.NAMING_JS
 FINISH_ROUNDS = 20  # guess, #501
 QUIET_MS = 500  # guess, #240
 SETTLE_CAP_MS = 5000  # guess, #240
@@ -98,7 +101,7 @@ PREPARE_JS = (
 async ({ quiet, cap, shown, timeline }) => {
   """
     + ANIMATION_NAMES_JS
-    + flow.CSS_PAUSED_JS
+    + page_reading.CSS_PAUSED_JS
     + r"""
   await document.fonts.ready;
   // pause() nulls an animation's startTime: https://www.w3.org/TR/web-animations-1/#pausing-an-animation-section
@@ -175,8 +178,8 @@ SCRIPTED_JS = (
 ({ shown }) => {
   """
     + ANIMATION_NAMES_JS
-    + flow.LOOP_JS
-    + flow.DRAWN_JS
+    + page_reading.LOOP_JS
+    + page_reading.DRAWN_JS
     + r"""
   const f = window.__flow;
   f.scan();
@@ -415,7 +418,7 @@ def open_page(browser, load, scale, *, device=None, timeline=None):
         browser, viewport=load.viewport, device_scale_factor=scale, **(device or {})
     )
     context.set_default_timeout(load.timeout)
-    context.add_init_script(flow.COLLECTOR_JS)
+    context.add_init_script(page_reading.COLLECTOR_JS)
     page = context.new_page()
     page.goto(load.url, wait_until="load")
     if load.wait:
@@ -425,14 +428,14 @@ def open_page(browser, load, scale, *, device=None, timeline=None):
         {
             "quiet": QUIET_MS,
             "cap": SETTLE_CAP_MS,
-            "shown": flow.NAMES_SHOWN,
+            "shown": page_reading.NAMES_SHOWN,
             "timeline": timeline,
         },
     )
     reasons = prep["reasons"] + page.evaluate(
         SCRIPTED_JS,
         {
-            "shown": flow.NAMES_SHOWN,
+            "shown": page_reading.NAMES_SHOWN,
         },
     )
     reasons += conditions.failed_faces(page)
@@ -468,7 +471,7 @@ def refuse_chain(page):
     if found["chained"]:
         raise UnmeasurableError(
             [
-                f"starts animations when others finish ({flow.animation_names(found['chained'])}), "
+                f"starts animations when others finish ({page_reading.animation_names(found['chained'])}), "
                 "so a seek draws its build only to where the first link ends; start every link "
                 "when the page loads, held back by its delay"
             ]
@@ -490,7 +493,7 @@ def timer_reason(timer):
 def late_error(found):
     return UnmeasurableError(
         [
-            f"starts animations after its frames were read ({flow.animation_names(found)}), "
+            f"starts animations after its frames were read ({page_reading.animation_names(found)}), "
             "so a seek cannot fix its frames; make them when the page loads, or pass --wait"
         ]
     )
@@ -529,7 +532,7 @@ def check_last(browser, blank, load, assets, *, at):
         if end["late"]:
             raise UnmeasurableError(
                 [
-                    f"keeps starting animations as its build ends ({flow.animation_names(end['late'])}), "
+                    f"keeps starting animations as its build ends ({page_reading.animation_names(end['late'])}), "
                     "so it has no last frame"
                 ]
             )
@@ -603,7 +606,7 @@ def check_hash(browser, blank, load, *, at):
             ]
             if moved:
                 note = (
-                    f"this load started animations away from the file's moments ({flow.listed(moved)}); "
+                    f"this load started animations away from the file's moments ({page_reading.listed(moved)}); "
                     "every frame is drawn at the file's, so a start the page moved shows only here"
                 )
     times = [f["ms"] for f in stored["frames"]] if stored else key_times(prep, at.times)
@@ -639,6 +642,7 @@ def check_hash(browser, blank, load, *, at):
         "page": load.url,
         "viewport": load.viewport,
         "scale": scale,
+        "date": at.shown.isoformat(),
         "browser": browser.version,
         "end_ms": prep["end"],
         "timeline": timeline,
@@ -685,7 +689,7 @@ def report_last(at, assets, results):
     held = results[0]["held"]
     if held and any(r.get("count") != 0 for r in results):
         lines.append(
-            f"{len(held)} animation(s) still hold their end state ({flow.listed(held)}). "
+            f"{len(held)} animation(s) still hold their end state ({page_reading.listed(held)}). "
             "Chrome draws an element an animation still holds on a layer of its own, with different edges: "
             "where the shapes are right, cancel every animation as the build ends and set each end state in "
             "the element's own style (not by commitStyles(), which can commit a fade's start at its exact end)."
@@ -754,6 +758,7 @@ def parse(argv):
             "--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS"
         )
         s.add_argument("--viewport", default=conditions.DESKTOP, metavar="WxH")
+        conditions.add_date(s)
     last.add_argument(
         "--at",
         required=True,
@@ -815,10 +820,15 @@ def parse(argv):
                         for s in at.stored.get("timeline") or []
                     )
                 )
+                saved = at.stored.get("date")
+                saved_day = saved and datetime.date.fromisoformat(saved)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 p.error(f"--check {at.check} is not a file of saved hashes: {exc}")
             if not ok:
                 p.error(f"--check {at.check} is not a file of saved hashes")
+            if at.date and saved_day:
+                p.error("--check shows the page on the day its file names; drop --date")
+            at.date = saved_day or at.date
         at.times = [t.strip() for t in at.times.split(",")] if at.times else None
         try:
             at.times = at.times and [
@@ -839,7 +849,7 @@ HASH_ARGS = ["--disable-threaded-animation"]
 
 
 def run(at, assets):
-    with runner.chromium(HASH_ARGS if at.mode == "hash" else []) as browser:
+    with conditions.chromium(at, HASH_ARGS if at.mode == "hash" else []) as browser:
         blank = browser.new_page()
         load = Load(at.url, at.viewport_size, at.timeout, at.wait)
         if at.mode == "last":
@@ -873,8 +883,10 @@ def main(argv):
         return code
     if at.mode == "last":
         print(report_last(at, assets, result))
+        print(conditions.shown_line(at))
         return 1 if any(r.get("count") != 0 for r in result) else 0
     print(report_hash(at, result))
+    print(conditions.shown_line(at))
     return 1 if result["unstable"] or result["changed"] else 0
 
 

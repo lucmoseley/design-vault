@@ -248,9 +248,12 @@ def shoot(page, html, out):
 
     width, height = page["viewport"]
     page_shot = siblings.load(str(SCRIPTS), "page-shot.py")
+    page_runner = siblings.load(str(SCRIPTS), "runner.py")
     out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(args=["--allow-file-access-from-files"])
+        browser = pw.chromium.launch(
+            args=["--allow-file-access-from-files", *page_runner.HINTING_ARGS]
+        )
         tab = browser.new_page(viewport={"width": width, "height": height})
         if page.get("clock"):
             tab.clock.set_fixed_time(page["clock"])
@@ -471,7 +474,7 @@ def plain_prompt(shots, kind="web page", it="page"):
 
 def run_critic(job):
     critic, page, folder = job.critic, job.page, job.folder
-    if (folder / "result.json").exists():
+    if runner.is_stored(folder, CRITIC_MODEL):
         return True
     prompt = prompt_of(critic)
     fill(folder, page, *(["parts.txt"] if "parts.txt" in prompt else []))
@@ -556,12 +559,15 @@ def blind(folder, name, rows, *, seed):
     order = list(rows)
     random.Random(seed).shuffle(order)
     mapping = {f"{name[0]}{i}": r["src"] for i, r in enumerate(order, 1)}
+    said = {r["src"]: {k: v for k, v in r.items() if k != "src"} for r in rows}
     if ids.exists():
-        if set(load_json(ids).values()) != set(mapping.values()):
+        then = load_json(ids)
+        shown = load_json(folder / f"{name}.json")
+        if said != {then[r.pop("id")]: r for r in shown}:
             raise SystemExit(
                 f"{folder} scored other {name}: give this test its own RECALL_WORK"
             )
-        return load_json(ids)
+        return then
     folder.mkdir(parents=True, exist_ok=True)
     dump(ids, mapping)
     shown = [

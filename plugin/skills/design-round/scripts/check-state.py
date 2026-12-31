@@ -5,7 +5,8 @@ passing of time, and answers the rule records about what each state shows.
 
 USAGE
   python3 check-state.py <page> --out DIR [--parts FILE] [--part NAME=SELECTOR]…
-        [--handover SELECTOR]… [--table FILE] [--timeout MS]
+        [--handover SELECTOR]… [--table FILE]
+        [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
 
 The page is a URL or a local HTML file. Every check opens it afresh at the
 desktop viewport, under any condition its rule names (no hover, right to
@@ -33,19 +34,28 @@ starting with # are skipped.
   click-opens     every overlay a navigation landmark holds opens on a click
                   and on Enter, and nothing hover opens there lacks one
   editable        part NAME: each declared editable value changes its look,
-                  or draws a cue, on hover and on focus
+                  or draws a cue, on hover and on focus; a look is compared as
+                  states compares it
   reflow          shift px <= N: hover, focus and a tab's selection move no
                   text part's box, nor its neighbours', by more than N px
-  states          the computed style of hover, focus and, for buttons and
-                  links, :active differs from rest and from one another; a
-                  disabled control's differs from an enabled one's
+  states          hover, focus and, for buttons and links, :active differ
+                  from rest, :active differs from hover, and a disabled
+                  control differs from an enabled one: in the control's
+                  computed style or, where that is the same, in screenshots of
+                  its box and a margin round it, which take in pseudo-elements
+                  and children; hover is set against the pointer resting beside
+                  the control, nothing beside it drawn, and an endless animation is held at the same
+                  points in both; a control that still moves by itself, or sits
+                  off the screen, is not judged on its screenshots
   inverse         split luminance N: a tooltip or toast a hover or a button
                   draws sits on the other side of luminance N from the page,
                   and its text's luminance crosses N again against it
   default         not WORD, …: the button a dialog focuses, or else its
                   form's Return button, is not named one of the words
   toggle          pressing an aria-pressed button flips it, and its on and
-                  off states differ by more than colour
+                  off states differ by more than colour, in the button, what it
+                  holds or their ::before and ::after, a part there painted or
+                  moved counting
   release         undone by WORDS: pressing a button or link down, before
                   release, acts on nothing (no markup change, submit, window
                   or page load) that sliding off it and releasing leaves in
@@ -158,8 +168,9 @@ earlier run's is deleted.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not load in time
-/ 5 the browser refused the page / 7 a call hung that would never return. Exits
-0 and 1 print on stdout; the rest print on stderr.
+/ 5 the browser refused the page / 6 a web face the page uses never loaded / 7 a
+call hung that would never return. Exits 0, 1 and 6 print on stdout; the rest
+print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -177,6 +188,7 @@ import argparse  # noqa: E402
 import collections  # noqa: E402
 import colorsys  # noqa: E402
 import contextlib  # noqa: E402
+import functools  # noqa: E402
 import io  # noqa: E402
 import math  # noqa: E402
 import re  # noqa: E402
@@ -199,6 +211,8 @@ conditions = siblings.load(HERE, "conditions.py")
 markup = siblings.load(HERE, "check-markup.py")
 probe = siblings.load(HERE, "probe.py")
 sheets = siblings.load(HERE, "sheets.py")
+page_shot = siblings.load(HERE, "page-shot.py")
+progress = siblings.load(HERE, "progress.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -307,6 +321,21 @@ LOOK_PROPS = SHAPE_PROPS + [
     "opacity",
     "filter",
 ]
+MARK_PROPS = SHAPE_PROPS + [
+    "content",
+    "width",
+    "height",
+    "left",
+    "top",
+    "translate",
+    "scale",
+    "rotate",
+]
+# measured, #806: an outset underline changed 0 pixels at 0 px and 180 at 8
+SHOT_MARGIN_PX = 8
+UNSEEN = "it moves by itself or sits off the screen"
+# guess, #806
+CYCLE_PARTS = (0, 0.25, 0.75)
 TARGET_PROPS = [
     "background-color",
     "background-image",
@@ -456,6 +485,7 @@ TAP_JS = r"""
       marked = new WeakSet(all().filter(drawn));
       dialogs0 = new WeakSet(dialogsInView());
     },
+    isMarked: () => !!marked,
     revealed() {
       const fresh = new Set(all().filter((el) => drawn(el) && !marked.has(el)));
       return [...fresh].filter((el) => !fresh.has(el.parentElement));
@@ -679,7 +709,15 @@ def stash_sheets(page):
 
 
 def reload(run, page):
-    page.goto(run.url)
+    from playwright.sync_api import Error as PlaywrightError
+
+    try:
+        page.goto(run.url)
+    except PlaywrightError as exc:
+        if "ERR_ABORTED" not in str(exc):
+            raise
+        expected(exc, "the page was leaving, so it is opened again")
+        page.goto(run.url)
     pointer.settle(page)
 
 
@@ -691,6 +729,22 @@ def gone(page, url0):
     except PlaywrightError as exc:
         expected(exc, "the page has left")
         return True
+
+
+def still_holds(page, js):
+    from playwright.sync_api import Error as PlaywrightError
+
+    try:
+        return page.evaluate(js)
+    except PlaywrightError as exc:
+        if "context was destroyed" not in str(exc):
+            raise
+        expected(exc, "the page has left")
+        return False
+
+
+def left_since_mark(page):
+    return not still_holds(page, "() => !!window.__st?.isMarked()")
 
 
 def rgb(css):
@@ -718,8 +772,10 @@ def undrawn(page, els):
 
 
 def trial(run, page, *, keep=None, before=None, after=None):
+    from playwright.sync_api import Error as PlaywrightError
+
     find = (
-        "(keep) => __st.controls(['button']).filter((b) => b.type !== 'submit' && !b.disabled"
+        "(keep) => __st.controls(['button']).filter((b) => (b.type !== 'submit' || !b.form) && !b.disabled"
         " && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')"
         " && (!keep || b.matches(keep)))"
     )
@@ -737,6 +793,11 @@ def trial(run, page, *, keep=None, before=None, after=None):
             got = after(page, button, drawn) if after else drawn
         except pointer.PointerError as exc:
             expected(exc, "nothing to judge")
+            continue
+        except PlaywrightError as exc:
+            if not left_since_mark(page):
+                raise
+            expected(exc, "the press left the page, so nothing to judge")
             continue
         yield button, at, got
 
@@ -891,6 +952,133 @@ def check_click_opens(run, line, ans):
                 ans.met(line)
 
 
+CLIP_JS = r"""([el, margin]) => {
+  const r = el.getBoundingClientRect();
+  const x = Math.max(0, r.left - margin), y = Math.max(0, r.top - margin);
+  return { x, y, width: Math.min(innerWidth, r.right + margin) - x, height: Math.min(innerHeight, r.bottom + margin) - y };
+}"""
+HOLD_JS = """(el, part) => el.getAnimations({ subtree: true })
+  .filter((a) => a.effect.getComputedTiming().endTime === Infinity)
+  .map((a) => {
+    const { delay, duration } = a.effect.getComputedTiming();
+    a.wasRunning ||= a.playState === "running";
+    a.pause();
+    a.currentTime = delay + duration * part;
+  }).length"""
+RELEASE_JS = """(el) => el.getAnimations({ subtree: true })
+  .filter((a) => a.wasRunning)
+  .forEach((a) => a.play())"""
+BESIDE_JS = """(el) => {
+  const r = el.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  return [[r.left - 2, y], [r.right + 2, y], [x, r.top - 2], [x, r.bottom + 2]].find(([px, py]) => {
+    const hit = document.elementFromPoint(px, py);
+    return hit && hit !== el && hit.contains(el);
+  }) ?? null;
+}"""
+ASIDE_JS = """(el) => {
+  for (let n = el; n.parentElement; n = n.parentElement) {
+    n.parentElement.setAttribute("data-dv-up", "");
+    for (const s of n.parentElement.children) if (s !== n) s.setAttribute("data-dv-aside", "");
+  }
+  if (document.querySelector("[data-dv-sheet]")) return;
+  const sheet = document.head.appendChild(document.createElement("style"));
+  sheet.setAttribute("data-dv-sheet", "");
+  sheet.textContent = `[data-dv-aside] { opacity: 0 !important; transition: none !important }
+    [data-dv-aside], [data-dv-aside] * { pointer-events: none !important }
+    [data-dv-up]::before, [data-dv-up]::after { visibility: hidden !important; transition: none !important }`;
+}"""
+BACK_JS = """() => {
+  document.querySelectorAll("[data-dv-sheet]").forEach((e) => e.remove());
+  ["data-dv-up", "data-dv-aside"].forEach((a) =>
+    document.querySelectorAll(`[${a}]`).forEach((e) => e.removeAttribute(a)));
+}"""
+CENTRE_JS = """(el) => el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" })"""
+ENABLE_JS = """(el) => {
+  const was = [el.disabled, el.getAttribute("aria-disabled")];
+  el.disabled = false;
+  el.removeAttribute("aria-disabled");
+  return was;
+}"""
+DISABLE_JS = """(el, [disabled, aria]) => {
+  if (disabled) el.disabled = true;
+  if (aria !== null) el.setAttribute("aria-disabled", aria);
+}"""
+
+
+@contextlib.contextmanager
+def beside(page, el):
+    at = page.evaluate(BESIDE_JS, el)
+    if at:
+        page.mouse.move(*at)
+    yield
+    pointer.leave(page, el)
+
+
+@contextlib.contextmanager
+def hovered(page, el):
+    pointer.hover(page, el)
+    yield
+    pointer.leave(page, el)
+
+
+@contextlib.contextmanager
+def focused(page, el):
+    page.keyboard.press("Shift")
+    el.focus()
+    pointer.settle(page)
+    yield
+    pointer.blur(page)
+
+
+@contextlib.contextmanager
+def pressed(page, el):
+    pointer.hover(page, el)
+    pointer.press(page, el)
+    yield
+    pointer.leave(page, el)
+    pointer.release(page)
+    pointer.blur(page)
+
+
+@contextlib.contextmanager
+def enabled(page, el):
+    was = page.evaluate(ENABLE_JS, el)
+    pointer.settle(page)
+    yield
+    el.evaluate(DISABLE_JS, was)
+
+
+def _drawn_alike(page, el, one, other):
+    el.evaluate(CENTRE_JS)
+    clip = page.evaluate(CLIP_JS, [el, SHOT_MARGIN_PX])
+    if clip["width"] <= 0 or clip["height"] <= 0:
+        return None
+
+    def settled_shot():
+        pointer.settle(page)
+        el.evaluate(ASIDE_JS)
+        return page_shot.shot(page, clip=clip)
+
+    def frames(state):
+        with state():
+            if not el.evaluate(HOLD_JS, CYCLE_PARTS[0]):
+                return [settled_shot()] * len(CYCLE_PARTS)
+            got = []
+            for part in CYCLE_PARTS:
+                el.evaluate(HOLD_JS, part)
+                got.append(settled_shot())
+            return got
+
+    try:
+        first, second = frames(one), frames(other)
+        moved = frames(one) != first  # ruling:R806-1
+    finally:
+        page.evaluate(BACK_JS)
+    el.evaluate(RELEASE_JS)
+    return None if moved else first == second
+
+
 def _differs(page, el, rest, kids):
     return (
         style(page, el) != rest or page.evaluate("(el) => __st.shown(el)", el) != kids
@@ -908,22 +1096,42 @@ def check_editable(run, line, ans):
             at = info(page, el)
             pointer.leave(page, el)
             rest, kids = style(page, el), page.evaluate("(el) => __st.shown(el)", el)
-            pointer.hover(page, el)
-            if not _differs(page, el, rest, kids):
-                ans.miss(line, at, "hover leaves its look as it was")
-            pointer.leave(page, el)
+            with hovered(page, el):
+                same = not _differs(page, el, rest, kids)
+            if same:
+                alike = _drawn_alike(
+                    page,
+                    el,
+                    functools.partial(beside, page, el),
+                    functools.partial(hovered, page, el),
+                )
+                _judge_cue(line, ans, at, state="hover", alike=alike)
             target = page.evaluate_handle("(el) => __st.focusable(el)", el).as_element()
             if target is None:
                 ans.miss(line, at, "nothing in it takes focus")
             else:
                 page.keyboard.press("Shift")
                 own = style(page, target)
-                target.focus()
-                pointer.settle(page)
-                if not (_differs(page, el, rest, kids) or style(page, target) != own):
-                    ans.miss(line, at, "focus leaves its look as it was")
-                pointer.blur(page)
+                with focused(page, target):
+                    same = not (
+                        _differs(page, el, rest, kids) or style(page, target) != own
+                    )
+                if same:
+                    alike = _drawn_alike(
+                        page,
+                        el,
+                        contextlib.nullcontext,
+                        functools.partial(focused, page, target),
+                    )
+                    _judge_cue(line, ans, at, state="focus", alike=alike)
             ans.met(line)
+
+
+def _judge_cue(line, ans, at, *, state, alike):
+    if alike:
+        ans.miss(line, at, f"{state} leaves its look as it was")
+    elif alike is None:
+        ans.unjudged(line, at, f"{state} may change its look: {UNSEEN}")
 
 
 BOX_JS = r"""(el) => {
@@ -973,15 +1181,12 @@ def check_reflow(run, line, ans):
                     line, at, f"hover moves it or its neighbours by {worst:.1f} px"
                 )
             pointer.leave(page, el)
-            page.keyboard.press("Shift")
-            el.focus()
-            pointer.settle(page)
-            worst = _moved(before, page.evaluate(BOX_JS, el), px)
-            if worst:
-                ans.miss(
-                    line, at, f"focus moves it or its neighbours by {worst:.1f} px"
-                )
-            pointer.blur(page)
+            with focused(page, el):
+                worst = _moved(before, page.evaluate(BOX_JS, el), px)
+                if worst:
+                    ans.miss(
+                        line, at, f"focus moves it or its neighbours by {worst:.1f} px"
+                    )
             if page.evaluate(
                 "(el) => el.getAttribute('role') === 'tab' && el.getAttribute('aria-selected') !== 'true'",
                 el,
@@ -1020,51 +1225,73 @@ def check_states(run, line, ans):
                 continue
             rest = style(page, el)
             if disabled:
-                page.evaluate(
-                    "(el) => { el.disabled = false; el.removeAttribute('aria-disabled'); }",
-                    el,
-                )
-                pointer.settle(page)
-                if style(page, el) == rest:
-                    ans.miss(line, at, "its disabled look is its live look")
+                with enabled(page, el):
+                    same = style(page, el) == rest
+                if same:
+                    alike = _drawn_alike(
+                        page,
+                        el,
+                        contextlib.nullcontext,
+                        functools.partial(enabled, page, el),
+                    )
+                    if alike:
+                        ans.miss(line, at, "its disabled look is its live look")
+                    elif alike is None:
+                        ans.unjudged(
+                            line,
+                            at,
+                            f"its disabled look may be its live look: {UNSEEN}",
+                        )
                 reload(run, page)
                 ans.met(line)
                 continue
-            seen = {}
+            states = {
+                "hover": functools.partial(hovered, page, el),
+                "focus": functools.partial(focused, page, el),
+            }
+            if kind != "field":
+                states["press"] = functools.partial(pressed, page, el)
+            pointer_rest = functools.partial(beside, page, el)
+            alike, reached = {}, True
             try:
-                pointer.hover(page, el)
-                seen["hover"] = style(page, el)
-                pointer.leave(page, el)
-                page.keyboard.press("Shift")
-                el.focus()
-                pointer.settle(page)
-                seen["focus"] = style(page, el)
-                pointer.blur(page)
-                if kind != "field":
-                    pointer.hover(page, el)
-                    pointer.press(page, el)
-                    seen["press"] = style(page, el)
-                    pointer.leave(page, el)
-                    pointer.release(page)
-                    pointer.blur(page)
+                seen = {}
+                for name, state in states.items():
+                    with state():
+                        seen[name] = style(page, el)
+                    if seen[name] == rest:
+                        before = (
+                            contextlib.nullcontext if name == "focus" else pointer_rest
+                        )
+                        alike[name] = _drawn_alike(page, el, before, state)
+                if (
+                    "press" in seen
+                    and seen["press"] == seen["hover"]
+                    and alike.get("hover", False) is False
+                    and alike.get("press", False) is False
+                ):
+                    alike["press, as hover"] = _drawn_alike(
+                        page, el, states["hover"], states["press"]
+                    )
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
-                continue
-            same = [k for k, s in seen.items() if s == rest]
-            if (
-                "press" in seen
-                and seen["press"] == seen["hover"]
-                and "hover" not in same
-            ):
-                same.append("press, as hover")
+                reached = False
+            same = [k for k, v in alike.items() if v]
             if same:
                 ans.miss(
                     line, at, f"its {', '.join(same)} state looks as its rest state"
                 )
-            if gone(page, page.url):
-                reload(run, page)
-            ans.met(line)
+            unsure = [k for k, v in alike.items() if v is None]
+            if unsure:
+                ans.unjudged(
+                    line,
+                    at,
+                    f"its {', '.join(unsure)} state may look as its rest state: {UNSEEN}",
+                )
+            if reached:
+                if gone(page, page.url):
+                    reload(run, page)
+                ans.met(line)
 
 
 def _inverse(page, el, lum):
@@ -1150,13 +1377,32 @@ def check_default(run, line, ans):
             _shut(page, ov)
 
 
-SHAPE_JS = r"""([el, props]) => ({
-  pressed: el.getAttribute("aria-pressed"),
-  shape: Object.fromEntries(Object.entries(__st.style(el, props)).map(([k, v]) =>
-    [k, v.replace(/rgba?\([^)]*\)|color\([^)]*\)/g, "")])),
-  text: __st.text(el),
-  shown: __st.shown(el),
-})"""
+SHAPE_JS = r"""([el, props, markProps]) => {
+  const colours = /\b(rgba?|hsla?|hwb|(ok)?lab|(ok)?lch|color)\([^()]*\)/g;
+  const shape = (cs, names) => names.map((p) => cs.getPropertyValue(p).replace(colours, ""));
+  const painted = (cs) => ["background-color", "fill", "stroke"].map((p) =>
+    !/^(none|transparent)?$|[,/]\s*0\)$/.test(cs.getPropertyValue(p)));
+  const pseudo = (e, which) => {
+    const cs = getComputedStyle(e, which);
+    const none = ["none", "normal"].includes(cs.content) || cs.display === "none" ||
+      cs.visibility === "hidden" || cs.opacity === "0";
+    return none ? null : [shape(cs, markProps), painted(cs)];
+  };
+  const held = [...el.querySelectorAll("*")].filter(__st.drawn);
+  const from = el.getBoundingClientRect();
+  const part = (e) => {
+    const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+    return [shape(cs, markProps), painted(cs), [r.x - from.x, r.y - from.y].map(Math.round)];
+  };
+  return {
+    pressed: el.getAttribute("aria-pressed"),
+    shape: shape(getComputedStyle(el), props),
+    text: __st.text(el),
+    shown: __st.shown(el),
+    held: held.map(part),
+    pseudo: [el, ...held].map((e) => [pseudo(e, "::before"), pseudo(e, "::after")]),
+  };
+}"""
 
 
 def check_toggle(run, line, ans):
@@ -1169,7 +1415,8 @@ def check_toggle(run, line, ans):
             try:
                 pointer.leave(page, el)
                 pointer.blur(page)
-                off = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS])
+                el.evaluate(HOLD_JS, 0)
+                off = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS, MARK_PROPS])
                 pointer.click(page, el)
                 pointer.leave(page, el)
                 pointer.blur(page)
@@ -1177,14 +1424,13 @@ def check_toggle(run, line, ans):
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
                 continue
-            on = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS])
+            el.evaluate(HOLD_JS, 0)
+            on = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS, MARK_PROPS])
             if on["pressed"] == off["pressed"]:
                 ans.miss(
                     line, at, f"pressing it leaves aria-pressed at {off['pressed']}"
                 )
-            elif {k: on[k] for k in ("shape", "text", "shown")} == {
-                k: off[k] for k in ("shape", "text", "shown")
-            }:
+            elif {**on, "pressed": None} == {**off, "pressed": None}:
                 ans.miss(line, at, "its on and off states differ only in colour")
             pointer.click(page, el)
             ans.met(line)
@@ -1965,6 +2211,7 @@ def check_visited(run, line, ans):
             return
         try:
             guard(context, run.url)
+            runner.set_date(context, run.browser)
             context.add_init_script(pointer.WATCH_JS)
             context.add_init_script(TAP_JS)
             page = context.new_page()
@@ -3026,12 +3273,16 @@ def check_toast(run, line, ans):
                 ).as_element()
                 if action is not None:
                     page.wait_for_timeout(ms)
-                    if not drawn(page, t):
+                    left = left_since_mark(page)
+                    if left or not drawn(page, t):
                         ans.miss(
                             line,
                             where,
                             f"it holds an action, yet goes within {ms:.0f} ms, before it is dismissed",
                         )
+                    if left:
+                        ans.met(line)
+                        break
                     if not page.evaluate(
                         "([t, a]) => __st.controls(['button', 'link']).some((c) => !t.contains(c) && __st.nameOf(c) === __st.nameOf(a))",
                         [t, action],
@@ -3042,18 +3293,6 @@ def check_toast(run, line, ans):
                             "its action is offered nowhere else on the page",
                         )
                 ans.met(line)
-
-
-def _dialog_opened(page):
-    from playwright.sync_api import Error as PlaywrightError
-
-    try:
-        return page.evaluate("() => __st.dialogOpened()")
-    except PlaywrightError as exc:
-        if "context was destroyed" not in str(exc):
-            raise
-        expected(exc, "the page is leaving")
-        return False
 
 
 def _kept_from_its_site(run, page, href, *, asked, tabs, url0):
@@ -3090,7 +3329,7 @@ def _kept_from_its_site(run, page, href, *, asked, tabs, url0):
                 except PlaywrightTimeoutError as exc:
                     expected(exc, "the page reached is read")
                 return None if arrived() else f"it goes to {first} first, not to {href}"
-            if _dialog_opened(page):
+            if still_holds(page, "() => __st.dialogOpened()"):
                 return "leaving the site opens a warning dialog"
         if time.monotonic() >= end:
             return f"it goes to {page.url} first, not to {href}"
@@ -3207,7 +3446,11 @@ def _timed(run, run_for, press=None, then=0, *, stops=()):
     docs, shown = collections.defaultdict(lambda: {"leaving": {}}), None
     source = {}
     with conditions.open_page(
-        run.browser, "about:blank", viewport=VIEWPORT, timeout=run.timeout
+        run.browser,
+        "about:blank",
+        viewport=VIEWPORT,
+        timeout=run.timeout,
+        steps_clock=True,
     ) as page:
 
         def heard(src, told):
@@ -3270,7 +3513,7 @@ def _timed(run, run_for, press=None, then=0, *, stops=()):
         page.context.expose_binding("__stTime", heard)
         page.context.add_init_script(TIME_JS)
         guard(page.context, run.url)
-        page.clock.install()
+        page.clock.install(time=runner.start_time(run.browser))
         page.on("request", redirected)
         page.on("download", downloaded)
         page.goto(run.url)
@@ -3359,16 +3602,26 @@ def check_time_limit(run, line, ans):
 RUNS = {name: globals()["check_" + name.replace("-", "_")] for name in CHECKS}
 
 
-def findings(run, table):
+def _answers(table):
+    return rule_table.Answers(table, "where", "fault", review=True)
+
+
+def judge(run, table, line):
     from playwright.sync_api import Error as PlaywrightError
 
-    ans = rule_table.Answers(table, "where", "fault", review=True)
-    for line in table:
-        try:
-            RUNS[line.check](run, line, ans)
-        except (PlaywrightError, form.FormError, overlay.OverlayError) as exc:
-            fail_open(exc, f"{line.check} is said as not judged")
-            ans.unjudged(line, None, f"the check stopped: {runner.first_line(exc)}")
+    ans = _answers(table)
+    try:
+        RUNS[line.check](run, line, ans)
+    except (PlaywrightError, form.FormError, overlay.OverlayError) as exc:
+        fail_open(exc, f"{line.check} is said as not judged")
+        ans.unjudged(line, None, f"the check stopped: {runner.first_line(exc)}")
+    return ans
+
+
+def gathered(table, judged):
+    ans = _answers(table)
+    for one in judged:
+        ans.absorb(one)
     return ans.done()
 
 
@@ -3419,6 +3672,8 @@ def parse_args(argv):
         metavar="MS",
         help="for each load, and for a link to reach the site it leaves for",
     )
+    runner.jobs_argument(p, "check the records")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.parts, at.absent = {}, {}
     if at.declaration:
@@ -3450,22 +3705,42 @@ def main(argv):
     when, json_path = answers_file.start(at.out, "state.json")
 
     def work():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             with conditions.open_page(
                 browser, at.url, viewport=VIEWPORT, timeout=at.timeout
-            ):
-                pass
-            run = Run(
-                browser,
-                at.url,
-                parts=at.parts,
-                absent=at.absent,
-                handover=at.handover,
-                timeout=at.timeout,
-            )
-            return findings(run, at.lines)
+            ) as page:
+                pointer.settle(page)
+                conditions.refuse_failed_faces(page)
 
-    found, code = runner.run_browser(work, at.timeout, at.url)
+            def share(own, lines, step):
+                run = Run(
+                    own,
+                    at.url,
+                    parts=at.parts,
+                    absent=at.absent,
+                    handover=at.handover,
+                    timeout=at.timeout,
+                )
+                judged = []
+                for line in lines:
+                    judged.append(judge(run, at.lines, line))
+                    step()
+                return judged
+
+            return gathered(
+                at.lines,
+                runner.spread_records(
+                    browser,
+                    at.lines,
+                    share,
+                    jobs=at.jobs,
+                    tick=progress.Progress("state").tick,
+                ),
+            )
+
+    found, code = runner.run_browser(
+        work, at.timeout, at.url, conditions.cannot_check(at.url)
+    )
     if code:
         return code
     answers_file.write(
@@ -3476,6 +3751,7 @@ def main(argv):
         findings=found,
     )
     print(report(at.url, found))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

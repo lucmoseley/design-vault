@@ -14,7 +14,7 @@ div { width: 40px; height: 40px; background: #333 }
 <div id="box"></div>
 <div id="a1"></div><div id="a2"></div><div id="c1"></div><div id="c2"></div><div id="late"></div>
 <script>
-const MS = 400, LEFT = 5, GAP = 170, LONG = 700;
+const MS = 200, LEFT = 5, GAP = 100, LONG = 350;
 const byAnimate = (prop, from, to) => (el) =>
   el.animate([{ [prop]: from }, { [prop]: to }], { duration: MS, delay: LEFT - MS });
 const byCss = (name) => (el) => { el.style.animation = `${name} ${MS}ms linear ${LEFT - MS}ms`; };

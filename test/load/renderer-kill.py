@@ -1,21 +1,20 @@
 """Run by hand, never by the gate:
-    python3 test/load/renderer-kill.py [runs=30] [busy=16]
+    python3 test/load/renderer-kill.py [runs=54] [busy=16]
 
-Runs the runner's renderer-killed-at-start case, new_page on a browser holding each renderer at its start, through check-overlay-shot.py's
-loop(), SIGTERMing each renderer as /proc first shows it, every KILL_POLL_S. Each run's outcome is its exit and,
-for an exit 7, the route: "waited", the watch's, or "raised", new_page raising once its renderer died. Runs
-other than "7 waited" are printed.
+Opens a page through runner.py and drives it, killing every renderer 0 to 300 ms after the first one starts, by
+SIGKILL and SIGTERM in turn, through check-overlay-shot.py's loop(). A run may end "7" or "survived", the page moving
+to a new renderer; any other exit, "waited", the runner's watch ending the call, or "hung", is printed and fails.
 """
 
 import contextlib
 import importlib.util
-import io
+import itertools
 import os
-import re
 import signal
+import subprocess
 import sys
 import threading
-from unittest import mock
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -28,7 +27,6 @@ def load(name, path):
     return module
 
 
-shot = load("check_overlay_shot", os.path.join(HERE, "check-overlay-shot.py"))
 RUNNER = os.path.join(
     HERE, "..", "..", "plugin", "skills", "design-round", "scripts", "runner.py"
 )
@@ -39,40 +37,69 @@ import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, "runner.py")
 
-# guess, #472
-KILL_POLL_S = 0.001
+DELAYS_MS = (0, 2, 5, 10, 20, 40, 80, 150, 300)  # guess, #984
+SIGNALS = (signal.SIGKILL, signal.SIGTERM)
+RUNS, ROUNDS = 54, 4  # guess, #984
+POLL_S = 0.001  # guess, #472
+HUNG_S = 2 * runner.UNANSWERED_S  # guess, #984
+WAITED = f"waited {runner.UNANSWERED_S} s"
+DRAWN_JS = "document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(1)))))"
 
 
-def run():
-    stop = threading.Event()
+def renderers():
+    return [
+        pid
+        for pid in proc_tree.descendants(os.getpid())
+        if "--type=renderer" in proc_tree.process_args(pid)
+    ]
 
+
+def one(delay_ms, sig):
     def kill():
-        while not stop.wait(KILL_POLL_S):
-            for pid in proc_tree.descendants(os.getpid()):
-                if "--type=renderer" in proc_tree.process_args(pid):
-                    with contextlib.suppress(ProcessLookupError):
-                        os.kill(pid, signal.SIGTERM)
+        while not renderers():
+            time.sleep(POLL_S)
+        time.sleep(delay_ms / 1000)
+        for pid in renderers():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, sig)
 
     def work():
-        with runner.chromium(["--renderer-startup-dialog"]) as browser:
-            browser.new_context().new_page()
+        with runner.chromium() as browser:
+            threading.Thread(target=kill, daemon=True).start()
+            page = runner.new_context(browser).new_page()
+            page.goto("data:text/html,<h1>hi")
+            for n in range(ROUNDS):
+                page.evaluate(DRAWN_JS)
+                page.set_viewport_size({"width": 500 + n, "height": 900})
+                page.screenshot()
 
-    killer = threading.Thread(target=kill, daemon=True)
-    err = io.StringIO()
-    with mock.patch.multiple(runner, RENDERER_GONE_S=1, UNANSWERED_S=1):
-        killer.start()
-        with contextlib.redirect_stderr(err):
-            _, code = runner.run_browser(work, runner.LOAD_TIMEOUT_MS)
-    stop.set()
-    killer.join()
-    print(err.getvalue())
-    route = re.search(r"^\S+ at \S+ (waited|raised)\b", err.getvalue())
-    return f"{code} {route[1]}" if route else str(code)
+    return runner.run_browser(work, runner.LOAD_TIMEOUT_MS)[1] or 0
 
 
-def main(runs=shot.RUNS, busy=shot.BUSY):
-    return shot.loop(run, "7 waited", runs, busy)
+def main(runs=RUNS, busy=None):
+    shot = load("check_overlay_shot", os.path.join(HERE, "check-overlay-shot.py"))
+    cases = itertools.cycle(itertools.product(DELAYS_MS, SIGNALS))
+
+    def run():
+        delay_ms, sig = next(cases)
+        argv = [sys.executable, __file__, "--one", str(delay_ms), str(int(sig))]
+        env = {**os.environ, "DESIGN_VAULT_NO_BROWSER_WAIT": "1"}
+        try:
+            done = subprocess.run(
+                argv, capture_output=True, text=True, timeout=HUNG_S, env=env
+            )
+        except subprocess.TimeoutExpired:
+            print(f"{sig.name} at {delay_ms} ms")
+            return "hung"
+        print(f"{sig.name} at {delay_ms} ms: {done.stderr}")
+        if WAITED in done.stderr:
+            return "waited"
+        return "survived" if done.returncode == 0 else str(done.returncode)
+
+    return shot.loop(run, {"7", "survived"}, runs, shot.BUSY if busy is None else busy)
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--one"]:
+        sys.exit(one(int(sys.argv[2]), int(sys.argv[3])))
     sys.exit(main(*(int(a) for a in sys.argv[1:3])))

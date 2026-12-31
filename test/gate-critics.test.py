@@ -1,5 +1,4 @@
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -16,16 +15,16 @@ RULES = VAULT / "plugin/skills/design-critique/rules"
 VERSION = "2.1.358 (Claude Code)"
 NAME = "v1-arches"
 WORK = pathlib.Path(tempfile.mkdtemp())
-sys.path.insert(0, str(VAULT))
+SIBLINGS = VAULT / "plugin/skills/design-round/scripts/siblings.py"
+sys.path[:0] = [str(VAULT), str(SIBLINGS.parent)]
+import siblings  # noqa: E402
 
 with mock.patch.dict(os.environ, {"PLAIN_CRITIC_WORK": str(WORK)}):
-    spec = importlib.util.spec_from_file_location(
-        "gate_critics", VAULT / "gate-critics.py"
-    )
-    gate_critics = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gate_critics)
+    gate_critics = siblings.load(str(VAULT), "gate-critics.py")
     import gate_inputs
     import gate_needs
+
+READER = "claude-sonnet-5-6"
 
 
 def tearDownModule():
@@ -48,14 +47,14 @@ GIVEN = {
     "brief_delta": None,
     "motion_kinds": None,
     "copy_bans": None,
-    "project_rules": [],
+    "project_rules": ["rules.md"],
     "examples": "examples.txt",
     "pages": {NAME: "page.html"},
     "not_made": {},
     "by_hand": [],
-    "direction_cards": {},
+    "date": None,
 }
-LOOK = """1. vault.colour-look: is colour never the only cue?
+LOOK = """1. manta.cue: is colour never the only cue?
    Applies to: every candidate
 2. vault.focus-colour (one-step-up): is the focus shown?
    Applies to: every candidate
@@ -66,14 +65,9 @@ SIGN_IN = """3. vault.sign-in: can it be signed in to?
 PARTS = """4. vault.affordance: does each part look as it acts?
    Applies to: every candidate
 """
-STYLES = """5. vault.text-style-count: is every style on the scale?
-   Applies to: every candidate
-"""
-MOVES = """6. vault.flow-look: does it flow?
-   Applies to: every motion
-"""
+DEALT = '1. The founder rejected: "too loud" — a\n2. The founder kept: "calm" — b\n'
 YES = {"answer": "Yes", "evidence": "the header, every window"}
-PAIR = {"vault.colour-look": YES, "vault.focus-colour": YES}
+PAIR = {"manta.cue": YES, "vault.focus-colour": YES}
 
 
 def said(answers, clashes=()):
@@ -88,12 +82,13 @@ class Round(unittest.TestCase):
         self.folder = pathlib.Path(self.tmp.name) / "r2"
         self.counts = dict.fromkeys(gate_needs.BY_HAND_WHERE_COUNTED.values(), 0)
         self.states = True
+        self.dates = []
         self.write("gate/plain-round.json", PLAIN)
         self.write("gate/gate-round.json", GIVEN)
         self.write("gate/look-1.txt", LOOK)
         self.write("brief.md", "the brief")
-        dealt = "".join(f"## Critic {c}\n\nexample for {c}\n\n" for c in "abcde")
-        self.write("examples.txt", dealt)
+        self.write("rules.md", "the scale")
+        self.write("examples.txt", DEALT)
         self.write("page.html", "<p>page</p>")
         self.write(f"{NAME}/shots/art.png", "art")
 
@@ -105,7 +100,8 @@ class Round(unittest.TestCase):
     def read(self, name):
         return json.loads((self.folder / name).read_text())
 
-    def facts(self, folder, name, page, end):
+    def facts(self, folder, name, page, end, *, date=None):
+        self.dates.append(date)
         self.write(f"{name}/facts{end}/markup.txt", "Tables: none")
         if self.states:
             self.write(f"{name}/facts{end}/states-1.png", "states")
@@ -162,13 +158,6 @@ class Refused(Round):
         )
         self.assertFalse((told.parent / "facts").exists())
 
-    def test_the_type_scale_question_needs_the_projects_rules(self):
-        self.write("gate/look-1.txt", STYLES)
-        self.assertIn("needs project-rules.md", self.call(said({}), code=1))
-        self.write("rules.md", "the scale")
-        self.write("gate/gate-round.json", GIVEN | {"project_rules": ["rules.md"]})
-        self.call(said({NAME: {"vault.text-style-count": YES}}))
-
     def test_a_round_file_missing_a_field_or_naming_no_such_file_is_refused(self):
         part = {k: v for k, v in GIVEN.items() if k != "copy_bans"}
         self.write("gate/gate-round.json", part)
@@ -204,13 +193,19 @@ class Refused(Round):
         told = self.call(said({NAME: PAIR}, clashes), code=1)
         self.assertIn("['clash 1', 'clash 2', 'clash 3']", told)
         two = {"answer": "yes", "evidence": "one\ntwo"}
-        told = self.call(said({NAME: PAIR | {"vault.colour-look": two}}), code=1)
+        told = self.call(said({NAME: PAIR | {"manta.cue": two}}), code=1)
         self.assertIn("critic a failed", told)
 
     def test_a_projects_own_question_needs_its_rules(self):
         self.write("gate/look-1.txt", "7. mmm-infra.task-first: is the task first?\n")
+        self.write("gate/gate-round.json", GIVEN | {"project_rules": []})
         told = self.call(said({}), code=1)
         self.assertIn("mmm-infra.task-first needs project-rules.md", told)
+
+    def test_the_facts_are_made_on_the_rounds_date_928(self):
+        self.write("gate/gate-round.json", GIVEN | {"date": "2026-12-20"})
+        self.call(said({NAME: PAIR}))
+        self.assertEqual(self.dates, ["2026-12-20"])
 
     def test_a_page_the_facts_script_cannot_read_stops_the_run(self):
         self.write("gate/gate-round.json", GIVEN | {"pages": {NAME: "gone.html"}})
@@ -222,7 +217,13 @@ class Refused(Round):
 
 
 class Run(Round):
-    def test_one_critic_gets_what_its_questions_need_and_the_first_set_of_examples(
+    def test_an_empty_deal_gives_the_critic_no_examples_file(self):
+        self.write("examples.txt", "")
+        self.call(said({NAME: PAIR}))
+        folder = pathlib.Path(self.calls()[0]["cwd"])
+        self.assertFalse((folder / "examples.md").exists())
+
+    def test_one_critic_gets_what_its_questions_need_and_the_examples_as_dealt(
         self,
     ):
         self.call(said({NAME: PAIR}))
@@ -238,17 +239,17 @@ class Run(Round):
                 "brief.md",
                 "stand-ins.md",
                 "examples.md",
+                "project-rules.md",
                 f"{NAME}/shots/01-art.png",
                 f"{NAME}/facts/states-1.png",
                 f"{NAME}/facts/markup.txt",
             },
         )
-        dealt = {(f / "examples.md").read_text().strip() for f in folders}
-        self.assertEqual(dealt, {"example for a"})
+        self.assertEqual((folders[0] / "examples.md").read_text(), DEALT)
         for flag in ("--restricted", "--safe-mode", "--strict-mcp-config"):
             self.assertIn(flag, self.calls()[0]["args"])
         got = self.read("gate/critic-a-1.json")
-        self.assertEqual(got["answers"][NAME]["vault.colour-look"]["answer"], "yes")
+        self.assertEqual(got["answers"][NAME]["manta.cue"]["answer"], "yes")
 
     def test_a_question_needing_the_page_driven_goes_to_a_hand_list(self):
         self.counts["passwords"] = 1
@@ -272,28 +273,56 @@ class Run(Round):
         self.call(said({NAME: PAIR}))
         self.assertEqual(self.calls(), [])
 
-    def test_a_motions_frames_reach_its_critic_with_or_without_stills(self):
-        self.write("gate/look-1.txt", MOVES)
+    def test_a_motion_with_no_still_images_reaches_its_critic_as_frames(self):
+        self.write("gate/look-1.txt", "1. manta.cue: is there a second cue?\n")
         self.write(f"{NAME}/sheet/sheet-desktop.png", "frames")
-        for asset, image in (
-            ("web-surface", "shots/art.png"),
-            ("motion", "sheet/sheet-desktop.png"),
+        listed = {NAME: [f"{NAME}/sheet/sheet-desktop.png"]}
+        told = PLAIN | {"asset": "motion", "candidates": listed, "ticket": "motion"}
+        self.write("gate/plain-round.json", told)
+        self.call(said({NAME: {"manta.cue": YES}}))
+        work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
+        self.assertTrue((work / "motion/sheet-desktop.png").exists())
+
+    def test_the_frames_reach_a_projects_own_question_beside_stills(self):
+        self.write(f"{NAME}/sheet/sheet-desktop.png", "frames")
+        for look, answers, given in (
+            (LOOK, PAIR, True),
+            (
+                "1. vault.focus-colour: is the focus shown?\n",
+                {"vault.focus-colour": YES},
+                False,
+            ),
         ):
-            listed = {NAME: [f"{NAME}/{image}"]}
-            told = PLAIN | {"asset": asset, "candidates": listed, "ticket": asset}
-            self.write("gate/plain-round.json", told)
-            self.call(said({NAME: {"vault.flow-look": YES}}))
-            (self.folder / "gate/critic-a-1.json").unlink()
+            self.write("gate/look-1.txt", look)
+            self.call(said({NAME: answers}))
             work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
-            self.assertTrue((work / "motion/sheet-desktop.png").exists(), asset)
+            self.assertEqual((work / "motion/sheet-desktop.png").exists(), given)
+            (self.folder / "gate/critic-a-1.json").unlink()
+
+    def test_the_reduced_versions_slices_reach_no_gate_critic(self):
+        self.write(f"{NAME}/slices-reduced/slice-1.png", "still")
+        shown = {"devices": [{"show": ["slice-1.png"], "sheets": 40}]}
+        self.write(f"{NAME}/slices-reduced/slices.json", shown)
+        listed = {NAME: [f"{NAME}/shots/art.png", f"{NAME}/slices-reduced/slices.json"]}
+        self.write("gate/plain-round.json", PLAIN | {"candidates": listed})
+        self.call(said({NAME: PAIR}))
+        work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
+        self.assertEqual([p.name for p in (work / "shots").iterdir()], ["01-art.png"])
+        self.assertEqual(gate_critics.sheets_of(self.folder, NAME, listed[NAME]), 1)
+        self.write(f"{NAME}/parts/key-desktop-opened-1.png", "key")
+        keys = {"parts/key.txt", "parts/key-*.png"}
+        self.assertEqual(gate_critics.sheets_of(self.folder, NAME, listed[NAME]), 1)
+        self.assertEqual(
+            gate_critics.sheets_of(self.folder, NAME, listed[NAME], keys), 2
+        )
 
     def test_a_question_undeclared_or_named_by_hand_goes_to_the_hand_list(self):
         self.write("gate/look-1.txt", LOOK + "6. vault.load (script owed): quick?\n")
-        self.write("gate/gate-round.json", GIVEN | {"by_hand": ["vault.colour-look"]})
+        self.write("gate/gate-round.json", GIVEN | {"by_hand": ["manta.cue"]})
         self.call(said({NAME: {"vault.focus-colour": YES}}))
         hand = (self.folder / "gate/hand-1.txt").read_text()
         self.assertIn("vault.load", hand)
-        self.assertIn("vault.colour-look", hand)
+        self.assertIn("manta.cue", hand)
 
     def test_candidates_split_at_six_and_at_thirty_sheets(self):
         for counts, sizes in (([1] * 7, [6, 1]), ([20, 10, 1], [2, 1])):
@@ -315,26 +344,11 @@ class Run(Round):
             self.assertEqual(sorted(answers), sorted(names))
             (self.folder / "gate/critic-a-1.json").unlink()
 
-    def test_a_direction_card_reaches_only_the_questions_that_read_it(self):
-        self.write("card.md", "the card")
-        cards = {"direction_cards": {NAME: "card.md"}}
-        self.write("gate/gate-round.json", GIVEN | cards)
-        reading = [
-            (f"8. {q}: does it hold?\n", {q: YES}, True)
-            for q in sorted(gate_needs.CARD_SETS)
-        ]
-        for asked, answers, given in ((LOOK, PAIR, False), *reading):
-            self.write("gate/look-1.txt", asked)
-            self.call(said({NAME: answers}))
-            work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
-            self.assertEqual((work / "direction-card.md").exists(), given)
-            (self.folder / "gate/critic-a-1.json").unlink()
 
-
-FAULT = f"{NAME}:vault.colour-look"
+FAULT = f"{NAME}:manta.cue"
 SCRIPTED = f"{NAME}:vault.clip"
 RECHECK = ("--recheck", "1", "--fault", FAULT, "--fault", SCRIPTED)
-GONE = {"vault.colour-look": YES, "others": YES}
+GONE = {"manta.cue": YES, "others": YES}
 
 
 def mended(answers):
@@ -361,7 +375,7 @@ class Recheck(Round):
         self.recheck(*[mended({NAME: GONE})] * 3)
         self.assertEqual(len(self.calls()), 3)
         prompt = self.calls()[0]["prompt"]
-        self.assertIn('"answers": {"v1-arches": {"vault.colour-look"', prompt)
+        self.assertIn('"answers": {"v1-arches": {"manta.cue"', prompt)
         work = pathlib.Path(self.calls()[0]["cwd"])
         self.assertEqual(
             (work / f"before/{NAME}/shots/01-art.png").read_text(), "old art"
@@ -416,7 +430,7 @@ class Recheck(Round):
         out = self.recheck(*[mended({NAME: {"others": YES}})] * 3)
         self.assertIn("subagents", out)
         hand = (self.folder / "gate/hand-recheck-1.txt").read_text()
-        self.assertIn(f"{NAME} 1. vault.colour-look", hand)
+        self.assertIn(f"{NAME} 1. manta.cue", hand)
 
     def test_the_answered_file_gate_js_takes_is_read(self):
         fixture = VAULT / "test/fixtures/gate/recheck/answered.json"
@@ -478,6 +492,179 @@ class Recheck(Round):
         self.assertEqual(self.calls(), [])
 
 
+def named_reply(*answers):
+    seen = {"one": "what one shows", "two": "what two shows"}
+    ids = {f"F{n}": seen | {"answer": a} for n, a in enumerate(answers, 1)}
+    return mended(ids)
+
+
+NAMED_FAULT = {
+    "candidate": NAME,
+    "id": "tight",
+    "fault": "The page is cramped.",
+    "where": "between the cards",
+    "before": "r1/v3-water",
+    "opposite": "The spacing is too wide.",
+}
+STILL = named_reply("both_equal", "neither")
+FIXED_FIRST = named_reply("one_only", "neither")
+FIXED_SECOND = named_reply("two_only", "neither")
+
+
+class Named(Round):
+    def setUp(self):
+        super().setUp()
+        self.write("r1/v3-water/shots/art.png", "old art")
+        self.named(NAMED_FAULT)
+
+    def named(self, *faults):
+        self.write("gate/named.json", {"faults": list(faults)})
+
+    def check(self, *replies, n="1", code=0):
+        replies = replies or (FIXED_FIRST, FIXED_SECOND)
+        return self.call(*replies, code=code, args=("--named", n))
+
+    def verdict(self, n="1"):
+        return self.read(f"gate/named-{n}.json")["faults"][NAME]["tight"]
+
+    def versions(self, work):
+        return [(work / v / "shots/01-art.png").read_text() for v in ("one", "two")]
+
+    def test_two_readers_get_the_pair_in_both_orders_and_both_read_it_gone(self):
+        out = self.check()
+        works = [pathlib.Path(c["cwd"]) for c in self.calls()]
+        self.assertEqual(
+            list(map(self.versions, works)),
+            [["old art", "art"], ["art", "old art"]],
+        )
+        self.assertEqual(self.verdict()["votes"], ["gone", "gone"])
+        self.assertIn("tight: confirmed gone", out)
+
+    def test_the_reader_is_told_neither_which_is_newer_nor_who_named_it(self):
+        self.check()
+        for call in self.calls():
+            self.assertIn("F1: The page is cramped. Where: between", call["prompt"])
+            self.assertIn("F2: The spacing is too wide.", call["prompt"])
+            for word in ("Luc", "founder", "newer", "older", "fixed", "tight"):
+                self.assertNotRegex(call["prompt"], rf"\b{word}\b")
+            self.assertEqual(call["args"][call["args"].index("--model") + 1], READER)
+            work = pathlib.Path(call["cwd"])
+            self.assertEqual(
+                {p.name for p in work.iterdir()} - {"result.json", "transcript.jsonl"},
+                {"brief.md", "one", "two"},
+            )
+
+    def test_one_reader_still_seeing_the_fault_is_not_gone(self):
+        self.check(FIXED_FIRST, STILL)
+        self.assertFalse(self.verdict()["confirmed"])
+
+    def test_an_opposite_both_readers_find_new_fails_the_fix(self):
+        out = self.check(
+            named_reply("one_only", "two_only"), named_reply("two_only", "one_only")
+        )
+        self.assertTrue(self.verdict()["opposite_new"])
+        self.assertFalse(self.verdict()["confirmed"])
+        self.assertIn("the opposite is new", out)
+
+    def test_an_opposite_one_reader_alone_finds_new_does_not_fail_the_fix(self):
+        self.check(FIXED_FIRST, named_reply("two_only", "one_only"))
+        self.assertEqual(self.verdict()["opposite_votes"], ["neither", "added"])
+        self.assertTrue(self.verdict()["confirmed"])
+
+    def test_a_fault_with_no_opposite_is_confirmed_on_its_own(self):
+        self.named(NAMED_FAULT | {"opposite": None})
+        self.check(named_reply("one_only"), named_reply("two_only"))
+        self.assertTrue(self.verdict()["confirmed"])
+
+    def test_an_opposite_the_page_already_had_does_not_fail_the_fix(self):
+        self.check(
+            named_reply("one_only", "one_only"), named_reply("two_only", "two_only")
+        )
+        self.assertTrue(self.verdict()["confirmed"])
+
+    def test_past_the_cap_it_is_named_as_not_confirmed_gone(self):
+        self.assertIn("fix it again", self.check(STILL, STILL, n="2"))
+        out = self.check(STILL, STILL, n="3")
+        self.assertIn("not confirmed gone", out)
+        self.assertNotIn("fix it again", out)
+        self.assertIn("1 to 3", self.check(n="4", code=1))
+        self.assertEqual(self.calls(), [])
+
+    def test_a_check_already_written_asks_no_reader_again(self):
+        self.check()
+        self.assertIn("tight: confirmed gone", self.check())
+        self.assertEqual(self.calls(), [])
+
+    def test_no_reader_runs_on_a_fault_it_cannot_ask_fairly(self):
+        for change, word in (
+            ({"opposite": ...}, "opposite"),
+            ({"where": ""}, "where"),
+            ({"candidate": "v9-none"}, "candidate"),
+            ({"before": "r1/gone"}, "no image"),
+            ({"before": NAME}, "own folder"),
+        ):
+            fault = {k: v for k, v in (NAMED_FAULT | change).items() if v is not ...}
+            self.named(fault)
+            self.assertIn(word, self.check(code=1), change)
+        self.named(NAMED_FAULT, NAMED_FAULT)
+        self.assertIn("twice", self.check(code=1))
+        self.assertEqual(self.calls(), [])
+
+    def test_a_changed_list_of_faults_is_asked_again(self):
+        self.check()
+        self.named(NAMED_FAULT | {"id": "ugly"})
+        self.check()
+        self.assertEqual(len(self.calls()), 2)
+        self.assertIn("ugly", self.read("gate/named-1.json")["faults"][NAME])
+
+    def test_an_eased_fault_is_not_gone(self):
+        self.check(
+            named_reply("both_one_worse", "neither"),
+            named_reply("both_two_worse", "neither"),
+        )
+        self.assertEqual(self.verdict()["votes"], ["eased", "eased"])
+        self.assertFalse(self.verdict()["confirmed"])
+
+    def test_the_reader_is_given_the_frames_and_told_the_kind_of_asset(self):
+        self.write("gate/plain-round.json", PLAIN | {"asset": "brand-art"})
+        for root in ("r1/v3-water", NAME):
+            self.write(f"{root}/sheet/sheet-1.png", "frames")
+        self.check()
+        for call in self.calls():
+            work = pathlib.Path(call["cwd"])
+            for v in ("one", "two"):
+                self.assertTrue((work / v / "motion/sheet-1.png").is_file())
+            self.assertIn("piece of brand art", call["prompt"])
+            self.assertNotIn("web page", call["prompt"])
+
+    def test_a_shot_missing_before_the_fix_is_said(self):
+        self.write(
+            "gate/plain-round.json",
+            PLAIN
+            | {
+                "candidates": {NAME: [f"{NAME}/shots/art.png", f"{NAME}/shots/new.png"]}
+            },
+        )
+        self.write(f"{NAME}/shots/new.png", "new")
+        self.assertIn("before the fix, not there", self.check())
+
+    def test_no_reader_runs_on_a_list_it_cannot_read(self):
+        for faults, word in (([], "lists no fault"), (["x"], "not an object")):
+            self.named(*faults)
+            self.assertIn(word, self.check(code=1))
+        self.assertEqual(self.calls(), [])
+
+    def test_named_is_not_mixed_with_another_form(self):
+        with self.assertRaises(SystemExit):
+            self.call(args=("--named", "1", "--pass", "1"))
+        self.assertEqual(self.calls(), [])
+
+    def test_a_reply_missing_a_fault_writes_no_verdict(self):
+        for reply in (named_reply("one_only"), named_reply("gone", "neither")):
+            self.assertIn("failed", self.check(reply, reply, code=1))
+            self.assertFalse((self.folder / "gate/named-1.json").exists())
+
+
 class Records(unittest.TestCase):
     def test_every_look_question_has_its_input_declared(self):
         rules = "\n".join(p.read_text() for p in RULES.glob("*.md"))
@@ -489,7 +676,7 @@ class Records(unittest.TestCase):
         self.assertEqual(
             [q for q in looks if gate_needs.needs_of(q) is None],
             [],
-            "give each its input in gate_needs.py's NEEDS or IMAGES_ALONE",
+            "give each its input in gate_needs.py's NEEDS",
         )
 
     def test_every_question_with_a_need_is_a_record_of_the_rules(self):
@@ -497,8 +684,6 @@ class Records(unittest.TestCase):
         records = {r.split("\n", 1)[0]: r for r in rules.split("\n### ")}
         for q in (
             *gate_needs.NEEDS,
-            *gate_needs.IMAGES_ALONE,
-            *gate_needs.CARD_SETS,
             *gate_needs.BY_HAND_WHERE_COUNTED,
         ):
             self.assertIn(q, records)

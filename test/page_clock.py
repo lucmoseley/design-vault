@@ -64,6 +64,25 @@ class PageClock:
         return page.evaluate(f"() => {self.origin_js}")
 
 
+class HeldClockBrowser:  # #843
+    def __init__(self, browser):
+        self.browser = browser
+
+    def new_context(self, **options):
+        context = self.browser.new_context(**options)
+        context.clock.install(time=0)
+        context.clock.pause_at(0)
+        new_page = context.new_page
+
+        def held_page():
+            page = new_page()
+            page.wait_for_timeout = page.clock.run_for
+            return page
+
+        context.new_page = held_page
+        return context
+
+
 def live_frames(page):
     return [
         frame

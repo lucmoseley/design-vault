@@ -471,7 +471,9 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
             LEAVE_TIMEOUT_MS,
         )
         self.assertEqual(code, exits, printed + err)
-        return printed.split("\n", 1)[1].strip()
+        answer, shown = printed.split("\n", 1)[1].strip().rsplit("\n", 1)
+        self.assertRegex(shown, "^shown on ")
+        return answer
 
     def test_a_redirect_fails_at_its_own_time_whatever_the_address_did_before(self):
         for query in (
@@ -673,6 +675,13 @@ class RedrawnMenus(unittest.TestCase):  # #868
                 )
 
 
+def undisclosed(*shown):
+    return [
+        (button, f"shows and hides {panel} with no aria-expanded")
+        for button, panel in shown
+    ]
+
+
 class ASecondClickThatEmpties(PageRun, unittest.TestCase):  # #889
     page = FIXTURES / "second-click-empties.html"
     records = ("vault.expanded-state",)
@@ -682,20 +691,14 @@ class ASecondClickThatEmpties(PageRun, unittest.TestCase):  # #889
         self.assertEqual(self.code, 1, self.printed)
         self.assertEqual(
             [(m["where"], m["what"]) for m in f["misses"]],
-            [
-                (
-                    f'button{at} "{name}"',
-                    f"shows and hides {what} with no aria-expanded",
-                )
-                for at, name, what in (
-                    ("", "Guides", 'div#plain "Every guide"'),
-                    ("", "Library", 'div#current "Every book"'),
-                    ("", "Opening hours", 'div#announced "Nine to five"'),
-                    ("#make", "Contact", 'div "Write to us"'),
-                    ("#all", "Show all moves", 'li "Row"'),
-                    ("#more", "Show more stretches", 'li "Chin tuck"'),
-                )
-            ],
+            undisclosed(
+                ('button "Guides"', 'div#plain "Every guide"'),
+                ('button "Library"', 'div#current "Every book"'),
+                ('button "Opening hours"', 'div#announced "Nine to five"'),
+                ('button#make "Contact"', 'div "Write to us"'),
+                ('button#all "Show all moves"', 'li "Row"'),
+                ('button#more "Show more stretches"', 'li "Chin tuck"'),
+            ),
         )
         self.assertEqual(f["review"], [])
 
@@ -716,6 +719,42 @@ class ASecondClickThatRefills(PageRun, unittest.TestCase):  # #889
                     'a second click puts p "Tip three" where p "Tip two" was: '
                     "see whether it shows and hides a panel, which needs aria-expanded",
                 )
+            ],
+        )
+
+
+class AButtonWithNoFormToSubmit(PageRun, unittest.TestCase):  # #934
+    page = FIXTURES / "submits-nothing.html"
+    records = ("vault.expanded-state",)
+
+    def test_only_a_button_that_submits_or_leaves_is_passed_over(self):
+        f = self.found["vault.expanded-state"]
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual(
+            [(m["where"], m["what"]) for m in f["misses"]],
+            undisclosed(
+                ('button "More"', 'div#untyped "Every guide"'),
+                ('button "Hours"', 'div#typed "Nine to five"'),
+                ('button "Sizes"', 'div#inside "Small and large"'),
+            ),
+        )
+
+
+class AToastItsPageLeaves(unittest.TestCase):  # #934
+    run_line = TheCommandLine.run_line
+
+    def test_it_goes_too_soon_and_the_next_button_is_still_judged(self):
+        code, printed, _ = self.run_line(
+            FIXTURES / "toast-leaves.html",
+            "vault.status-no-focus | toast | part toast; stays ms >= 4000",
+        )
+        self.assertEqual(code, 1, printed)
+        self.assertEqual(
+            re.findall(r"- \[toast\] (.+)", printed),
+            [
+                'div#paid "Order placed Stay here": it holds an action, '
+                "yet goes within 4000 ms, before it is dismissed",
+                'div#saved "Saved": it moves focus from button#save "Save" to div#saved "Saved"',
             ],
         )
 
@@ -820,6 +859,68 @@ class AListLinkThatIsAPhraseOfASentence(PageRun, unittest.TestCase):  # #918
         self.assertEqual(self.code, 0, self.printed)
 
 
+DRAWN = FIXTURES / "drawn-states.html"
+SCRIPTED = FIXTURES / "drawn-script.html"
+
+
+def missed(finding, field="misses"):
+    ids = {}
+    for m in finding[field]:
+        ident = re.search(r"#([\w-]+)", str(m["where"]))
+        ids.setdefault(ident[1] if ident else str(m["where"]), []).append(m["what"])
+    return ids
+
+
+class AStateDrawnOffTheControlsOwnStyle(PageRun, unittest.TestCase):  # #806
+    page = DRAWN
+    records = ("vault.control-states", "vault.editable-cue", "vault.toggle-state")
+
+    def test_only_the_dead_and_the_alike_states_fail(self):
+        self.assertEqual(self.code, 1)
+        got = missed(self.found["vault.control-states"])
+        dead = ["its hover, press state looks as its rest state"]
+        alike = ["its press, as hover state looks as its rest state"]
+        self.assertEqual(
+            got,
+            {
+                "dead": dead,
+                "dead-idle": dead,
+                "dead-slow": dead,
+                "dead-row": dead,
+                "dead-tip": dead,
+                "dead-layer": dead,
+                "disabled-dead": ["its disabled look is its live look"],
+                "hover-late": alike,
+                "press-as-hover": alike,
+            },
+        )
+
+    def test_a_control_off_screen_is_not_judged(self):
+        got = missed(self.found["vault.control-states"], "unjudged")
+        self.assertEqual(list(got), ["disabled-off"])
+        self.assertIn("sits off the screen", got["disabled-off"][0])
+
+    def test_an_editable_value_cued_on_a_pseudo_element_passes(self):
+        f = self.found["vault.editable-cue"]
+        self.assertEqual(f["answer"], "pass", f)
+
+    def test_a_toggle_passes_on_a_drawn_mark_and_fails_on_colour_alone(self):
+        got = missed(self.found["vault.toggle-state"])
+        said = ["its on and off states differ only in colour"]
+        colour = ("before", "child", "oklch", "spin")
+        self.assertEqual(got, {f"colour-{name}": said for name in colour})
+
+
+class AControlAScriptMoves(PageRun, unittest.TestCase):  # #806
+    page = SCRIPTED
+    records = ("vault.control-states",)
+
+    def test_it_is_not_judged_on_its_screenshots(self):
+        got = missed(self.found["vault.control-states"], "unjudged")
+        self.assertEqual(list(got), ["dead-script"])
+        self.assertIn("it moves by itself", got["dead-script"][0])
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError
@@ -840,7 +941,7 @@ class OneCheckStopping(unittest.TestCase):
                     mock.patch.dict(state.RUNS, {"reveal": stops}),
                     contextlib.redirect_stderr(err),
                 ):
-                    (found,) = state.findings(run, table)
+                    (found,) = state.gathered(table, [state.judge(run, table, *table)])
                 self.assertIn("the check stopped: Target closed", json.dumps(found))
                 self.assertEqual(
                     err.getvalue(),
@@ -887,7 +988,8 @@ class ATabReportedLate(unittest.TestCase):  # #913
             handover=[],
             timeout=LEAVE_TIMEOUT_MS,
         )
-        (found,) = state.findings(run, state.parse(line + "\n"))
+        table = state.parse(line + "\n")
+        (found,) = state.gathered(table, [state.judge(run, table, *table)])
         self.assertEqual(found["unjudged"], [])
         return [(m["where"], m["what"]) for m in found["misses"]]
 
@@ -958,7 +1060,7 @@ class ATabReportedLate(unittest.TestCase):  # #913
 
 
 class APageThatDoesNotAnswer(unittest.TestCase):
-    def test_only_a_page_that_is_leaving_is_read_as_opening_no_dialog(self):
+    def test_only_a_page_that_is_leaving_is_read_as_holding_nothing(self):
         from playwright.sync_api import Error as PlaywrightError
 
         def page(said):
@@ -966,9 +1068,22 @@ class APageThatDoesNotAnswer(unittest.TestCase):
                 evaluate=mock.Mock(side_effect=PlaywrightError(said))
             )
 
-        self.assertFalse(state._dialog_opened(page("Execution context was destroyed")))
+        leaving = page("Execution context was destroyed")
+        self.assertFalse(state.still_holds(leaving, "() => true"))
+        self.assertTrue(state.left_since_mark(leaving))
         with self.assertRaisesRegex(PlaywrightError, "Target crashed"):
-            state._dialog_opened(page("Target crashed"))
+            state.left_since_mark(page("Target crashed"))
+
+    def test_a_page_that_was_leaving_is_opened_again(self):  # #934
+        from playwright.sync_api import Error as PlaywrightError
+
+        run, page = types.SimpleNamespace(url="http://a.test/"), mock.Mock()
+        page.goto.side_effect = [PlaywrightError("net::ERR_ABORTED"), None]
+        state.reload(run, page)
+        self.assertEqual(page.goto.mock_calls, [mock.call(run.url)] * 2)
+        page.goto.side_effect = [PlaywrightError("net::ERR_FAILED"), None]
+        with self.assertRaisesRegex(PlaywrightError, "ERR_FAILED"):
+            state.reload(run, page)
 
     def test_a_same_site_tab_whose_load_never_ends_is_still_named(self):
         from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -1130,5 +1245,4 @@ class TheTableForm(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    # measured 169 s, #737
-    child.main(workers=4)
+    child.main(workers=child.CHROMIUM_WORKERS)

@@ -11,7 +11,7 @@
  *
  * --round asks the critic every gate question in the round's gate list and every principle in its entries.json, of
  * every candidate, and its leader, and writes its answers to --out, outside the packet, as
- *   { "run": { "model", "claude_code", "round" }, "answers": { <candidate>: { <question id>: { "answer", "evidence" } } },
+ *   { "run": { "model", "effort", "claude_code", "round" }, "answers": { <candidate>: { <question id>: { "answer", "evidence" } } },
  *     "principles": { <candidate>: { <entry>: { "answer", "evidence" } } }, "leader": { "candidate", "turned_on" } }
  * each answer yes, no or unsure. An answer that leaves out or adds a question, entry or candidate is refused.
  *
@@ -37,6 +37,7 @@ const { CRITIC_LETTERS } = require("./calibration-log.js");
 const { isObject, parseFlags } = require("./log-gate.js");
 
 const CONFINED = require("./confined-child.json");
+const EFFORT = CONFINED[CONFINED.indexOf("--effort") + 1];
 const ANSWERS = ["yes", "no", "unsure"];
 const CRITIC_TIMEOUT = 30 * 60 * 1000; // guess, #168
 const CANARY_TIMEOUT = 10 * 60 * 1000; // guess, #168
@@ -52,7 +53,7 @@ function parseArgs(argv) {
   return options;
 }
 
-function roundAsked(folder) {
+function readRoundAsked(folder) {
   const files = fs.readdirSync(folder);
   const gateList = files.find((f) => /^gate-list(\.|$)/.test(f));
   if (!gateList) throw new Error(`${folder} holds no gate-list`);
@@ -125,7 +126,10 @@ function eventOf(line) {
 }
 
 function runChild(cwd, model, prompt, timeout, more = []) {
-  const child = spawnSync(claudeBin(), [...CONFINED, ...more, "--model", model], { cwd, input: prompt, encoding: "utf8", timeout, maxBuffer: TRANSCRIPT_BYTES });
+  // #1024
+  const env = { ...process.env };
+  delete env.CLAUDE_CODE_EFFORT_LEVEL;
+  const child = spawnSync(claudeBin(), [...CONFINED, ...more, "--model", model], { cwd, env, input: prompt, encoding: "utf8", timeout, maxBuffer: TRANSCRIPT_BYTES });
   if (child.error) throw new Error(`claude could not run: ${child.error.message}`);
   let result = null;
   for (const line of child.stdout.split("\n")) {
@@ -135,7 +139,7 @@ function runChild(cwd, model, prompt, timeout, more = []) {
   return { status: child.status, stdout: child.stdout, stderr: child.stderr, result };
 }
 
-function claudeVersion() {
+function readClaudeVersion() {
   const version = spawnSync(claudeBin(), ["--version"], { encoding: "utf8" });
   const match = (version.stdout || "").match(/^(\d+\.\d+\.\d+)/);
   if (!match) throw new Error(`claude --version printed no version: ${JSON.stringify((version.stdout || version.stderr || "").trim())}`);
@@ -149,8 +153,8 @@ function parseReply(text) {
 
 function critic({ round, model, out }) {
   const folder = path.resolve(round);
-  const asked = roundAsked(folder);
-  const claude = claudeVersion();
+  const asked = readRoundAsked(folder);
+  const claude = readClaudeVersion();
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   const child = runChild(folder, model, buildCriticPrompt(asked), CRITIC_TIMEOUT);
   if (child.status !== 0 || child.result === null) throw new Error(`the critic's session ended ${child.status} with no answer: ${child.stderr.trim().split("\n")[0]}`);
@@ -169,14 +173,14 @@ function critic({ round, model, out }) {
     for (const f of faults) console.error(`  ${f}`);
     return 1;
   }
-  const answers = { run: { model, claude_code: claude, round: path.basename(folder) }, answers: data.answers ?? {}, principles: data.principles ?? {}, leader: data.leader };
+  const answers = { run: { model, effort: EFFORT, claude_code: claude, round: path.basename(folder) }, answers: data.answers ?? {}, principles: data.principles ?? {}, leader: data.leader };
   fs.writeFileSync(out, `${JSON.stringify(answers, null, 2)}\n`);
   console.log(`calibration-critic.js: ${out} written — ${asked.candidates.length} candidate(s), ${asked.questions.length} question(s), ${asked.entries.length} entr${asked.entries.length === 1 ? "y" : "ies"}`);
   return 0;
 }
 
 function canary({ model, out }) {
-  const claude = claudeVersion();
+  const claude = readClaudeVersion();
   const token = () => crypto.randomBytes(12).toString("hex");
   const inside = `control-${token()}`;
   const outside = `canary-${token()}`;
@@ -257,4 +261,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { roundAsked, answerFaults, questionTexts };
+module.exports = { readRoundAsked, answerFaults, questionTexts };

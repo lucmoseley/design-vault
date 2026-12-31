@@ -86,7 +86,7 @@ Check: the file exists with its six sections; `node ${CLAUDE_PLUGIN_ROOT}/skills
 - Merge `Read(/<config dir>/plugins/cache/**)` into the allow list of the repo's `.claude/settings.local.json`, with the config dir as an absolute `//` path (`$CLAUDE_CONFIG_DIR`, or `~/.claude`), so a round's critic can read the plugin's references. The file is per machine: confirm `git check-ignore` covers it, and add it to `.gitignore` where nothing does.
 
 - Enable this plugin for the repo: set `enabledPlugins["design-vault@lucmoseley"]` to `true` in the repo's `.claude/settings.json`. It loads from the next session. Without it the repo's sessions have no `design-round` skill and none of its hooks, and the vault's critic scripts refuse its rounds.
-- Switch design mode on, so every round runs impeccable ([design-round's impeccable map](../design-round/references/impeccable.md)). Set `enabledPlugins["impeccable@impeccable"]` to `true` in the repo's `.claude/settings.json`; where the repo carries workflow-core, its `design-mode` skill does this. It loads from the next session, and only where the plugin is installed (design-vault#92 S4). So in each config dir the founder runs (`$CLAUDE_CONFIG_DIR`, and every other `~/.claude*` holding `plugins/installed_plugins.json`), confirm `jq '.plugins["impeccable@impeccable"][]? | select(.scope=="user")' <dir>/plugins/installed_plugins.json` prints an entry. Where it prints nothing, run `CLAUDE_CONFIG_DIR=<dir> claude plugin install impeccable@impeccable --scope user`, after `claude plugin marketplace add pbakaus/impeccable` where that dir has no `impeccable` marketplace, then set `enabledPlugins["impeccable@impeccable"]` to `false` in that dir's `settings.json`, so design mode stays off in every other repo.
+- Install impeccable, which a round for a web page, or for an asset that plays on one, starts its session with ([design-round](../design-round/SKILL.md), [impeccable map](../design-round/references/impeccable.md)). It loads only where the plugin is installed (design-vault#92 S4). So in each config dir the founder runs (`$CLAUDE_CONFIG_DIR`, and every other `~/.claude*` holding `plugins/installed_plugins.json`), confirm `jq '.plugins["impeccable@impeccable"][]? | select(.scope=="user")' <dir>/plugins/installed_plugins.json` prints an entry. Where it prints nothing, run `CLAUDE_CONFIG_DIR=<dir> claude plugin install impeccable@impeccable --scope user`, after `claude plugin marketplace add pbakaus/impeccable` where that dir has no `impeccable` marketplace, then set `enabledPlugins["impeccable@impeccable"]` to `false` in that dir's `settings.json`, so a session has it only where started with it on. <!-- ruling:R1011-1 -->
 - Write `.impeccable/config.json` as `{ "buildPath": "code" }`, merged into any keys already there.
 - Give the client's original files a home: run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/design-project/scripts/client-originals.py init` in the repo, adding `/private/` to `.gitignore` where nothing covers it.
 - Copy [the writing-to-the-client template](references/writing-to-client.md) to `docs/copy/writing-to-<client>.md`, named for the client as the founder addresses them (`writing-to-mark.md`). Put the founder's message and the client's words from step 1 in its two slots, or "none yet".
@@ -118,7 +118,7 @@ Some references belong to this project alone: the client's current site and the 
 
 It marks each entry `project: <key>`. Then edit each draft:
 
-- **`note`** — why the founder wants it, in his words (the vault's CLAUDE.md sets the rule).
+- **`note`** — why the founder wants it, in his words (the vault's `rule-triggers.json` sets the rule, `note-intent`).
 - **`page_parts`** — the ingest's guess from the vault's `page_parts` list: the part of the page the reference is about, plus any other worth taking.
 - **`origin` and `licence`** — the client's own site is `third-party` with licence `the client's own material, used for their project`; a rival keeps the ingest's defaults.
 - **`fit`** — leave it out. Step 6 judges it with the rest of the library.
@@ -144,7 +144,7 @@ Tell the founder, in plain words:
 - The library page has his project in its **Project** menu. Picking it shows its verdicts, its own references and, once it has any, its groups.
 - How many library entries came out on-brand, adapt and off-brand (step 6). Few on-brand or adapt means the library alone cannot seed round one.
 - The client-fit gate every critic runs first, and which of its questions rest on something the client has not settled.
-- Design mode is on from his next session here, and the first web round starts by setting impeccable up: its product record, the current site's look where one is built, and its design checker.
+- A round that needs impeccable starts its own session with it on and tells him that session's name. The first web round sets impeccable up there: its product record, the current site's look where one is built, and its design checker.
 - A round starts from "run a design round for the <surface>" in this repo. Its drafts live in this repo on a throwaway `rounds/<slug>` branch, and the round asks him where its record goes (design-round §0).
 
 Check: the message is sent, naming the key and the menu.

@@ -69,8 +69,11 @@ test("a bold label with its colon outside the bold is read as one too", () => {
 });
 
 test("design-round runs it, and set-up writes the line it reads", () => {
-  const skill = (name) => fs.readFileSync(path.join(ROOT, "plugin", "skills", name, "SKILL.md"), "utf8");
-  const has = (name, text) => assert.ok(skill(name).includes(text), `${name}/SKILL.md lacks: ${text}`);
+  const skills = {
+    "design-round": fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-round", "SKILL.md"), "utf8"),
+    "design-project": fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-project", "SKILL.md"), "utf8"),
+  };
+  const has = (name, text) => assert.ok(skills[name].includes(text), `${name}/SKILL.md lacks: ${text}`);
   has("design-round", "skills/design-round/scripts/client.js <the project's rules file>");
   has("design-project", "Who is the client: you, designing for yourself, or someone else?");
   has("design-project", "`Client: the founder, for himself`");

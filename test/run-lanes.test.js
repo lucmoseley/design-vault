@@ -155,6 +155,15 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     await lanes(5, { peak: 3 });
   });
 
+  test("each suite reads in VAULT_SUITE_MB what its lane was charged (#770)", async () => {
+    const kept = keptFor(2000);
+    const suite = "printenv VAULT_SUITE_MB";
+    const times = keepPeaks(fs.mkdtempSync(path.join(dir, "granted-")), [suite], kept);
+    const proc = await run([suite], { VAULT_SUITE_TIMES: times });
+    assert.equal(proc.status, 0, proc.stderr + proc.stdout);
+    assert.match(proc.stdout, new RegExp(`^${Math.floor((kept * (100 + MARGIN_PCT)) / 100)}$`, "m"));
+  });
+
   test("VAULT_SUITE_LANES=1 runs one suite at a time", async () => {
     await lanes(3, { env: { VAULT_SUITE_LANES: "1" }, peak: 1 });
   });
@@ -503,9 +512,9 @@ setTimeout(() => fs.appendFileSync(${JSON.stringify(log)}, "swapped end\\n"), 30
         { LANE_SLEEP: String(5 * (START_S + GONE_S)), LANE_KID: "1" });
       t.after(() => spawnSync("pkill", ["-KILL", "-f", d]));
       const kids = path.join(d, "kids");
-      const procs = () => spawnSync("pgrep", ["-af", d], { encoding: "utf8" }).stdout.trim().split("\n")
+      const readProcs = () => spawnSync("pgrep", ["-af", d], { encoding: "utf8" }).stdout.trim().split("\n")
         .filter((line) => line && Number(line.split(" ")[0]) !== child.pid);
-      const alive = () => procs().filter((line) => !line.includes(LANES));
+      const alive = () => readProcs().filter((line) => !line.includes(LANES));
       for (let i = 0; i < START_S * 10 && !(fs.existsSync(kids) && fs.readdirSync(kids).length === 2); i++) {
         await new Promise((r) => setTimeout(r, 100));
       }
@@ -514,8 +523,8 @@ setTimeout(() => fs.appendFileSync(${JSON.stringify(log)}, "swapped end\\n"), 30
       const code = new Promise((r) => child.on("exit", r));
       child.kill(signal);
       assert.equal(await code, status);
-      for (let i = 0; i < GONE_S * 10 && procs().length; i++) await new Promise((r) => setTimeout(r, 100));
-      assert.deepEqual(procs(), [], "a suite, its child or a sampler outlived the run");
+      for (let i = 0; i < GONE_S * 10 && readProcs().length; i++) await new Promise((r) => setTimeout(r, 100));
+      assert.deepEqual(readProcs(), [], "a suite, its child or a sampler outlived the run");
     });
   }
 

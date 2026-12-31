@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Times how long a web candidate makes a phone visitor wait for its main
-content, answering gate question vault.load.
+"""Measures what a web candidate costs a phone visitor: how long the main
+content takes to show (vault.load), how far the layout shifts
+(vault.layout-shift) and how long a tap or key press waits for its answer
+(vault.input-delay).
 
 USAGE
   python3 check-load.py <url or file> [--runs N] [--limit MS] [--timeout MS]
@@ -10,7 +12,8 @@ throttled phone (below), and reads Largest Contentful Paint (LCP): the moment
 the largest text block or image in the first screen is drawn, timed from
 navigation. It prints each run's LCP and the element drawn, and passes when the
 median is at most --limit ms (2500, web.dev's "good" LCP). A local file is
-served over HTTP from its own folder.
+served over HTTP from its own folder, its text files compressed as a host
+sends them.
 
 The phone is Lighthouse's default mobile run, applied to a real load
 (Lighthouse's "devtools" throttling), so its LCP can differ from a Lighthouse
@@ -21,7 +24,33 @@ drawn, so a page that hides its headline behind a fade or a font wait reports
 it when it shows. A run ends once no new entry has come for QUIET_MS after
 load.
 
-EXITS 0 the median LCP is within --limit / 1 it is over / 2 the arguments are
+Each of those runs then scrolls to the foot of the page. Cumulative Layout
+Shift (CLS) is the largest session window of shifts (under 1 s apart, 5 s at
+most), leaving out any just after an input, and passes at 0.1 or less, by the
+median of the runs.
+
+One more run presses the controls. It taps the first one over and over while
+the page loads, then taps each of the first 20 and presses a key on it, and
+passes when the slowest answer takes 200 ms or less. A control no scroll or
+focus brings on screen is passed over; one that cannot be tapped, even on a
+fresh load, leaves the record not judged. That is a lab reading: web.dev's
+Interaction to Next Paint is a field figure, and this covers only the
+interactions driven. A CLS over the limit in this run fails too. A link or
+form that would leave the page is stopped there, but the page's own handlers
+run, so run it on a candidate, never a live site. A page with nothing to
+press answers no match.
+
+A development server's page is slower and heavier than what ships, so none of
+the three is judged on one, nor is vault.page-weight's size limit. One is told
+by Vite's client script (/@vite/client, which Astro, Nuxt, SvelteKit and
+Angular's server inject too), Next.js's hot-reload socket (/_next/hmr, or
+/_next/webpack-hmr before 16.3) or webpack-dev-server's console lines; any
+other development server, Parcel's among them, is not recognised.
+
+Each record prints a line "<id>: pass|fail|no match|not judged".
+
+EXITS 0 no record fails / 1 one does / 8 a development server served the page,
+so nothing was timed / 2 the arguments are
 wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not load in time
 / 5 the browser refused the page / 6 the page drew no LCP element / 7 a call
 hung that would never return.
@@ -97,6 +126,11 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       name are N at most, each a woff2 file by its bytes, its
                       link with crossorigin, and each draws text in the first
                       view at PHONE_WIDTH or DESKTOP_WIDTH (conditions.py)
+  reserved            every img and video in the page's flow (not absolute,
+                      fixed or undisplayed) takes the same box before its file
+                      loads as after, whether width and height or CSS holds it
+  weight <= N KiB     the first load transfers N KiB or less, as sent
+  woff2               every font file the page fetches is WOFF2 by its bytes
 
 Each record id's finding is fail where any check misses, else not judged
 where a check could not run, else pass, or no match where nothing on the page
@@ -120,10 +154,13 @@ import base64  # noqa: E402
 import collections  # noqa: E402
 import contextlib  # noqa: E402
 import functools  # noqa: E402
+import gzip  # noqa: E402
 import http.server  # noqa: E402
+import itertools  # noqa: E402
 import re  # noqa: E402
 import statistics  # noqa: E402
 import threading  # noqa: E402
+import time  # noqa: E402
 import urllib.parse  # noqa: E402
 
 import siblings  # noqa: E402
@@ -137,6 +174,8 @@ conditions = siblings.load(HERE, "conditions.py")
 probe = siblings.load(HERE, "probe.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
+pointer = siblings.load(HERE, "drive-pointer.py")
+shift_window = siblings.load(HERE, "shift-window.py")
 
 # web.dev's "good" LCP, at the 75th percentile of page loads: https://web.dev/articles/lcp
 LIMIT_MS = 2500
@@ -161,18 +200,121 @@ QUIET_MS = 5000
 TIMEOUT_MS = 60000
 # guess, #501
 POLL_MS = 250
+# web.dev's "good" CLS and INP: https://web.dev/articles/cls, https://web.dev/articles/inp
+SHIFT_LIMIT = 0.1
+DELAY_LIMIT_MS = 200
+# guess, #804: the pause between taps while the page loads, and how long they go on after it
+LOAD_TAP_MS = 100
+AFTER_LOAD_MS = 2000
+# guess, #804: the most controls pressed and scroll steps taken, and the wait at the foot
+CONTROLS = 20
+SCROLLS = 50
+AT_FOOT_MS = 1000
+# guess, #804: between the files mode's scroll steps, so lazy images start
+STEP_MS = 20
+# The least duration the Event Timing API reports: https://www.w3.org/TR/event-timing/
+EVENT_MS = 16
+# guess, #804: after two painted frames, for the Event Timing entry to be delivered
+PAINT_SETTLE_MS = 50
+# guess, #804: a box differing by no more than this is layout rounding
+ROUNDING_PX = 1
+DEV_EXIT = 8
+SERVE_BUILD = "serve the production build and run this again"
 
 OBSERVE_JS = r"""
 window.__lcp = null;
-new PerformanceObserver((list) => {
-  for (const e of list.getEntries()) {
-    const el = e.element;
-    let label = el ? el.tagName.toLowerCase() : '(removed)';
-    if (el && el.id) label += '#' + el.id;
-    window.__lcp = { ms: e.startTime, element: label, at: performance.now() };
-  }
-}).observe({ type: 'largest-contentful-paint', buffered: true });
-"""
+window.__shifts = [];
+window.__presses = [];
+(() => {
+  const label = (node) => {
+    const el = node && node.nodeType !== 1 ? node.parentElement : node;
+    if (!el) return '(removed)';
+    return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '');
+  };
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) {
+      window.__lcp = { ms: e.startTime, element: label(e.element), at: performance.now() };
+    }
+  }).observe({ type: 'largest-contentful-paint', buffered: true });
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) {
+      if (e.hadRecentInput) continue;
+      window.__shifts.push({ at: e.startTime, value: e.value,
+        moved: (e.sources || []).map((x) => label(x.node)) });
+    }
+  }).observe({ type: 'layout-shift', buffered: true });
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) {
+      if (e.interactionId) window.__presses.push(e.duration);
+    }
+  }).observe({ type: 'event', buffered: true, durationThreshold: %d });
+})();
+""".replace("%d", str(EVENT_MS))
+
+CONTROLS_JS = r"""() => [...document.querySelectorAll(
+    'a[href], button, input:not([type=hidden]):not([type=file]), select, textarea, summary, [onclick], '
+    + '[role=button], [role=tab], [role=switch], [role=checkbox], [role=menuitem]')]
+  .filter((el) => !el.disabled && el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+    && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0)"""
+
+NAME_JS = r"""(el) => {
+  const name = (el.getAttribute('aria-label') || el.innerText || el.value || '')
+    .replace(/\s+/g, ' ').trim().slice(0, 40);
+  return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (name ? ` "${name}"` : '');
+}"""
+
+KEY_JS = r"""(el) => {
+  if (el.matches('select')) return 'ArrowDown';
+  if (el.matches('input[type=checkbox], input[type=radio], [role=checkbox], [role=switch]')) return 'Space';
+  if (el.matches('textarea, input:not([type=button]):not([type=submit]):not([type=reset]):not([type=image])')) return 'a';
+  return 'Enter';
+}"""
+
+SHOWN_JS = "(el) => el.isConnected && el.checkVisibility({ visibilityProperty: true })"
+
+REACH_JS = r"""(el) => {
+  const on = () => { const r = el.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  if (!on()) el.focus({ preventScroll: true });
+  if (on()) return true;
+  el.blur();
+  return false;
+}"""
+
+FIRST_JS = f"""() => performance.getEntriesByName('first-contentful-paint').length
+  && (({CONTROLS_JS})().find({REACH_JS}) || (document.readyState === 'complete' && 'none'))"""
+
+PAINTED_JS = (
+    "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, %d))))"
+    % PAINT_SETTLE_MS
+)
+
+
+def _dev_reason(seen):
+    return f"a {seen[0]} development server served the page: {SERVE_BUILD}"
+
+
+def watch_dev(page):
+    seen = []
+
+    def request(r):
+        if urllib.parse.urlsplit(r.url).path.endswith("/@vite/client"):
+            seen.append("Vite")
+
+    def socket(ws):
+        path = urllib.parse.urlsplit(ws.url).path
+        if path.endswith(("/_next/hmr", "/_next/webpack-hmr")):
+            seen.append("Next.js")
+
+    def console(message):
+        if message.text.startswith("[webpack-dev-server]"):
+            seen.append("webpack")
+
+    page.on("request", request)
+    page.on("websocket", socket)
+    page.on("console", console)
+    return seen
 
 
 def parse(argv):
@@ -212,8 +354,7 @@ def parse(argv):
     if at.parts:
         try:
             with open(at.parts, encoding="utf8") as fh:
-                selected, nulls = probe.declared_parts(fh.read())
-            at.declared = {**selected, **nulls}
+                at.declared = probe.merged_parts(fh.read())
         except OSError as exc:
             p.error(f"cannot read --parts {at.parts}: {exc.strerror}")
         except probe.DeclarationError as exc:
@@ -221,9 +362,29 @@ def parse(argv):
     return at
 
 
+COMPRESSED = (".html", ".htm", ".css", ".js", ".mjs", ".json", ".svg", ".txt", ".xml")
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def do_GET(self):
+        path = self.translate_path(self.path)
+        if not (
+            path.lower().endswith(COMPRESSED)
+            and os.path.isfile(path)
+            and "gzip" in self.headers.get("Accept-Encoding", "")
+        ):
+            return super().do_GET()
+        with open(path, "rb") as fh:
+            body = gzip.compress(fh.read())
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
 
 def serve(url):
@@ -238,7 +399,8 @@ def serve(url):
     return server, f"http://127.0.0.1:{server.server_address[1]}/{name}"
 
 
-def one_run(browser, url, timeout):
+@contextlib.contextmanager
+def phone(browser, timeout):
     context = browser.new_context(
         viewport=SCREEN,
         device_scale_factor=SCALE,
@@ -250,6 +412,7 @@ def one_run(browser, url, timeout):
         page = context.new_page()
         page.set_default_timeout(timeout)
         page.add_init_script(OBSERVE_JS)
+        dev = watch_dev(page)
         cdp = context.new_cdp_session(page)
         cdp.send("Network.enable")
         cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
@@ -263,6 +426,13 @@ def one_run(browser, url, timeout):
             },
         )
         cdp.send("Emulation.setCPUThrottlingRate", {"rate": CPU_SLOWDOWN})
+        yield page, dev
+    finally:
+        context.close()
+
+
+def one_run(browser, url, timeout):
+    with phone(browser, timeout) as (page, dev):
         page.goto(url, wait_until="load")
         loaded = page.evaluate("performance.now()")
         waited = 0
@@ -271,15 +441,131 @@ def one_run(browser, url, timeout):
             now = page.evaluate("performance.now()")
             since = now - max(lcp["at"] if lcp else 0, loaded)
             if since >= QUIET_MS:
-                return lcp
+                break
             if waited >= timeout:
                 raise runner.PageTimeoutError(
                     "a new LCP entry kept coming for the whole --timeout"
                 )
             page.wait_for_timeout(POLL_MS)
             waited += POLL_MS
-    finally:
-        context.close()
+        for _ in range(SCROLLS):
+            if page.evaluate(
+                "() => scrollY + innerHeight >= document.documentElement.scrollHeight - 1"
+            ):
+                break
+            page.evaluate("() => scrollBy({ top: innerHeight, behavior: 'instant' })")
+            page.wait_for_timeout(POLL_MS)
+        page.wait_for_timeout(AT_FOOT_MS)
+        return {
+            "lcp": lcp,
+            "shifts": page.evaluate("window.__shifts"),
+            "dev": list(dev),
+        }
+
+
+def _answered(page, since):
+    page.evaluate(PAINTED_JS)
+    return max(page.evaluate("window.__presses")[since:], default=0)
+
+
+def _tap_while_loading(page, url, timeout, tapping):
+    loaded = []
+    page.on("load", lambda _: loaded.append(time.monotonic()))
+    page.goto(url, wait_until="commit")
+    el = page.wait_for_function(FIRST_JS, timeout=timeout).as_element()
+    if el is None:
+        page.wait_for_load_state("load")
+        return None
+    name = el.evaluate(NAME_JS)
+    box = el.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    tapping[:] = [True]
+    deadline = time.monotonic() + timeout / 1000
+    while not loaded or time.monotonic() < loaded[0] + AFTER_LOAD_MS / 1000:
+        if time.monotonic() > deadline:
+            raise runner.PageTimeoutError("the page did not load while it was tapped")
+        page.touchscreen.tap(x, y)
+        page.wait_for_timeout(LOAD_TAP_MS)
+    return name
+
+
+def _controls(page):
+    found = page.evaluate_handle(CONTROLS_JS)
+    return [h.as_element() for h in found.get_properties().values()]
+
+
+def _press(page, el, how):
+    if not el.evaluate(SHOWN_JS):
+        raise pointer.PointerError("the control is gone from the page", None)
+    if not el.evaluate(REACH_JS):
+        return []
+    name = el.evaluate(NAME_JS)
+    since = page.evaluate("window.__presses.length")
+    if how == "tap":
+        pointer.tap(page, el)
+        return [(name, "a tap after it loaded", _answered(page, since))]
+    key = el.evaluate(KEY_JS)
+    el.focus()
+    page.keyboard.press(key)
+    ms = _answered(page, since)
+    page.keyboard.press("Escape")
+    return [(name, "a key press after it loaded", ms)]
+
+
+def press_run(browser, url, timeout):
+    from playwright.sync_api import Error as PlaywrightError
+
+    with phone(browser, timeout) as (page, dev):
+        tapping = []
+
+        def stay(route):
+            request = route.request
+            if tapping and request.is_navigation_request():
+                try:
+                    top = request.frame.parent_frame is None
+                except PlaywrightError as exc:
+                    expected(exc, "a new tab's first request, which has no frame yet")
+                    top = True
+                if top:
+                    return route.abort("aborted")
+            return route.continue_()
+
+        page.context.route("**/*", stay)
+        page.context.on("page", lambda tab: tab.close())
+        presses, unreached, shifts = [], [], []
+        first = _tap_while_loading(page, url, timeout, tapping)
+        if first:
+            presses.append((first, "a tap while the page loaded", _answered(page, 0)))
+
+        def reload():
+            shifts.append(page.evaluate("window.__shifts"))
+            tapping.clear()
+            page.goto(url, wait_until="load")
+            return _controls(page)
+
+        controls = reload() if first else _controls(page)
+        total = len(controls)
+        for i, how in itertools.product(range(min(total, CONTROLS)), ("tap", "key")):
+            for reloaded in (False, True):
+                if reloaded:
+                    controls = reload()
+                tapping[:] = [True]
+                try:
+                    if i < len(controls):
+                        presses += _press(page, controls[i], how)
+                    break
+                except (pointer.PointerError, PlaywrightError) as exc:
+                    expected(exc, "tried on a fresh load, then said as not reached")
+                    if reloaded:
+                        unreached.append(runner.first_line(exc))
+        shifts.append(page.evaluate("window.__shifts"))
+        return {
+            "presses": presses,
+            "unreached": unreached,
+            "unpressed": max(total - CONTROLS, 0),
+            "shifts": shifts,
+            "dev": list(dev),
+        }
 
 
 TABLE = os.path.join(HERE, "check-load.table")
@@ -295,6 +581,9 @@ CHECKS = {
     "banner": re.compile(r"(\S.*)"),
     "cookies-page": re.compile(r"(\S.*)"),
     "preload": re.compile(r"files\s*<=\s*(\d+)"),
+    "reserved": None,
+    "weight": re.compile(r"<=\s*(\d+) KiB"),
+    "woff2": None,
 }
 # CSS Fonts 4's generic families, and two vendor system-font keywords:
 # https://www.w3.org/TR/css-fonts-4/#generic-font-families
@@ -381,7 +670,7 @@ def _line_value(n, check, m):
     raw = m[1]
     if check in ("distinct", "opsz", "vector"):
         return float(raw)
-    if check in ("tabular", "variable", "preload"):
+    if check in ("tabular", "variable", "preload", "weight"):
         return int(raw)
     if check == "banner":
         return [t.strip() for t in raw.split(",") if t.strip()]
@@ -653,19 +942,129 @@ async (url) => {
 """
 
 
+BOXES_JS = (
+    r"""
+async () => {
+  const where = (el) => {
+    const src = el.getAttribute('src') || el.getAttribute('poster') || '';
+    return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (src ? ` (${src.slice(0, 60)})` : '');
+  };
+  const inFlow = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      if (['absolute', 'fixed'].includes(getComputedStyle(e).position)) return false;
+    }
+    return el.getClientRects().length > 0;
+  };
+  const unloaded = location.origin + '/__vault_unloaded__';
+  const sized = async (el) => {
+    if (el.tagName === 'IMG') return el.complete && el.naturalWidth > 0;
+    if (el.poster || el.readyState > 0) return true;
+    const read = new Promise((done) => {
+      el.addEventListener('loadedmetadata', () => done(true), { once: true });
+      el.addEventListener('error', () => done(false), { once: true, capture: true });
+      setTimeout(() => done(false), %d);
+    });
+    el.preload = 'metadata';
+    el.load();
+    return read;
+  };
+  const boxes = [];
+  for (const el of [...document.querySelectorAll('img, video')].filter(inFlow)) {
+    if (!await sized(el)) { boxes.push({ where: where(el), failed: true }); continue; }
+    const loaded = [el.offsetWidth, el.offsetHeight];
+    const whole = el.parentElement.tagName === 'PICTURE' ? el.parentElement : el;
+    const copy = document.implementation.createHTMLDocument().importNode(whole, true);
+    const media = copy.matches('img, video') ? copy : copy.querySelector('img');
+    for (const source of copy.querySelectorAll('source')) {
+      if (source.hasAttribute('srcset')) source.setAttribute('srcset', unloaded);
+      else source.remove();
+    }
+    if (media.tagName === 'VIDEO') {
+      media.removeAttribute('src');
+      if (media.hasAttribute('poster')) media.setAttribute('poster', unloaded);
+    } else {
+      media.removeAttribute('srcset');
+      media.setAttribute('loading', 'eager');
+      media.setAttribute('src', unloaded);
+    }
+    whole.replaceWith(copy);
+    const before = [media.offsetWidth, media.offsetHeight];
+    copy.replaceWith(whole);
+    boxes.push({ where: where(el), loaded, before });
+  }
+  return boxes;
+}
+"""
+    % QUIET_MS
+)
+
+
+def _weigh(cdp):
+    urls, sizes = {}, {}
+
+    def more(e):
+        sizes[e["requestId"]] = sizes.get(e["requestId"], 0) + e["encodedDataLength"]
+
+    cdp.on(
+        "Network.requestWillBeSent",
+        lambda e: urls.__setitem__(e["requestId"], e["request"]["url"]),
+    )
+    cdp.on("Network.dataReceived", more)
+    cdp.on(
+        "Network.loadingFinished",
+        lambda e: sizes.__setitem__(e["requestId"], e["encodedDataLength"]),
+    )
+    cdp.send("Network.enable")
+    return lambda: [(urls.get(k, k), n) for k, n in sizes.items()]
+
+
+def _in_flight(page):
+    pending = set()
+    page.on("request", lambda r: pending.add(r))
+    page.on("requestfinished", lambda r: pending.discard(r))
+    page.on("requestfailed", lambda r: pending.discard(r))
+    return pending
+
+
+def _settle(page, pending):
+    still = 0
+    for _ in range(QUIET_MS // POLL_MS):
+        page.wait_for_timeout(POLL_MS)
+        still = 0 if pending else still + 1
+        if still == 2:
+            break
+
+
+def _boxes(page, pending):
+    for _ in range(SCROLLS):
+        page.evaluate("() => scrollBy({ top: innerHeight, behavior: 'instant' })")
+        page.wait_for_timeout(STEP_MS)
+    _settle(page, pending)
+    page.evaluate("() => scrollTo({ top: 0, behavior: 'instant' })")
+    return page.evaluate(BOXES_JS)
+
+
 def _platform_fonts(cdp, attribute, count):
+    from playwright.sync_api import Error as PlaywrightError
+
     cdp.send("DOM.enable")
     cdp.send("CSS.enable")
     root = cdp.send("DOM.getDocument")["root"]["nodeId"]
-    fonts = []
-    for n in range(count):
-        node = cdp.send(
-            "DOM.querySelector",
-            {"nodeId": root, "selector": f'[{attribute}="{n}"]'},
-        )["nodeId"]
-        got = cdp.send("CSS.getPlatformFontsForNode", {"nodeId": node})
-        fonts.append(got["fonts"])
-    return fonts
+    marked = cdp.send(
+        "DOM.querySelectorAll", {"nodeId": root, "selector": f"[{attribute}]"}
+    )["nodeIds"]
+    held = runner.send_all(
+        cdp, "DOM.getAttributes", [{"nodeId": node} for node in marked]
+    )
+    nodes = {}
+    for node, got in zip(marked, held, strict=True):
+        pairs = got["attributes"]
+        nodes[int(dict(zip(pairs[::2], pairs[1::2], strict=True))[attribute])] = node
+    if not nodes.keys() >= set(range(count)):
+        raise PlaywrightError("the page redrew its text while it was read")
+    asked = [{"nodeId": nodes[n]} for n in range(count)]
+    got = runner.send_all(cdp, "CSS.getPlatformFontsForNode", asked)
+    return [answer["fonts"] for answer in got]
 
 
 def _first_views(context, url, timeout):
@@ -674,7 +1073,7 @@ def _first_views(context, url, timeout):
         page = context.new_page()
         try:
             page.set_default_timeout(timeout)
-            probe.layout.load(page, url, width, conditions.HEIGHTS)
+            conditions.load(page, url, width, conditions.HEIGHTS)
             conditions.family_by_failed_face(page)
             texts = page.evaluate(FIRST_VIEW_JS)
             fonts = _platform_fonts(
@@ -697,7 +1096,12 @@ def read_files(browser, url, *, declared, timeout):
         responses, requested = [], []
         page.on("response", lambda r: responses.append(r))
         page.on("request", lambda r: requested.append(r.url))
+        dev = watch_dev(page)
+        pending = _in_flight(page)
+        weighed = _weigh(context.new_cdp_session(page))
         page.goto(url, wait_until="load")
+        _settle(page, pending)
+        transfers = weighed()
         failed = conditions.family_by_failed_face(page)
         read = page.evaluate(
             READ_JS,
@@ -786,6 +1190,10 @@ def read_files(browser, url, *, declared, timeout):
         read["bodies"] = {u: (kind, data) for u, (kind, data) in bodies.items()}
         read["fonts"] = fonts
         read["url"] = page.url
+        read["dev"] = list(dev)
+        read["refused"] = [r.url for r in responses if not r.ok]
+        read["transfers"] = transfers
+        read["boxes"] = _boxes(page, pending)
         return read
     finally:
         context.close()
@@ -908,6 +1316,9 @@ def findings(table, read, *, declared):
         "opsz": _opsz,
         "vector": _vector,
         "preload": _preload,
+        "reserved": _reserved,
+        "weight": _weight,
+        "woff2": _woff2,
         "banner": functools.partial(_banner, declared=declared),
         "cookies-page": functools.partial(
             _cookies_page,
@@ -999,6 +1410,52 @@ def _preload(answers, line, read, faces):
             answers.miss(
                 line, where, "draws no text in the first view of a phone or a desktop"
             )
+
+
+def _reserved(answers, line, read, faces):
+    for box in read["boxes"]:
+        if box.get("failed"):
+            answers.unjudged(line, box["where"], "its image did not load")
+            continue
+        answers.met(line)
+        if any(
+            abs(a - b) > ROUNDING_PX
+            for a, b in zip(box["loaded"], box["before"], strict=True)
+        ):
+            (w0, h0), (w, h) = box["before"], box["loaded"]
+            answers.miss(
+                line,
+                box["where"],
+                f"takes {w0}×{h0} px before its file loads and {w}×{h} px after",
+            )
+
+
+def _weight(answers, line, read, faces):
+    if read["dev"]:
+        answers.unjudged(line, "page", _dev_reason(read["dev"]))
+        return
+    answers.met(line)
+    total = sum(n for _, n in read["transfers"])
+    if total > line.value * 1024:
+        heaviest = sorted(read["transfers"], key=lambda x: -x[1])[:5]
+        listed = ", ".join(f"{_short(u)} {n / 1024:.0f} KiB" for u, n in heaviest)
+        answers.miss(
+            line,
+            "page",
+            f"the first load transfers {total / 1024:.0f} KiB, over {line.value} KiB; heaviest: {listed}",
+        )
+
+
+def _woff2(answers, line, read, faces):
+    for url, (kind, data) in read["bodies"].items():
+        if kind != "font" or url in read["refused"]:
+            continue
+        answers.met(line)
+        if not data.startswith(WOFF2):
+            answers.miss(line, _short(url), "a web font that is not a WOFF2 file")
+    for url, kind, why in read["unread"]:
+        if kind == "font":
+            answers.unjudged(line, _short(url), f"its body was not read: {why}")
 
 
 def _on_purpose(used, later, faces):
@@ -1398,6 +1855,55 @@ def files_main(at):
     return 1 if any(f["misses"] for f in found) else 0
 
 
+def _record(name, answer, *notes):
+    print(f"{name}: {answer}")
+    for note in notes:
+        print(f"  - {note}")
+
+
+def _shift_record(runs, pressed):
+    loads = [r["shifts"] for r in runs]
+    value, moved = shift_window.worst_shift(loads, pressed["shifts"])
+    if value <= SHIFT_LIMIT:
+        _record("vault.layout-shift", "pass", f"CLS {value:.3f}")
+        return False
+    _record(
+        "vault.layout-shift",
+        "fail",
+        f"{', '.join(moved[:5])}: CLS {value:.3f}, over {SHIFT_LIMIT}",
+    )
+    return True
+
+
+def _delay_record(pressed):
+    presses = pressed["presses"]
+    slow = [
+        f"{name}: {ms:.0f} ms to answer {how}, over {DELAY_LIMIT_MS} ms"
+        for name, how, ms in presses
+        if ms > DELAY_LIMIT_MS
+    ]
+    missed = [
+        f"a control not reached: {why}" for why in dict.fromkeys(pressed["unreached"])
+    ]
+    unpressed = [
+        f"{n} more control(s) not pressed: only the first {CONTROLS} are"
+        for n in [pressed["unpressed"]]
+        if n
+    ]
+    if slow:
+        _record("vault.input-delay", "fail", *slow, *missed, *unpressed)
+        return True
+    if missed:
+        _record("vault.input-delay", "not judged", *missed, *unpressed)
+    elif not presses:
+        _record("vault.input-delay", "no match")
+    else:
+        worst = max(ms for _, _, ms in presses)
+        note = f"slowest answer {worst:.0f} ms, a lab reading of {len(presses)} interaction(s)"
+        _record("vault.input-delay", "pass", note, *unpressed)
+    return False
+
+
 def main(argv):
     at = parse(argv)
     if at.files:
@@ -1406,31 +1912,47 @@ def main(argv):
 
     def run():
         with runner.chromium() as browser:
-            return [one_run(browser, url, at.timeout) for _ in range(at.runs)]
+            runs = [one_run(browser, url, at.timeout)]
+            if runs[0]["dev"]:
+                return runs, None
+            runs += [one_run(browser, url, at.timeout) for _ in range(at.runs - 1)]
+            if not all(r["lcp"] for r in runs):
+                return runs, None
+            return runs, press_run(browser, url, at.timeout)
 
     try:
-        runs, code = runner.run_browser(run, at.timeout, url=at.url)
+        got, code = runner.run_browser(run, at.timeout, url=at.url)
     finally:
         if server:
             server.shutdown()
     if code:
         return code
+    runs, pressed = got
     print(f"check-load: {at.url}")
-    if any(r is None for r in runs):
+    if runs[0]["dev"]:
+        why = _dev_reason(runs[0]["dev"])
+        for name in ("vault.load", "vault.layout-shift", "vault.input-delay"):
+            _record(name, "not judged", why)
+        return DEV_EXIT
+    lcps = [r["lcp"] for r in runs]
+    if any(r is None for r in lcps):
         print(
-            f"the page drew no LCP element in {sum(r is None for r in runs)} of {len(runs)} run(s): no text or image showed"
+            f"the page drew no LCP element in {sum(r is None for r in lcps)} of {len(lcps)} run(s): no text or image showed"
         )
         return 6
-    median = statistics.median(r["ms"] for r in runs)
+    median = statistics.median(r["ms"] for r in lcps)
     print(
-        f"LCP on Lighthouse's throttled phone: {median:.0f} ms, the median of {len(runs)} run(s); limit {at.limit} ms"
+        f"LCP on Lighthouse's throttled phone: {median:.0f} ms, the median of {len(lcps)} run(s); limit {at.limit} ms"
     )
-    for r in runs:
+    for r in lcps:
         print(f"  {r['ms']:.0f} ms, {r['element']}")
-    if median > at.limit:
+    slow = median > at.limit
+    if slow:
         print(f"over by {median - at.limit:.0f} ms")
-        return 1
-    return 0
+    _record("vault.load", "fail" if slow else "pass")
+    shifted = _shift_record(runs, pressed)
+    stalled = _delay_record(pressed)
+    return 1 if slow or shifted or stalled else 0
 
 
 if __name__ == "__main__":

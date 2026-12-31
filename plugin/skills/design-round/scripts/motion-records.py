@@ -124,9 +124,18 @@ def parse_table(text):
 
 def missing(mode, parts):
     for name in CHECKS[mode].needs:
-        if not parts.get(name):
-            return f"no {name} part declared with a selector (--parts)"
+        if name not in parts:
+            return f"no {name} part declared, by selector or null (--parts)"
     return None
+
+
+def unblocked_ms(ticks, ms, gap_ms):
+    best, start, end = 0, ticks[0], ticks[0] + ms
+    for before, tick in itertools.pairwise(ticks):
+        if tick - before > gap_ms:
+            start = tick
+        best = max(best, min(tick, end) - start)
+    return best
 
 
 def fault(mode, subject, detail, fix):
@@ -692,13 +701,56 @@ async ([still, cap]) => {
 }
 """
 
+TIMER_MS = 500  # guess, #762 ruling:R762-1
+
+TIMERS_INIT = r"""
+(() => {
+  const set = window.setTimeout, every = window.setInterval;
+  const pending = new Set();
+  let until = 0, open = false, inside = null;
+  const run = (fn, ours, id) => function (...got) {
+    pending.delete(id());
+    const outer = inside;
+    inside = ours;
+    try { fn.apply(this, got); } finally { inside = outer; }
+  };
+  window.setTimeout = function (fn, ms, ...args) {
+    if (typeof fn !== 'function') return set.call(this, fn, ms, ...args);
+    const ours = (inside ?? open) && performance.now() + (Number(ms) || 0) <= until;
+    const id = set.call(this, run(fn, ours, () => id), ms, ...args);
+    if (ours) pending.add(id);
+    return id;
+  };
+  window.setInterval = function (fn, ms, ...args) {
+    return every.call(this, typeof fn === 'function' ? run(fn, false, () => null) : fn, ms, ...args);
+  };
+  for (const name of ['clearTimeout', 'clearInterval']) {
+    const clear = window[name];
+    window[name] = function (id) {
+      pending.delete(id);
+      clear.call(this, id);
+    };
+  }
+  window.__timers = {
+    watch() { pending.clear(); until = performance.now() + TIMER_MS; open = true; },
+    async wait(end, frame) {
+      open = false;
+      if (!pending.size) return;
+      while (pending.size && performance.now() < end) await frame();
+      await frame(); await frame();
+    },
+  };
+})();
+""".replace("TIMER_MS", str(TIMER_MS))
+
 # #750
 SETTLE_JS = r"""
-async (cap, before) => {
+async (cap, before, after) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   await frame(); await frame();
-  const started = before && document.getAnimations().filter((a) => !before.has(a));
   const end = performance.now() + cap;
+  if (after) await after(end, frame);
+  const started = before && document.getAnimations().filter((a) => !before.has(a));
   while (performance.now() < end) {
     const busy = (started || document.getAnimations()).some((a) => a.playState === 'running' &&
       a.timeline === document.timeline && Number.isFinite(a.effect.getComputedTiming().endTime));
@@ -764,9 +816,10 @@ SWEEP_JS = (
   const out = [];
   for (const y of ys) {
     const before = new Set(document.getAnimations());
+    window.__timers.watch();
     scrollTo({ top: y, behavior: 'instant' });
-    await settle(cap, before);
-    out.push(tops());
+    await settle(cap, before, window.__timers.wait);
+    out.push({ y: scrollY, tops: tops() });
   }
   return out;
 }"""

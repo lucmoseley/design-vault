@@ -61,6 +61,30 @@ Record: `vault.card-alignment`.
 - **Why.** Cards set side by side are read across as well as down; when one card's longer title pushes its price lower, the eye has to hunt for the matching value (Manta's comparison cards, #280). Each card sized on its own grid cannot line up with its neighbours; `subgrid` lets them share the row's tracks (MDN).
 - **Trade-off.** Every card takes the height of the tallest one's part, so a short card shows blank space.
 
+### Axis range
+
+Record: `vault.axis-range`.
+
+- **Why.** An axis far wider than its data crowds the marks together and hides the differences the chart is for. A bar encodes its value by length, so it starts at 0; a dot or interval encodes it by position, so it need not (Wilke).
+- **Trade-off.** A full scale keeps a part-to-whole visible, so 30% still reads as "probably not" (Spiegelhalter and others 2011); a shortened one shows differences and can exaggerate them (UK Analysis Function).
+- **Clash.** None known.
+
+### One format a column
+
+Record: `vault.column-format`.
+
+- **Why.** A column is compared downwards, and a change of unit or notation has to be undone before two cells can be compared (USWDS).
+- **Trade-off.** A flag on every cell, or on none, loses the emphasis of flagging one; a column of its own keeps it.
+- **Clash.** `vault.table-align` sets a column's precision.
+
+### Grouped rows
+
+Record: `vault.grouped-rows`.
+
+- **Why.** Space around a set of rows says they belong together without reading (Rutter). A sentence listing the members, set as a row, reads as one more item and has to be read to be understood; that it is no group is a house reading.
+- **Trade-off.** A group heading and its space add height.
+- **Clash.** A blank row would make the space and confuses a screen reader (UK Analysis Function), so the space is margin or padding.
+
 ### Chart marks
 
 Records: `vault.chart-contrast`, `vault.chart-carried`.

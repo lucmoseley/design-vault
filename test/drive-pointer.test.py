@@ -1,4 +1,3 @@
-# #852
 import os
 import pathlib
 import sys
@@ -7,7 +6,6 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
-import worker_browser  # noqa: E402
 
 PAGE = pathlib.Path(HERE, "fixtures", "drivers", "pointer.html").resolve().as_uri()
 
@@ -26,23 +24,66 @@ runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 pointer = siblings.load(SCRIPTS, os.path.basename(DRIVER))
 # measured 0 failed of 12 runs at load 13-21, #763
 TEST_CAP_MS = 800
-# measured 0 failed of 12 runs at load 13-21, #763
-TEST_QUIET_MS = 200
-browser = worker_browser.opener(runner)
+# measured 0 failed of 12 runs at load 14-18, #1018
+TEST_QUIET_MS = 150
+# measured 0 failed and 0 mutants survived of 24 runs at load 16-22, #852
+TEST_UNSETTLED_CAP_MS = 300
+# guess, #852
+TEST_DRAG_MS = 2 * pointer.FRAME_MS
+browser = child.per_process(runner.chromium)
+pages = {}
+
+
+def page_for(init_script):
+    page = pages.get(init_script)
+    if page is None:
+        page = pages[init_script] = browser().new_page()
+        if init_script:
+            page.add_init_script(init_script)
+    return page
+
+
+def reload(page):
+    page.unroute_all()
+    for button in ("left", "right", "middle"):
+        page.mouse.up(button=button)
+    page.mouse.move(0, 0)
+    page.__dict__.pop("_drive_pointer_at", None)
+    page.__dict__.pop("_drive_pointer_still", None)
+    page.goto(PAGE)
+
+
+def reloaded(init_script):
+    from playwright.sync_api import Error as PlaywrightError
+
+    page = page_for(init_script)
+    try:
+        reload(page)
+    except PlaywrightError as exc:
+        if not runner.says_crashed(exc):
+            raise
+        del pages[init_script]
+        page.close()
+        page = page_for(init_script)
+        reload(page)
+    return page
 
 
 class OnThePage(unittest.TestCase):
     def setUp(self, quiet_ms=TEST_QUIET_MS, init_script=None):
         self.patch("QUIET_MS", quiet_ms)
-        self.page = browser().new_page()
-        self.addCleanup(self.page.close)
-        if init_script:
-            self.page.add_init_script(init_script)
-        self.page.goto(PAGE)
+        self.page = reloaded(init_script)
 
     def patch(self, name, value):
         self.addCleanup(setattr, pointer, name, getattr(pointer, name))
         setattr(pointer, name, value)
+
+    def unsettled_cap(self):
+        self.patch("SETTLE_CAP_MS", TEST_UNSETTLED_CAP_MS)
+
+    def assert_held(self):
+        self.unsettled_cap()
+        self.assertFalse(pointer.settle(self.page))
 
     def style(self, selector, prop):
         return self.page.eval_on_selector(
@@ -54,6 +95,30 @@ class OnThePage(unittest.TestCase):
             "() => document.getElementById('knob').getBoundingClientRect().left"
             " - document.getElementById('track').getBoundingClientRect().left"
         )
+
+
+class Reload(OnThePage):
+    def test_a_reloaded_page_carries_nothing_from_the_case_before(self):
+        self.page.route(PAGE, lambda route: route.abort())
+        pointer.press(self.page, "#press")
+        self.page.mouse.down(button="right")
+        self.page.mouse.down(button="middle")
+        self.page._drive_pointer_still = False
+        self.page.evaluate("scrollTo(0, 2000)")
+        reload(self.page)
+        self.assertEqual(self.page.evaluate("scrollY"), 0)
+        self.page.evaluate(
+            "() => addEventListener('mousemove', (e) => { window.got ??= [e.clientX, e.clientY, e.buttons]; })"
+        )
+        self.page.mouse.move(10, 10, steps=2)
+        self.assertEqual(self.page.evaluate("window.got"), [5, 5, 0])
+        self.assertEqual(pointer.release(self.page), (0, 0, True))
+
+    def test_a_page_whose_renderer_died_is_replaced(self):
+        with self.page.expect_event("crash"):
+            with self.assertRaisesRegex(Exception, "ERR_ABORTED|crashed"):
+                self.page.goto("chrome://crash")
+        self.assertIsNot(reloaded(None), self.page)
 
 
 class Hover(OnThePage):
@@ -137,9 +202,12 @@ class Press(OnThePage):
 
 
 class Drag(OnThePage):
+    def quick_drag(self, to, **kwargs):
+        return pointer.drag(self.page, "#knob", to, duration_ms=TEST_DRAG_MS, **kwargs)
+
     def test_a_dragged_knob_is_read_once_it_has_snapped(self):
         self.assertEqual(self.knob_x(), 0)
-        moved = pointer.drag(self.page, "#knob", (130, 0))
+        moved = self.quick_drag((130, 0))
         self.assertTrue(moved.settled)
         self.assertEqual(self.knob_x(), 100)
 
@@ -153,7 +221,7 @@ class Drag(OnThePage):
         self.assertGreaterEqual(gap, pointer.FRAME_MS - 1)
 
     def test_a_drag_held_is_read_where_the_pointer_is(self):
-        pointer.drag(self.page, "#knob", (130, 0), hold=True)
+        self.quick_drag((130, 0), hold=True)
         self.assertEqual(self.knob_x(), 130)
         pointer.release(self.page)
         self.assertEqual(self.knob_x(), 100)
@@ -161,13 +229,13 @@ class Drag(OnThePage):
     def test_a_drag_told_not_to_wait_returns_while_the_knob_still_snaps_730(self):
         # guess, #730: far past any wait, so a drag that waited would read the knob at rest
         self.page.add_style_tag(content="#knob.snapping { transition-duration: 60s; }")
-        moved = pointer.drag(self.page, "#knob", (130, 0), wait=False)
+        moved = self.quick_drag((130, 0), wait=False)
         self.assertIsNone(moved.settled)
         # guess, #730: one pixel past the 100 px snap it rests at
         self.assertGreater(self.knob_x(), 101)
 
     def test_a_drag_to_an_element_ends_on_its_centre(self):
-        moved = pointer.drag(self.page, "#knob", "#covered", hold=True)
+        moved = self.quick_drag("#covered", hold=True)
         box = self.page.locator("#covered").bounding_box()
         self.assertEqual(
             (round(moved.x), round(moved.y)),
@@ -264,28 +332,29 @@ class Refusals(OnThePage):
 
 
 class Settle(OnThePage):
-    def short_cap(self):
+    def settled_cap(self):
         self.patch("SETTLE_CAP_MS", TEST_CAP_MS)
 
     def test_a_target_that_never_holds_still_is_pointed_at_once_the_cap_passes_unsettled(
         self,
     ):
-        self.short_cap()
+        self.unsettled_cap()
         self.assertFalse(pointer.hover(self.page, "#crawler").settled)
+        self.settled_cap()
         self.assertTrue(pointer.hover(self.page, "#count").settled)
 
     def test_a_target_under_an_animation_that_waits_for_ever_to_start_reads_settled(
         self,
     ):
-        self.short_cap()
+        self.settled_cap()
         self.assertTrue(pointer.hover(self.page, "#pinned").settled)
 
     def test_a_page_still_moving_at_the_cap_reads_unsettled(self):
-        self.short_cap()
+        self.unsettled_cap()
         self.page.evaluate(
             "() => setInterval(() => { document.body.dataset.tick = performance.now(); }, 50)"
         )
-        self.assertFalse(pointer.hover(self.page, "#tip-trigger").settled)
+        self.assertFalse(pointer.hover(self.page, "#count").settled)
 
     def test_a_hover_told_not_to_wait_leaves_the_page_unsettled_and_says_so_732(
         self,
@@ -324,20 +393,20 @@ class Watched(OnThePage):
         self.assertTrue(pointer.settle(self.page))
 
     def test_an_interval_due_inside_the_window_holds_it(self):
-        self.page.evaluate("() => setInterval(() => {}, 400)")
-        self.assertFalse(pointer.settle(self.page))
+        self.page.evaluate("() => setInterval(() => {}, 150)")
+        self.assert_held()
 
     def test_an_animation_frame_loop_holds_it(self):
         self.page.evaluate(
             "() => { const loop = () => requestAnimationFrame(loop); loop(); }"
         )
-        self.assertFalse(pointer.settle(self.page))
+        self.assert_held()
 
     def test_an_idle_callback_holds_it(self):
         self.page.evaluate(
             "() => { const again = () => requestIdleCallback(again); again(); }"
         )
-        self.assertFalse(pointer.settle(self.page))
+        self.assert_held()
 
     def held(self):
         held = []
@@ -353,7 +422,7 @@ class Watched(OnThePage):
     def test_a_fetch_in_flight_holds_it(self):
         held = self.held()
         self.page.evaluate("() => { fetch('/held').catch(() => {}); }")
-        self.assertFalse(pointer.settle(self.page))
+        self.assert_held()
         self.assertEqual(len(held), 1)
 
     def test_a_request_in_flight_holds_it(self):
@@ -361,7 +430,7 @@ class Watched(OnThePage):
         self.page.evaluate(
             "() => { const r = new XMLHttpRequest(); r.open('GET', '/held'); r.send(); }"
         )
-        self.assertFalse(pointer.settle(self.page))
+        self.assert_held()
         self.assertEqual(len(held), 1)
 
     def test_changes_the_watch_cannot_see_still_hold_it_while_they_last(self):
@@ -405,8 +474,8 @@ class Watched(OnThePage):
         self.page.route(
             "http://vault.test/reply", lambda route: route.fulfill(body="ready")
         )
-        self.page.evaluate("() => { window.got = fetch('/reply'); }")
-        self.assertFalse(pointer.settle(self.page))
+        self.page.evaluate("() => fetch('/reply').then((r) => { window.got = r; })")
+        self.assert_held()
 
     def test_a_fetch_whose_body_is_read_holds_nothing(self):
         self.held()
@@ -424,14 +493,14 @@ class Watched(OnThePage):
         self.page.evaluate(
             "() => { const i = new Image(); i.src = '/held'; document.body.append(i); }"
         )
-        self.assertFalse(pointer.settle(self.page))
+        self.assert_held()
 
     def test_a_font_still_loading_holds_it(self):
         self.held()
         self.page.evaluate(
             "() => { const f = new FontFace('Held', 'url(/held)'); document.fonts.add(f); f.load().catch(() => {}); }"
         )
-        self.assertFalse(pointer.settle(self.page))
+        self.assert_held()
 
     def test_a_request_whose_send_throws_holds_nothing(self):
         self.page.evaluate("() => { try { new XMLHttpRequest().send(); } catch {} }")
@@ -449,5 +518,4 @@ class Watched(OnThePage):
 
 
 if __name__ == "__main__":
-    # 4 as check-flow and check-state: 8 measured past run-lanes.sh's lane room, #656
-    child.main(workers=4)
+    child.main(workers=child.CHROMIUM_WORKERS)

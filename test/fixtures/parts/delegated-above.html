@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated above</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  button { padding: 12px }
+  .wrap { cursor: pointer }
+</style>
+<div class="wrap">Hostel A <span id="pin">on the map</span></div>
+<button>Book a bed</button>
+<script>
+  document.addEventListener('click', () => {});
+  document.getElementById('pin').addEventListener('click', (e) => { e.target.closest('.wrap').style.background = '#eee'; });
+</script>

@@ -227,4 +227,4 @@ class BrowserRoom(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main(workers=3)  # measured 9-15 s, against 21 s on one, #923
+    child.main(workers=child.CHROMIUM_WORKERS)

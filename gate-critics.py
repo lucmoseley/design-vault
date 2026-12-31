@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Usage: python3 gate-critics.py <round folder> [--pass <n>]
        python3 gate-critics.py <round folder> --recheck <n> --fault <candidate>:<id>... [--note <file>] [--again]
+       python3 gate-critics.py <round folder> --named <n>
 
 Runs a design round's gate critics, each a confined child that has only its own folder and the tools that read it.
-design-round's references/gate-check.md §3 and §5 say when.
+design-round's references/gate-check.md §3, §5 and §5a say when.
 
 The first form asks one critic the questions of gate/look.txt, or gate/look-<n>.txt.
 
 Before any child starts, it puts in the folder what the pass's questions need, and refuses the run where one is missing:
 gate_needs.py's NEEDS gives each question's, and a project's own question needs its rules. It makes the markup facts
-and state shots itself (critic-facts.py), and copies the rest from <candidate>/: the images gate/plain-round.json lists,
-parts/key*, sheet/, look/*/, exempt.txt and hidden-text.txt.
+and state shots itself (critic-facts.py), and copies the rest from <candidate>/: the images gate/plain-round.json lists bar slices-reduced/'s,
+parts/key*, look/*/, exempt.txt and hidden-text.txt, and sheet/ where a project's own question is asked or there is
+no other image.
 
 It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose paths are from the round folder:
 
@@ -20,11 +22,11 @@ It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose
     "pages": { <candidate>: <its page: a path, or a url> },
     "not_made": { <candidate>: { <question id>: <why the candidate has nothing for it> } },
     "by_hand": [<question id>],
-    "direction_cards": { <candidate>: <its direction card, where it has one> } }
+    "date": <the day the round shows its pages on, YYYY-MM-DD, or null> }
 
 Three kinds of question stay with subagents, listed in gate/hand[-<n>].txt, and the confined critic is not asked them:
 one BY_HAND_WHERE_COUNTED names, where critic-facts.py counts that part on a candidate's page; one "by_hand" names, for
-what the page builds by script or shows only while it plays; and one neither NEEDS nor IMAGES_ALONE names.
+what the page builds by script or shows only while it plays; and a vault question NEEDS does not name.
 
 It writes gate/critic-a[-<n>].json for gate.js tally.
 
@@ -35,7 +37,18 @@ holds is asked only where it says it cannot be measured. A fault on a gate/hand[
 written to gate/hand-recheck-<n>.txt for subagents and not asked. It writes gate/recheck-<n>[-again]-a.json, -b and -c
 for gate.js recheck.
 
-Neither form runs a critic whose file is there. PLAIN_CRITIC_WORK moves the children's folders from .claude/tmp/plain-critic.
+--named asks a blind reader whether each fault the founder named is gone, on the same confined children. It reads
+gate/plain-round.json and gate/named.json:
+
+  { "faults": [{ "candidate": <name>, "id": <one line>, "fault": <one line>, "where": <one line>,
+    "before": <folder from the round folder with the renders of the page he named it on, laid out as the candidate's>,
+    "opposite": <for a spacing fault, the opposite fault in one line; else null> }] }
+
+Two readers see the two versions as one and two, in both orders. A fault is confirmed gone where both say only the old
+version has it, unless both also say only the new one has its opposite. It writes gate/named-<n>.json, <n> from 1 to 3, the
+first check and two re-checks.
+
+No form runs a critic whose file is there, save --named where gate/named.json's faults have changed since it was written. PLAIN_CRITIC_WORK moves the children's folders from .claude/tmp/plain-critic.
 
 Exits 0 done / 1 refused or a child failed, saying why / 2 bad usage.
 """
@@ -50,6 +63,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 from critic_round import (
+    KINDS,
     VAULT,
     RefusedError,
     child_folder,
@@ -67,7 +81,6 @@ from critic_round import (
 from gate_inputs import make_facts
 from gate_needs import (
     BY_HAND_WHERE_COUNTED,
-    CARD_SETS,
     FACTS,
     IMAGES,
     MOTION,
@@ -78,6 +91,20 @@ from gate_needs import (
 PROMPT = VAULT / "plugin/skills/design-round/references/gate-critic-prompt.md"
 RECHECK_PROMPT = PROMPT.with_name("recheck-critic-prompt.md")
 RECHECKERS = "abc"  # #193
+NAMED_PROMPT = PROMPT.with_name("named-reader-prompt.md")
+# measured: 15 of 24 known fixes read gone, 0 of 23 colour-only copies, #999
+NAMED_ORDERS = (("before", "after"), ("after", "before"))  # ruling:R1013-1
+NAMED_READER = "claude-sonnet-5-6"
+# guess, #91: the first check and two re-checks
+NAMED_TRIES = 3
+NAMED_VOTES = {
+    "{old}_only": "gone",
+    "{new}_only": "added",
+    "both_{old}_worse": "eased",
+    "both_{new}_worse": "worse",
+    "both_equal": "same",
+    "neither": "neither",
+}
 OTHERS = "others"
 CANNOT_MEASURE = "cannot measure"
 REPLY = "\nReply with only that JSON object in a ```json fence, and nothing after it.\n"
@@ -94,10 +121,9 @@ FIELDS = (
     "pages",
     "not_made",
     "by_hand",
-    "direction_cards",
+    "date",
 )
 QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+)(?: \([^)]*\))?:")
-EXAMPLES = re.compile(r"^## Critic (\w)\n(.*?)(?=^## Critic |\Z)", re.M | re.S)
 # https://github.com/lucmoseley/design-vault/blob/main/plugin/skills/design-round/scripts/gate.js
 CLASH_QUOTES = 2
 CRITIC = "a"  # ruling:R963-1
@@ -126,11 +152,7 @@ def read_inputs(folder, told):
     if not inputs["brief"]:
         raise RefusedError("gate/gate-round.json gives no brief")
     named = [inputs[f] for f in (*SHARED, "examples") if inputs[f]]
-    gone = [
-        f
-        for f in (*named, *inputs["project_rules"], *inputs["direction_cards"].values())
-        if not (folder / f).is_file()
-    ]
+    gone = [f for f in (*named, *inputs["project_rules"]) if not (folder / f).is_file()]
     if gone:
         raise RefusedError(f"gate/gate-round.json: {folder / gone[0]} is missing")
     unnamed = [c for c in told["candidates"] if c not in inputs["pages"]]
@@ -145,7 +167,12 @@ def is_shot(folder, name, image):
         if image.is_relative_to(folder / name)
         else ""
     )
-    return top not in ("sheet", "look", "parts") and not top.startswith("facts")
+    return top not in (
+        "sheet",
+        "look",
+        "parts",
+        "slices-reduced",
+    ) and not top.startswith("facts")
 
 
 def by_hand(questions, counts, named):
@@ -162,14 +189,17 @@ def by_hand(questions, counts, named):
     ]
 
 
-def sheets_of(folder, name, listed):
+def sheets_of(folder, name, listed, needs=()):
     count = 0
     for entry in listed:
         path = folder / entry
-        if path.name == "slices.json":
-            count += sum(d["sheets"] for d in read(path)["devices"])
-        elif is_shot(folder, name, path):
-            count += 1
+        if is_shot(folder, name, path):
+            if path.name == "slices.json":
+                count += sum(d["sheets"] for d in read(path)["devices"])
+            else:
+                count += 1
+    if "parts/key-*.png" in needs:
+        count += sum(1 for _ in (folder / name / "parts").glob("key-*-opened-*.png"))
     return count + sum(1 for d in ("sheet", "look") for _ in _pngs(folder / name / d))
 
 
@@ -200,20 +230,21 @@ def copy_globs(source, out, globs):
             shutil.copy(f, to)
 
 
-def fill_candidate(folder, name, listed, out, *, needs, reasons, ends):
+def fill_candidate(folder, name, listed, out, *, needs, reasons, ends, motion=False):
     (out / "shots").mkdir(parents=True)
     images = [i for i in images_of(folder, name, listed) if is_shot(folder, name, i)]
     for n, image in enumerate(images, 1):
         shutil.copy(image, out / "shots" / f"{n:02d}-{image.name}")
     source = folder / name
-    copy_globs(source, out, [n for n in needs if not n.startswith((MOTION, FACTS))])
+    copy_globs(source, out, [n for n in needs if not n.startswith(FACTS)])
     for need in needs:
         if need.startswith(FACTS):
             for end in ends:
                 copy_globs(
                     source / f"facts{end}", out / "facts", [need.removeprefix(FACTS)]
                 )
-    if MOTION in needs or not images:
+    project_asked = RULES in needs
+    if motion or project_asked or not images:
         for f in sorted(source.glob("sheet/sheet-*.png")):
             (out / "motion").mkdir(exist_ok=True)
             shutil.copy(f, out / "motion" / f.name)
@@ -224,7 +255,7 @@ def fill_candidate(folder, name, listed, out, *, needs, reasons, ends):
 
 def missing_inputs(work, questions, reasons, shared=None):
     return [
-        f"{name}: {q} needs {need.replace('motion/', 'sheet/')}"
+        f"{name}: {q} needs {need}"
         for name, not_made in reasons.items()
         for q in questions
         if q not in not_made
@@ -260,18 +291,12 @@ def needed(asked, reasons):
     return {n for q in asked if q not in reasons for n in needs_of(q) or ()}
 
 
-def add_card(folder, inputs, name, out, *, asked):
-    if name in inputs["direction_cards"] and CARD_SETS & asked.keys():
-        card = folder / inputs["direction_cards"][name]
-        shutil.copy(card, out / "direction-card.md")
-
-
 def fill(folder, told, inputs, work, *, group, asked, end):
     fill_round(folder, told, inputs, work, asked=asked)
     if inputs["examples"]:
-        dealt = dict(EXAMPLES.findall((folder / inputs["examples"]).read_text()))
-        if CRITIC in dealt:
-            (work / "examples.md").write_text(dealt[CRITIC])
+        dealt = (folder / inputs["examples"]).read_text()
+        if dealt:
+            (work / "examples.md").write_text(dealt)
     reasons = {name: unmade_of(inputs, name, asked) for name in group}
     for name in group:
         fill_candidate(
@@ -283,7 +308,6 @@ def fill(folder, told, inputs, work, *, group, asked, end):
             reasons=reasons[name],
             ends=(end,),
         )
-        add_card(folder, inputs, name, work / name, asked=asked)
     missing = missing_inputs(work, asked, reasons)
     if missing:
         raise RefusedError("no critic was run: " + "; ".join(missing))
@@ -434,14 +458,14 @@ def owed_of(folder, fixed, entries, driven):
     return owed, {name: ids for name, ids in hand.items() if ids}
 
 
-def before_listing(folder, listed, name, n):
+def before_listing(folder, listed, name, source):
     outside = [e for e in listed if not e.startswith(f"{name}/")]
     if outside:
         raise RefusedError(f"{outside[0]} is not in {name}/, so has no before render")
-    every = [f"before-{n}/{e.removeprefix(f'{name}/')}" for e in listed]
-    kept = [e for e in every if (folder / name / e).is_file()]
+    every = [f"{source}/{e.removeprefix(f'{name}/')}" for e in listed]
+    kept = [e for e in every if (folder / e).is_file()]
     if not kept:
-        raise RefusedError(f"{name} has no image in before-{n}/")
+        raise RefusedError(f"{name} has no image in {source}/")
     return kept, [f"{name}: no {e}" for e in every if e not in kept]
 
 
@@ -463,7 +487,7 @@ def fill_recheck(folder, told, inputs, work, *, group, asked, driven, owed, n, n
         for side, root, source in sides:
             images = listed
             if side == "before":
-                images, dropped = before_listing(folder, listed, name, n)
+                images, dropped = before_listing(root, listed, name, source)
                 gaps += dropped
             out = work / side / name
             fill_candidate(
@@ -476,7 +500,6 @@ def fill_recheck(folder, told, inputs, work, *, group, asked, driven, owed, n, n
                 ends=facts_ends(root / source),
             )
             copy_globs(root / source, out, ["exempt.txt"])
-        add_card(folder, inputs, name, work / "after" / name, asked=asked)
         lines += [f"- {name} {asked.get(q, q)}" for q in owed[name] if q != OTHERS]
     (work / "faults.txt").write_text("".join(f"{line}\n" for line in lines))
     if note:
@@ -560,12 +583,16 @@ def recheck(folder, n, values, *, note, again):
     wanted = {c: out for c, out in wanted.items() if not out.exists()}
     if not wanted:
         return
+    needs = {name: needed(owed[name], {}) for name in fixed}
     sheets = {
-        name: sheets_of(folder, name, told["candidates"][name])
+        name: sheets_of(folder, name, told["candidates"][name], needs[name])
         + sheets_of(
             folder / name,
             f"before-{n}",
-            before_listing(folder, told["candidates"][name], name, n)[0],
+            before_listing(
+                folder / name, told["candidates"][name], name, f"before-{n}"
+            )[0],
+            needs[name],
         )
         for name in fixed
     }
@@ -604,6 +631,180 @@ def recheck(folder, n, values, *, note, again):
         raise RefusedError(f"re-check critic {', '.join(failed)} failed: run it again")
 
 
+def named_faults(folder, told):
+    faults = read(folder / "gate/named.json").get("faults")
+    if not isinstance(faults, list) or not faults:
+        raise RefusedError("gate/named.json lists no fault")
+    seen = set()
+    for f in faults:
+        if not isinstance(f, dict):
+            raise RefusedError("gate/named.json: a fault is not an object")
+        for key in ("candidate", "id", "fault", "where", "before"):
+            if not is_line(f.get(key)):
+                raise RefusedError(f"gate/named.json: a fault has no {key} line")
+        if "opposite" not in f or not (f["opposite"] is None or is_line(f["opposite"])):
+            raise RefusedError(
+                f"gate/named.json: {f['id']} needs opposite, the opposite fault for a spacing one, else null"
+            )
+        name = f["candidate"]
+        if name not in told["candidates"]:
+            raise RefusedError(f"gate/named.json: no candidate {name} in this round")
+        if (name, f["id"]) in seen:
+            raise RefusedError(f"gate/named.json names {name} {f['id']} twice")
+        seen.add((name, f["id"]))
+        if (folder / f["before"]).resolve() == folder / name:
+            raise RefusedError(
+                f"gate/named.json: {f['id']}'s before is {name}'s own folder"
+            )
+    return faults
+
+
+def page_before(folder, told, name, before):
+    old = (folder / before).resolve()
+    images, gaps = before_listing(old.parent, told["candidates"][name], name, old.name)
+    return (old.parent, old.name, images), gaps
+
+
+def fill_named(folder, told, work, *, name, before, order):
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    (work / "brief.md").write_text(f"{told['brief']}\n")
+    old, gaps = page_before(folder, told, name, before)
+    versions = {"before": old, "after": (folder, name, told["candidates"][name])}
+    for label, side in zip(("one", "two"), order, strict=True):
+        fill_candidate(
+            *versions[side],
+            work / label,
+            needs=(),
+            reasons={},
+            ends=(),
+            motion=True,
+        )
+    return gaps
+
+
+def unanswered_named(reply, ids):
+    answers = reply.get("answers")
+    if not isinstance(answers, dict):
+        return ["answers is not an object of faults"]
+    out = [f"{i}: not asked" for i in answers if i not in ids]
+    return out + [
+        i
+        for i in ids
+        if not isinstance(answers.get(i), dict)
+        or answers[i].get("answer") not in votes_of(NAMED_ORDERS[0])
+    ]
+
+
+def votes_of(order):
+    old, new = ("one", "two") if order[0] == "before" else ("two", "one")
+    return {k.format(old=old, new=new): v for k, v in NAMED_VOTES.items()}
+
+
+def named_reply_shape(ids):
+    blank = {
+        "one": "what you see there that bears on it",
+        "two": "...",
+        "answer": "...",
+    }
+    return json.dumps({"answers": dict.fromkeys(ids, blank)})
+
+
+def read_pair(folder, told, faults, *, name, before, step):
+    asked = {}
+    for f in faults:
+        for kind in ("fault", "opposite"):
+            if f[kind]:
+                asked[f"F{len(asked) + 1}"] = (f, kind)
+    lines = "\n".join(
+        f"- {i}: {f[kind]} Where: {f['where']}." for i, (f, kind) in asked.items()
+    )
+    prompt = (
+        f"{NAMED_PROMPT.read_text().replace('{KIND}', KINDS[told['asset']][0]).replace('{IT}', KINDS[told['asset']][1]).replace('{FAULTS}', lines)}"
+        f"\nThe JSON object, one entry for each fault:\n{named_reply_shape(asked)}\n{REPLY}"
+    )
+    votes = {i: [] for i in asked}
+    tokens = 0
+    for k, order in enumerate(NAMED_ORDERS):
+        work = child_folder(told, name, f"{step} {before} {k}")
+        for gap in fill_named(
+            folder, told, work, name=name, before=before, order=order
+        ):
+            print(f"before the fix, not there: {gap}")
+        reply = reply_of(
+            work,
+            prompt,
+            model=NAMED_READER,
+            valid=functools.partial(unanswered_named, ids=list(asked)),
+        )
+        if reply is None:
+            raise RefusedError(f"a reader of {name} failed: run it again")
+        for i in asked:
+            votes[i].append(votes_of(order)[reply["answers"][i]["answer"]])
+        tokens += tokens_of(work)
+    out = {f["id"]: {"votes": [], "opposite_votes": []} for f in faults}
+    for i, (f, kind) in asked.items():
+        out[f["id"]]["votes" if kind == "fault" else "opposite_votes"] = votes[i]
+    for verdict in out.values():
+        gone = all(v == "gone" for v in verdict["votes"])  # ruling:R1013-1
+        swung = verdict["opposite_votes"]
+        verdict["opposite_new"] = bool(swung) and all(  # ruling:R1013-1
+            v == "added" for v in swung
+        )
+        verdict["confirmed"] = gone and not verdict["opposite_new"]
+    return out, tokens
+
+
+def say_named(verdicts, n):
+    after = (
+        "fix it again and run --named " + str(n + 1)
+        if n < NAMED_TRIES
+        else "the re-checks are spent: show him the page with this fault named as not confirmed gone"
+    )
+    for name, faults in verdicts.items():
+        for i, v in faults.items():
+            why = ", the opposite is new" if v["opposite_new"] else ""
+            found = (
+                "confirmed gone"
+                if v["confirmed"]
+                else f"not confirmed gone{why}; {after}"
+            )
+            print(f"{name} {i}: {found}")
+
+
+def check_named(folder, n):
+    if not 1 <= n <= NAMED_TRIES:
+        raise RefusedError(f"--named takes 1 to {NAMED_TRIES}")
+    told = read_round(folder)
+    check_project(folder.resolve())
+    listed = named_faults(folder, told)
+    out = folder / f"gate/named-{n}.json"
+    if out.exists():
+        written = read(out)
+        if written["asked"] == listed:
+            say_named(written["faults"], n)
+            return
+    pairs = {}
+    for f in listed:
+        pairs.setdefault((f["candidate"], f["before"]), []).append(f)
+    for name, before in pairs:
+        (root, old, images), _ = page_before(folder, told, name, before)
+        images_of(root, old, images)
+        images_of(folder, name, told["candidates"][name])
+    owe_round(folder.resolve(), told)
+    ensure_canary(NAMED_READER)
+    verdicts, tokens = {}, 0
+    for (name, before), faults in pairs.items():
+        found, spent = read_pair(
+            folder, told, faults, name=name, before=before, step=f"named-{n}"
+        )
+        verdicts.setdefault(name, {}).update(found)
+        tokens += spent
+    recall.dump(out, {"asked": listed, "faults": verdicts})
+    print(f"{out}: {tokens} tokens")
+    say_named(verdicts, n)
+
+
 def run(folder, n):
     told = read_round(folder)
     check_project(folder.resolve())
@@ -618,7 +819,10 @@ def run(folder, n):
     names = list(told["candidates"])
     counts = {}
     if told["asset"] == "web-surface":
-        counts = {c: make_facts(folder, c, inputs["pages"][c], end) for c in names}
+        counts = {
+            c: make_facts(folder, c, inputs["pages"][c], end, date=inputs["date"])
+            for c in names
+        }
     left = by_hand(entries, counts, inputs["by_hand"])
     asked = {q: text for q, text in entries.items() if q not in left}
     gate = folder / "gate"
@@ -655,6 +859,7 @@ def main(argv):
     ap.add_argument("folder", type=pathlib.Path)
     ap.add_argument("--pass", dest="n", type=int, help="gate/look-<n>.txt's pass")
     ap.add_argument("--recheck", type=int, help="the re-check's count, <n>")
+    ap.add_argument("--named", type=int, help="the named-fault check's count, <n>")
     ap.add_argument("--fault", action="append", default=[], help="<candidate>:<id>")
     ap.add_argument("--note", type=pathlib.Path, help="what the dispatch adds")
     ap.add_argument("--again", action="store_true", help="the by-eye edit's repeat")
@@ -663,8 +868,12 @@ def main(argv):
         ap.error("--fault, --note and --again go with --recheck")
     if args.recheck is not None and args.n is not None:
         ap.error("--pass and --recheck are two forms")
+    if args.named is not None and (args.recheck, args.n) != (None, None):
+        ap.error("--named is a form of its own")
     try:
-        if args.recheck is None:
+        if args.named is not None:
+            check_named(args.folder.resolve(), args.named)
+        elif args.recheck is None:
             run(args.folder.resolve(), args.n)
         else:
             recheck(

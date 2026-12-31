@@ -1,5 +1,6 @@
 import base64
 import concurrent.futures
+import functools
 import contextlib
 import io
 import itertools
@@ -8,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 
@@ -421,7 +423,9 @@ class Judgements(unittest.TestCase):
         part = [{"label": "p", "chain": [{"state": whole}]}]
 
         def read(got):
-            return motion_access.entrance_faults(part, [got], "with script off")
+            return motion_access.entrance_faults(
+                part, [got], "with script off", "show it"
+            )
 
         self.assertEqual(read(None), ([], ["p"]))
         self.assertEqual(read({"at": 0, **whole}), ([], []))
@@ -472,6 +476,47 @@ class Judgements(unittest.TestCase):
             ),
             {"r5": "not judged"},
         )
+
+
+class Sweeps(unittest.TestCase):
+    def test_each_page_opens_at_its_own_scroll_and_the_dwells_overlap_849(self):
+        clock, log = [0.0], []
+        timer_ms = 4000
+
+        class Page:
+            def __init__(self, name):
+                self.name = name
+                log.append(("open " + name, clock[0]))
+
+            def evaluate(self, js, arg=None):
+                if js == motion_access.TIMERS_JS:
+                    return timer_ms
+                if js == motion_access.BUSY_JS:
+                    return False
+                return [0, 700]
+
+            def wait_for_timeout(self, ms):
+                clock[0] += ms / 1000
+
+        def read(page):
+            log.append((page.name, clock[0]))
+            return page.name.upper()
+
+        got = motion_access.sweep_together(
+            ((Page(name), read) for name in "abc"),
+            cap_ms=1000,
+            clock=lambda: clock[0],
+        )
+        self.assertEqual(got, ["A", "B", "C"])
+        self.assertEqual(
+            [event for event, _ in log],
+            ["open a", "a", "open b", "b", "open c", "c", "a", "b", "c"],
+        )
+        stop, dwell = motion_access.POLL_MS / 1000, timer_ms / 1000
+        for name in "abc":
+            stopped, dwelt = [at for seen, at in log if seen == name]
+            self.assertGreaterEqual(dwelt - stopped, dwell)
+        self.assertLess(clock[0], 2 * dwell + 6 * stop)
 
 
 def strobe(hz, *, seconds=2, size=(48, 64), fps=60, colours=((0, 0, 0), (1, 1, 1))):
@@ -579,14 +624,14 @@ class Flicker(unittest.TestCase):
 
     def test_a_film_whose_frames_arrive_out_of_order_is_read_in_time_order_955(self):
         page = unittest.mock.Mock(viewport_size={"width": 8, "height": 8})
-        film = flow._Film(page)
+        film = flow._Film(page, 2)
         _, got = page.context.new_cdp_session.return_value.on.call_args.args
         for at, grey in ((10.02, 60), (10.0, 0), (10.06, 180), (10.04, 120)):
             png = io.BytesIO()
             Image.new("RGB", (8, 8), (grey,) * 3).save(png, "PNG")
             data = base64.b64encode(png.getvalue()).decode()
             got({"metadata": {"timestamp": at}, "data": data, "sessionId": 1})
-        rgb, times = film.read(2)
+        rgb, times = film.read()
         self.assertEqual([round(t, 2) for t in times], [0, 0.02, 0.04, 0.06])
         self.assertEqual([round(g * 255) for g in rgb[:, 0, 0, 0]], [0, 60, 120, 180])
 
@@ -753,6 +798,21 @@ def page_runs(where):
             "--table",
             table_of(where, "parallax"),
         ),
+        "timer": (
+            os.path.join(FIXTURES, "scroll-timer-drift.html"),
+            "--table",
+            table_of(where, "parallax"),
+        ),
+        "snap": (
+            os.path.join(FIXTURES, "scroll-timer-snap.html"),
+            "--table",
+            table_of(where, "parallax"),
+        ),
+        "ticker": (
+            os.path.join(FIXTURES, "scroll-timer-ticker.html"),
+            "--table",
+            table_of(where, "parallax"),
+        ),
         "rest": (
             os.path.join(FIXTURES, "tier01-fault.html"),
             "--table",
@@ -792,6 +852,7 @@ def without_pause(script):
 
 
 PAST_MS = 500  # guess, #628
+LATE_PAINT_MS = 500  # guess, #922
 LATE_MS = access.prelude.LONG_MS + PAST_MS
 PAST_ROTATE_MS = access.PAUSE_WINDOW[1] + PAST_MS
 LATER_MS = access.prelude.LONG_MS + access.keys.ROTATE_MS + 4 * PAST_MS
@@ -856,45 +917,46 @@ PAUSE_TIMEOUT_S = 240  # guess, #760: its 11 jobs measured 27 to 34 s in all
 SCRATCH = tempfile.TemporaryDirectory()
 FUTURES = {}
 PAUSE_RUN = os.path.basename(PAUSE_HELPER)
+POOL = concurrent.futures.ThreadPoolExecutor(PARALLEL)
+
+
+@functools.cache
+def runs():
+    return page_runs(SCRATCH.name)
+
+
+def page(name):
+    fixture, *extra = runs()[name]
+    return run(
+        fixture,
+        os.path.join(SCRATCH.name, name),
+        *extra,
+        **PAGE_OPTIONS.get(name, {}),
+    )
+
+
+def pause():
+    return child.run(
+        [sys.executable, PAUSE_HELPER, json.dumps(PAUSE_JOBS)],
+        timeout=PAUSE_TIMEOUT_S,
+    )
+
+
+def started(name):
+    if name not in FUTURES:
+        job = (pause,) if name == PAUSE_RUN else (page, name)
+        FUTURES[name] = POOL.submit(*job)
+    return FUTURES[name]
+
+
+DONE = child.Fetched(lambda name: started(name).result(), ahead=FUTURES)
 
 
 def start_runs():
-    if not FUTURES:
-        runs = page_runs(SCRATCH.name)
-
-        def page(name):
-            fixture, *extra = runs[name]
-            return run(
-                fixture,
-                os.path.join(SCRATCH.name, name),
-                *extra,
-                **PAGE_OPTIONS.get(name, {}),
-            )
-
-        def pause():
-            return child.run(
-                [sys.executable, PAUSE_HELPER, json.dumps(PAUSE_JOBS)],
-                timeout=PAUSE_TIMEOUT_S,
-            )
-
-        longest = ["fault", "clean"]
-        pool = concurrent.futures.ThreadPoolExecutor(PARALLEL)
-        for name in longest:
-            FUTURES[name] = pool.submit(page, name)
-        FUTURES[PAUSE_RUN] = pool.submit(pause)
-        for name in runs:
-            if name not in longest:
-                FUTURES[name] = pool.submit(page, name)
-        pool.shutdown(wait=False)
-    return FUTURES
-
-
-def page_results():
-    return {
-        name: future.result()
-        for name, future in start_runs().items()
-        if name != PAUSE_RUN
-    }
+    longest = ("fault", "clean", PAUSE_RUN)
+    rest = [n for n in runs() if n not in longest]
+    for name in child.wanted((*longest, *rest)):
+        started(name)
 
 
 def tearDownModule():
@@ -904,14 +966,22 @@ def tearDownModule():
     SCRATCH.cleanup()
 
 
+def write_part_table(path):
+    with open(path, "w", encoding="utf8") as fh:
+        fh.write(
+            "vault.carousel-timing | carousel | "
+            + "phone under 600, at least 5 s, words per second 3, watch 30 s\n"
+        )
+        fh.write("vault.drag-release | drag-release | deceleration 0.998, slack 2\n")
+
+
 class Pages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.runs = page_results()
-        cls.fault, cls.clean = cls.runs["fault"], cls.runs["clean"]
+        start_runs()
 
     def test_the_fault_page_names_every_plant(self):
-        code, got, out = self.fault
+        code, got, out = DONE["fault"]
         self.assertEqual(code, 1, out)
         self.assertEqual(set(got), set(PLANTS))
         for rid, subjects in PLANTS.items():
@@ -924,7 +994,7 @@ class Pages(unittest.TestCase):
                     )
 
     def test_the_fault_page_prints_each_fault_with_its_way_out(self):
-        _, got, out = self.fault
+        _, got, out = DONE["fault"]
         for rid, fixes in FIXES.items():
             with self.subTest(record=rid):
                 printed = [
@@ -941,7 +1011,7 @@ class Pages(unittest.TestCase):
 
     def test_the_fault_page_names_each_carousel_fault(self):
         details = " | ".join(
-            f["detail"] for f in self.fault[1]["vault.carousel-timing"]["faults"]
+            f["detail"] for f in DONE["fault"][1]["vault.carousel-timing"]["faults"]
         )
         for part in (
             "at phone width",
@@ -954,7 +1024,7 @@ class Pages(unittest.TestCase):
                 self.assertIn(part, details)
 
     def test_the_clean_page_names_nothing(self):
-        code, got, out = self.clean
+        code, got, out = DONE["clean"]
         self.assertEqual(code, 0, out)
         for rid in PLANTS:
             with self.subTest(record=rid):
@@ -963,27 +1033,27 @@ class Pages(unittest.TestCase):
     def test_scrolling_a_card_under_the_pointer_is_no_move_of_its_own_478_paired_with_the_clean_page_names_nothing(
         self,
     ):
-        _, got, out = self.fault
+        _, got, out = DONE["fault"]
         self.assertEqual(got["vault.drag-release"]["not_judged"], [], out)
 
     def test_late_input_is_not_read_into_the_clean_pages_fling_478_510_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["late"]
+        code, got, out = DONE["late"]
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.drag-release"]["answer"], "pass", out)
 
     def test_a_settle_from_rest_on_the_projected_snap_passes_the_script_428_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["rest"]
+        code, got, out = DONE["rest"]
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.drag-release"]["answer"], "pass", out)
 
     def test_a_card_following_the_pointer_late_is_read_at_its_held_rest_730_paired_with_test_a_settle_from_rest_on_the_projected_snap_passes_the_script_428_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["lag"]
+        code, got, out = DONE["lag"]
         self.assertEqual(code, 1, out)
         faults = got["vault.drag-release"]["faults"]
         self.assertTrue(any(".lag-card" in f["subject"] for f in faults), out)
@@ -991,22 +1061,37 @@ class Pages(unittest.TestCase):
     def test_a_drift_the_scroll_starts_late_is_read_once_it_settles_750_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["drift"]
+        code, got, out = DONE["drift"]
         self.assertEqual(code, 1, out)
         faults = got["vault.parallax"]["faults"]
         self.assertTrue(any("h2.drift" in f["subject"] for f in faults), out)
 
+    def test_a_drift_a_timer_starts_after_the_scroll_is_read_once_it_has_run_762_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        code, got, out = DONE["timer"]
+        self.assertEqual(code, 1, out)
+        faults = got["vault.parallax"]["faults"]
+        self.assertTrue(any("h2.drift" in f["subject"] for f in faults), out)
+
+    def test_a_snap_a_timer_scrolls_is_no_drift_762_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        code, got, out = DONE["snap"]
+        self.assertEqual(code, 0, out)
+        self.assertEqual(got["vault.parallax"]["faults"], [], out)
+
+    def test_a_pages_own_timer_loop_is_no_drift_762_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        code, got, out = DONE["ticker"]
+        self.assertEqual(code, 0, out)
+        self.assertEqual(got["vault.parallax"]["faults"], [], out)
+
     def test_a_part_record_without_parts_is_not_judged(self):
         tmp = os.path.join(SCRATCH.name, "bare")
         table = os.path.join(SCRATCH.name, "parts.table")
-        with open(table, "w", encoding="utf8") as fh:
-            fh.write(
-                "vault.carousel-timing | carousel | "
-                + "phone under 600, at least 5 s, words per second 3, watch 30 s\n"
-            )
-            fh.write(
-                "vault.drag-release | drag-release | deceleration 0.998, slack 2\n"
-            )
+        write_part_table(table)
         with contextlib.redirect_stdout(io.StringIO()):
             code = flow.main(
                 [
@@ -1033,17 +1118,49 @@ class Pages(unittest.TestCase):
         self.assertEqual(written["table"], table)
         self.assertEqual(
             got["vault.carousel-timing"]["not_judged"],
-            ["carousel: no carousel part declared with a selector (--parts)"],
+            ["carousel: no carousel part declared, by selector or null (--parts)"],
         )
         self.assertEqual(
             got["vault.drag-release"]["not_judged"],
             [
-                "drag-release: no bottom-sheet or card part declared with a selector (--parts)"
+                "drag-release: no bottom-sheet or card part declared, by selector or null (--parts)"
             ],
         )
 
+    def test_a_part_declared_null_is_no_match_1015_paired_with_test_a_part_record_without_parts_is_not_judged(
+        self,
+    ):
+        table = os.path.join(SCRATCH.name, "null.table")
+        write_part_table(table)
+        card = "drag-release: no card part declared, by selector or null (--parts)"
+        for name, parts, drag, why in (
+            ("all-null", ("carousel", "bottom-sheet", "card"), "no match", []),
+            ("card-undeclared", ("carousel", "bottom-sheet"), "not judged", [card]),
+        ):
+            with self.subTest(name):
+                out = os.path.join(SCRATCH.name, name)
+                declared = os.path.join(SCRATCH.name, name + ".json")
+                with open(declared, "w", encoding="utf8") as fh:
+                    json.dump({"declared": dict.fromkeys(parts)}, fh)
+                page = os.path.join(FIXTURES, "tier01-fault.html")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = flow.main(
+                        [page, "--out", out, "--records", "--table", table]
+                        + ["--parts", declared]
+                    )
+                with open(os.path.join(out, "motion.json"), encoding="utf8") as fh:
+                    written = json.load(fh)
+                self.assertEqual(code, 0)
+                self.assertEqual(
+                    written["answers"],
+                    {"vault.carousel-timing": "no match", "vault.drag-release": drag},
+                )
+                self.assertEqual(
+                    written["records"]["vault.drag-release"]["not_judged"], why
+                )
+
     def test_a_cancelled_key_and_touch_scroll_fail(self):
-        code, got, out = self.runs["keys"]
+        code, got, out = DONE["keys"]
         self.assertEqual(code, 1, out)
         details = " | ".join(f["detail"] for f in got["vault.native-scroll"]["faults"])
         self.assertIn("cancels the Page Down (keydown PageDown)", details)
@@ -1051,12 +1168,12 @@ class Pages(unittest.TestCase):
         self.assertNotIn("wheel", details)
 
     def test_a_touch_on_a_part_that_pans_itself_is_not_judged(self):
-        code, got, out = self.runs["map"]
+        code, got, out = DONE["map"]
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.native-scroll"]["faults"], [])
 
     def test_a_carousel_read_narrower_than_its_phone_width_is_not_judged(self):
-        _, got, out = self.runs["narrow"]
+        _, got, out = DONE["narrow"]
         self.assertEqual(
             got["vault.carousel-timing"]["not_judged"],
             [
@@ -1068,13 +1185,13 @@ class Pages(unittest.TestCase):
     def test_a_late_read_of_one_frame_edge_still_passes_the_clean_carousel_697_paired_with_test_a_carousel_built_after_load_is_still_timed_697(
         self,
     ):
-        code, got, out = self.runs["late-edge"]
+        code, got, out = DONE["late-edge"]
         self.assertIn("late edge planted", out)
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.carousel-timing"]["answer"], "pass", out)
 
     def test_a_carousel_built_after_load_is_still_timed_697(self):
-        code, got, out = self.runs["late-built"]
+        code, got, out = DONE["late-built"]
         self.assertEqual(code, 1, out)
         self.assertIn(
             "holds a 2-word frame 2.0 s",
@@ -1083,7 +1200,7 @@ class Pages(unittest.TestCase):
         )
 
     def test_a_carousel_turned_by_a_smooth_scroll_is_timed_696(self):
-        code, got, out = self.runs["smooth"]
+        code, got, out = DONE["smooth"]
         self.assertEqual(code, 1, out)
         self.assertIn(
             "holds a 2-word frame 2.0 s",
@@ -1092,7 +1209,7 @@ class Pages(unittest.TestCase):
         )
 
     def test_a_script_animation_a_slow_screen_still_runs_fails(self):
-        code, got, out = self.runs["slow"]
+        code, got, out = DONE["slow"]
         self.assertEqual(code, 1, out)
         self.assertEqual(
             [f["subject"] for f in got["vault.slow-update"]["faults"]], ["div.pulse"]
@@ -1100,7 +1217,7 @@ class Pages(unittest.TestCase):
         self.assertIn("Fix: skip it where matchMedia('(update: slow)') matches.", out)
 
     def subjects(self, name, rid):
-        _, got, out = self.runs[name]
+        _, got, out = DONE[name]
         return [f["subject"].split(" > ")[-1] for f in got[rid]["faults"]], out
 
     def test_a_length_held_in_a_custom_property_is_read_945(self):
@@ -1142,7 +1259,7 @@ class Pages(unittest.TestCase):
     def test_a_long_loop_a_named_loop_that_never_stops_and_one_left_hidden_fail_945(
         self,
     ):
-        _, got, out = self.runs["access-fault"]
+        _, got, out = DONE["access-fault"]
         details = [f["detail"] for f in got["vault.loop-end"]["faults"]]
         self.assertEqual(
             details,
@@ -1155,7 +1272,7 @@ class Pages(unittest.TestCase):
         )
 
     def test_an_entrance_hidden_without_script_or_without_its_animation_fails_945(self):
-        _, got, out = self.runs["access-fault"]
+        _, got, out = DONE["access-fault"]
         self.assertEqual(
             {
                 f["subject"].split(" > ")[-1].split(":")[0]: f["detail"]
@@ -1199,6 +1316,58 @@ class Pages(unittest.TestCase):
         )
         self.assertEqual(code, 0, out + err)
         self.assertIn("vault.entrance-visible: pass", out)
+
+    def reveal(self, script, css=""):
+        return self.run_page(
+            "entrance",
+            "<style>section { height: 900px; } .js .reveal { opacity: 0; } .js .reveal.in { opacity: 1; }"
+            "@media (prefers-reduced-motion: no-preference) { .js .reveal { transition: opacity 0.4s; } }"
+            f"{css}</style><script>document.documentElement.classList.add('js')</script>"
+            "<section><h1>Top</h1></section><p class='reveal'>Hidden</p>"
+            "<script>const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;"
+            "const show = () => { const o = new IntersectionObserver((es) => es.forEach("
+            "(e) => e.isIntersecting && e.target.classList.add('in')));"
+            "document.querySelectorAll('.reveal').forEach((e) => o.observe(e)); };"
+            f"{script}</script>",
+        )
+
+    def test_an_entrance_left_hidden_under_reduced_motion_fails_802(self):
+        code, out, err = self.reveal("if (!reduced) show();")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("p.reveal", out)
+        self.assertIn("is hidden under reduced motion", out)
+        self.assertIn("show the part when the entrance is skipped", out)
+
+    def test_an_entrance_shown_to_every_visitor_passes_802(self):
+        fade = (
+            "@media (prefers-reduced-motion: reduce) { .js .reveal, .js .reveal.in"
+            " { opacity: 1; animation: fade 0.3s; } } @keyframes fade { from { opacity: 0; } }"
+        )
+        for name, script, css in (
+            ("observer", "show();", ""),
+            ("fade", "if (!reduced) show();", fade),
+        ):
+            with self.subTest(name):
+                code, out, err = self.reveal(script, css)
+                self.assertEqual(code, 0, out + err)
+                self.assertIn("vault.entrance-visible: pass", out)
+
+    def test_a_part_absent_under_reduced_motion_is_not_judged_802(self):
+        code, out, err = self.reveal(
+            "if (reduced) document.querySelector('.reveal').remove(); else show();"
+        )
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("cannot be found on the page under reduced motion", out)
+
+    def test_a_part_swapped_for_a_still_twin_is_not_judged_802(self):
+        gone = "@media (prefers-reduced-motion: reduce) { .reveal { display: none !important; } }"
+        twin = "if (reduced) document.body.insertAdjacentHTML('beforeend', '<p>Hidden</p>'); else show();"
+        code, out, err = self.reveal(twin, gone)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("cannot be found on the page under reduced motion", out)
+        code, out, err = self.reveal("if (!reduced) show();", gone)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("is hidden under reduced motion", out)
 
     def test_a_part_hidden_without_script_is_named_beside_a_shown_sibling_955(self):
         style = (
@@ -1270,9 +1439,40 @@ class Pages(unittest.TestCase):
         self.assertIn("cannot match the selector(s) slot::slotted", out)
 
     def test_gated_moves_stopped_loops_and_script_set_starts_pass_945(self):
-        code, got, out = self.runs["access-clean"]
+        code, got, out = DONE["access-clean"]
         self.assertEqual(code, 0, out)
         self.assertEqual({r["answer"] for r in got.values()}, {"pass"}, out)
+
+    def test_984_a_background_keyframe_moves_only_where_it_sets_a_position(self):
+        gradient = "linear-gradient(#fff, #eee)"
+        for frame, answer in (
+            ("background: #fff", 0),
+            ("background: none; background-color: var(--c)", 0),
+            (f"background: {gradient}, {gradient}", 0),
+            ("background: url(a.png) 10px 0", 1),
+            ("background-position: 0% 0%", 1),
+        ):
+            with self.subTest(frame):
+                code, out, err = self.run_page(
+                    "motion-base",
+                    f"<style>@keyframes k {{ from {{ {frame}; }} }}"
+                    " p { animation: k 300ms; }</style><p>On</p>",
+                )
+                self.assertEqual(code, answer, out + err)
+
+    def test_1004_a_background_hover_moves_only_where_it_sets_a_position(self):
+        for hover, answer in (
+            ("background: #dbeafe", 0),
+            ("background-position: 10px 0", 1),
+            ("background: url(a.png) 10px 0", 1),
+        ):
+            with self.subTest(hover):
+                code, out, err = self.run_page(
+                    "motion-base",
+                    "<style>p { background: url(a.png); transition: all 200ms; }"
+                    f" p:hover {{ {hover}; }}</style><p>On</p>",
+                )
+                self.assertEqual(code, answer, out + err)
 
     def test_a_flicker_of_any_size_fails_and_a_low_swing_a_slow_one_or_sliding_text_does_not_945(
         self,
@@ -1288,7 +1488,7 @@ class Pages(unittest.TestCase):
             },
             out,
         )
-        _, got, _ = self.runs["flicker"]
+        _, got, _ = DONE["flicker"]
         details = " | ".join(
             f["detail"] for f in got["vault.flicker-contrast"]["faults"]
         )
@@ -1299,15 +1499,15 @@ class Pages(unittest.TestCase):
 
 
 class Pause(unittest.TestCase):
-    TRIED = "changes what it shows more than 5 s after the page's load, and none of the 1 control(s) named for pausing it stops it, clicked; no carousel was declared, so whether the change shows cannot be told"
-
     @classmethod
     def setUpClass(cls):
-        cls.done = start_runs()[PAUSE_RUN].result()
+        start_runs()
+
+    TRIED = "changes what it shows more than 5 s after the page's load, and none of the 1 control(s) named for pausing it stops it, clicked; no carousel was declared, so whether the change shows cannot be told"
 
     def read(self, name):
-        self.assertEqual(self.done.returncode, 0, self.done.stderr)
-        got = json.loads(self.done.stdout)[name]
+        self.assertEqual(DONE[PAUSE_RUN].returncode, 0, DONE[PAUSE_RUN].stderr)
+        got = json.loads(DONE[PAUSE_RUN].stdout)[name]
         self.assertNotIn("error", got, got.get("error"))
         return got
 
@@ -1407,6 +1607,119 @@ class Pause(unittest.TestCase):
                 )
             ],
         )
+
+
+def screens(n):
+    return f"<div style='height:calc({n}00vh - 16px)'></div>"
+
+
+STROBE_HALF_MS = 50  # guess, #1031
+BLOCK_MS = 700  # guess, #1031
+BLOCK_PAUSE_MS = 20  # guess, #1031
+LEAVE_MS = 1000  # guess, #1031
+
+
+def strobing(where):
+    return (
+        f"<div id=s style='position:absolute;left:0;{where};width:100vw;height:100vh'></div>"
+        "<script>let on = 0; setInterval(() => { document.getElementById('s').style.background"
+        f" = (on ^= 1) ? 'black' : 'white' }}, {STROBE_HALF_MS})</script>"
+    )
+
+
+def blocking_from_screen(n):
+    return (
+        "<script>const busy = () => {"
+        f" if (scrollY >= {n - 1} * innerHeight) {{ const end = performance.now() + {BLOCK_MS};"
+        " while (performance.now() < end) {} }"
+        f" setTimeout(busy, {BLOCK_PAUSE_MS}) }}; setTimeout(busy, {BLOCK_PAUSE_MS})</script>"
+    )
+
+
+class Filmed(unittest.TestCase):
+    def test_a_filmed_record_is_kept_from_the_ones_run_side_by_side_901(self):
+        checks = [flow.motion_base_check, flow.flash_check, flow.drag_check]
+        self.assertEqual(
+            flow.apart(checks),
+            ([flow.flash_check], [flow.motion_base_check, flow.drag_check]),
+        )
+
+    def filmed(self, browser, html):
+        at = types.SimpleNamespace(
+            url=f"data:text/html,{html}", timeout=flow.runner.LOAD_TIMEOUT_MS
+        )
+        open_page = flow.Opener(browser, at)
+        got = flow.flash_check(open_page, at, V, None)
+        open_page.close()
+        return got
+
+    def answered(self, got):
+        lines = [line for line in LINES if line.mode in ("flash", "flicker")]
+        return records.answers(lines, got)
+
+    def still_answers(self, browser, html=""):
+        return self.answered(self.filmed(browser, f"<p>still</p>{html}"))
+
+    def test_a_page_with_no_flashing_passes_with_or_without_a_late_paint_922_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        late = f"<script>setTimeout(() => {{ document.body.style.background = 'silver' }}, {LATE_PAINT_MS})</script>"
+        with flow.runner.chromium() as browser:
+            for paint in ("", late, screens(8)):
+                with self.subTest(paint=paint):
+                    self.assertEqual(
+                        set(self.still_answers(browser, paint).values()), {"pass"}
+                    )
+
+    def test_a_page_that_navigates_under_its_film_is_not_judged_1031_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        leave = f"<script>setTimeout(() => location.replace('about:blank'), {LEAVE_MS})</script>"
+        with flow.runner.chromium() as browser:
+            got = self.filmed(browser, f"<p>still</p>{leave}")
+        self.assertIn("screen 1 left its page", got["flash"].unmet)
+
+    def test_the_unblocked_stretch_of_a_film_ends_at_a_gap_1031_paired_with_a_page_blocked_through_its_film(
+        self,
+    ):
+        ticks = [0, 400, 800, 1600, 2000, 2400, 2800]
+        self.assertEqual(records.unblocked_ms(ticks, 2000, 500), 800)
+
+    def test_a_screen_that_gave_no_frame_is_not_judged_922_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        unfilmed = unittest.mock.patch.object(
+            flow._Film, "read", lambda film: (np.zeros((0,)), [])
+        )
+        with flow.runner.chromium() as browser, unfilmed:
+            self.assertEqual(set(self.still_answers(browser).values()), {"not judged"})
+
+    def test_a_page_flashing_only_on_its_eighth_screen_fails_1031_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        with flow.runner.chromium() as browser:
+            got = self.filmed(browser, screens(8) + strobing("top:700vh"))
+        self.assertEqual(self.answered(got)["vault.flash-limit"], "fail")
+        self.assertIn("(screen 8)", got["flash"].faults[0]["detail"])
+
+    def test_a_page_blocked_through_its_film_is_not_judged_1031_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        with flow.runner.chromium() as browser:
+            got = self.filmed(browser, strobing("top:0") + blocking_from_screen(1))
+        self.assertNotIn("pass", self.answered(got).values())
+        self.assertIn("screen 1 was blocked", got["flash"].unmet)
+        self.assertIn("screen 1 was blocked", got["flicker"].unmet)
+
+    def test_a_fault_on_one_screen_outweighs_a_blocked_film_on_another_1031_paired_with_a_page_blocked_through_its_film(
+        self,
+    ):
+        with flow.runner.chromium() as browser:
+            got = self.filmed(
+                browser, screens(2) + strobing("top:0") + blocking_from_screen(2)
+            )
+        self.assertEqual(self.answered(got)["vault.flash-limit"], "fail")
+        self.assertIn("screen 2 was blocked", got["flash"].unmet)
 
 
 if __name__ == "__main__":

@@ -45,7 +45,9 @@ WORK = pathlib.Path(
 ).resolve()
 MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 CONFINED = json.loads((VAULT / "confined-child.json").read_text())
-TIMEOUT = 40 * 60
+EFFORT = CONFINED[CONFINED.index("--effort") + 1]
+# measured, #1024: 1,345 stored results, longest run 104 s, limit six times the longest
+TIMEOUT = 10 * 60
 # #238
 FIXROOT = WORK / "chain-work"
 META = json.load(open(ROOT / "packets/meta.json"))
@@ -85,6 +87,10 @@ RULES = {
     "WV1": None,
     "WQ0": None,
     "WQ1": None,
+    "WP0": None,
+    "WP1": None,
+    "WE0": None,
+    "WE1": None,
 }
 REFS = {
     "W0": "refs-268/old",
@@ -103,6 +109,10 @@ REFS = {
     "WV1": "refs-502/new-w",
     "WQ0": "refs-972/old",
     "WQ1": "refs-972/new-w",
+    "WP0": "refs-1010/old",
+    "WP1": "refs-1010/new-w",
+    "WE0": "refs-1014/today",
+    "WE1": "refs-1014/with-gate",
 }
 PROMPT = {
     "WL": "W1",
@@ -115,12 +125,30 @@ PROMPT = {
     "WV1": "WO",
     "WQ0": "WM",
     "WQ1": "WM",
+    "WP0": "WM",
+    "WP1": "WM",
+    "WE0": "WM",
+    "WE1": "WG",
 }
-WHOLE_PROMPTS = ("WM", "WO")
-LOOK_FIRST = ("WM",)
+WHOLE_PROMPTS = ("WM", "WO", "WG")
+LOOK_FIRST = ("WM", "WG")
+GATE_PLANT_CRITICS = ("WE0", "WE1")
 BRIEF = {
     c: "brief-tone.md"
-    for c in ("WN", "TN", "WO", "WB", "WM", "WV0", "WV1", "WQ0", "WQ1")
+    for c in (
+        "WN",
+        "TN",
+        "WO",
+        "WB",
+        "WM",
+        "WV0",
+        "WV1",
+        "WQ0",
+        "WQ1",
+        "WP0",
+        "WP1",
+        *GATE_PLANT_CRITICS,
+    )
 }
 GATE = {
     "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
@@ -179,6 +207,21 @@ GATE = {
         "every_page": True,  # ruling:R793-3
         "staged_only": True,
     },
+    "D-old": {
+        "lists": "gate-884",
+        "role": "old",
+        "flags": [],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,  # ruling:R793-3
+    },
+    "D-new": {
+        "lists": "gate-884",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,  # ruling:R793-3
+        "staged_only": True,
+    },
 }
 # #778
 DEVICES = ("1920x945", "390x664")
@@ -188,6 +231,10 @@ SHOTS = (
     + " px, one window at a time from the top down. `slice-<window>-NN-…png` is one window, `01` the first screen;"
     " `sheet-<window>-NN-…png` sets several side by side at full size, each labelled. Slices can overlap where a fixed"
     " part hides the page."
+)
+MOTION_SHOTS = (
+    " `sheet-desktop.png` and `sheet-phone.png` tile the page's motion from load, a frame every 0.25 s, each labelled"
+    " with its time."
 )
 SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
 GATE_CRITICS = ("a", "b", "c")
@@ -230,7 +277,10 @@ def prompt_for(critic, cand):
     tail = (ROOT / "prompts/common-tail.md").read_text()
     if name in WHOLE_PROMPTS:
         whole = (ROOT / f"prompts/{name}.md").read_text()
-        return whole.replace("{SHOTS}", SHOTS) + tail
+        shots = SHOTS
+        if shown_motion(critic, cand):
+            shots += MOTION_SHOTS
+        return whole.replace("{SHOTS}", shots) + tail
     head = (
         (ROOT / "prompts/common-head.md")
         .read_text()
@@ -280,13 +330,27 @@ def transcript_events(text):
             expected(e, "the line is skipped")
 
 
+def is_stored(folder, model):
+    done = folder / "result.json"
+    if not done.exists():
+        return False
+    stored = json.loads(done.read_text())
+    return stored.get("parsed") is not None and stored.get("model") == model
+
+
+def child_env():
+    # #1024
+    return {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_EFFORT_LEVEL"}
+
+
 def run_child(
     folder, prompt, expect, *, valid=None, model=None, look_first_check=False
 ):
     model = model or MODEL
     done = folder / "result.json"
-    if done.exists() and json.load(open(done)).get("parsed") is not None:
+    if is_stored(folder, model):
         return True
+    done.unlink(missing_ok=True)
     for attempt in (1, 2):
         if STOP.is_set():
             return False
@@ -295,6 +359,7 @@ def run_child(
             p = subprocess.run(
                 [claude_bin(), *CONFINED, "--model", model],
                 cwd=folder,
+                env=child_env(),
                 input=prompt,
                 capture_output=True,
                 text=True,
@@ -339,6 +404,7 @@ def run_child(
                     "turns": final.get("num_turns"),
                     "secs": round(time.time() - t0),
                     "model": model,
+                    "effort": EFFORT,
                     "attempt": attempt,
                 },
                 open(done, "w"),
@@ -357,10 +423,14 @@ def run_child(
 
 def critic_job(run, critic, cid, *, packet=None, settled=None):
     folder = WORK / f"runs/r{run}/{critic}/{cid}"
-    if not (folder / "result.json").exists():
+    if not is_stored(folder, MODEL):
         fill(folder, critic, packet or WORK / "packets" / NAME[cid])
         if settled is not None:
             (folder / "settled.md").write_text(settled)
+        if shown_motion(critic, NAME[cid]):
+            for f in SHEET_FILES:
+                if f.endswith(".png"):
+                    shutil.copy(motion_sheet(NAME[cid]) / f, folder / "shots" / f)
     ok = run_child(
         folder,
         prompt_for(critic, NAME[cid]),
@@ -393,7 +463,7 @@ def parts_of(html, packet):
     )
     if mapped.returncode > 1 or not (packet / "pm/parts.json").exists():
         raise RuntimeError(
-            f"parts-map.py exit {mapped.returncode} on {html}: {mapped.stderr.strip()}"
+            f"parts-map.py exit {mapped.returncode} on {html}: {(mapped.stderr or mapped.stdout).strip()}"
         )
     subprocess.run(
         [
@@ -528,7 +598,7 @@ def settled_text(passes):
 def fix_job(chain, step, findings):
     folder = chain / f"fix{step}"
     page = folder / "page"
-    if not (folder / "result.json").exists():
+    if not is_stored(folder, MODEL):
         page.mkdir(parents=True, exist_ok=True)
         src = chain / (f"fix{step - 1}/page/index.html" if step > 1 else "start.html")
         shutil.copy(src, page / "index.html")
@@ -541,6 +611,7 @@ def fix_job(chain, step, findings):
             {
                 "parsed": {"fixes": []},
                 "usage": None,
+                "model": MODEL,
                 "note": "no findings, nothing to fix",
             },
             open(folder / "result.json", "w"),
@@ -631,6 +702,10 @@ def has_motion(load):
 
 def moves(load, cid):
     return has_motion(load) and "has-motion" in page_facts(NAME[cid])
+
+
+def shown_motion(critic, name):
+    return critic in GATE_PLANT_CRITICS and "has-motion" in page_facts(name)
 
 
 def without_live_checks(record):
@@ -802,8 +877,6 @@ def not_made(load, cid, questions):
         "exempt.txt": "no contrast check was run",
         "hidden-text.txt": "no text spacing check was run",
     }
-    if not moves(load, cid):
-        lacks[gate_needs.MOTION] = "the page has no motion"
     return {
         q: why
         for q in questions
@@ -815,6 +888,10 @@ def not_made(load, cid, questions):
 def round_folder(run, load, n, group, *, critic):
     folder = WORK / f"rounds/r{run}/{load}/p{n}/{'-'.join(group)}/{critic}"
     gate = folder / "gate"
+    last = gate / "plain-round.json"
+    # #1024
+    if last.exists() and json.loads(last.read_text())["model"] != MODEL:
+        shutil.rmtree(folder)
     gate.mkdir(parents=True, exist_ok=True)
     look = gate / f"look-{n}.txt"
     shutil.copy(lists_dir(load) / f"look-{n}.txt", look)
@@ -854,7 +931,7 @@ def round_folder(run, load, n, group, *, critic):
         },
         "not_made": {v: not_made(load, c, questions) for c, v in called.items()},
         "by_hand": [],
-        "direction_cards": {},
+        "date": None,
     }
     (gate / "plain-round.json").write_text(json.dumps(plain, indent=1))
     (gate / "gate-round.json").write_text(json.dumps(given, indent=1))
@@ -869,14 +946,14 @@ def gate_job(run, load, n, *, group):
     folders = {
         c: gate_folder(run, load, n, critic=c, group=group) for c in GATE_CRITICS
     }
-    if all((f / "result.json").exists() for f in folders.values()):
+    if all(is_stored(f, MODEL) for f in folders.values()):
         return True
     if STOP.is_set():
         return False
     env = {k: v for k, v in os.environ.items() if k not in ("KIT_WORK", "RECALL_WORK")}
     env.pop("CLAUDE_CODE_SESSION_ID", None)
     env["PLAIN_CRITIC_WORK"] = str(gate_children(load))
-    owed = {c: f for c, f in folders.items() if not (f / "result.json").exists()}
+    owed = {c: f for c, f in folders.items() if not is_stored(f, MODEL)}
     with ThreadPoolExecutor(len(owed)) as pool:
         jobs = [
             pool.submit(
@@ -931,7 +1008,8 @@ def gate_repeat(run, load, n, *, group, critic, out, env):
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy(folder / f"gate/look-{n}.txt", out / "look.txt")
     parsed = {"answers": answers, "clashes": said["clashes"], "by_hand": left}
-    (out / "result.json").write_text(json.dumps({"parsed": parsed}, indent=1))
+    stored = {"parsed": parsed, "model": MODEL, "effort": EFFORT}
+    (out / "result.json").write_text(json.dumps(stored, indent=1))
     return None, left
 
 
@@ -1152,6 +1230,9 @@ def main():
     require_canary()
     with ThreadPoolExecutor(a.jobs) as ex:
         if a.mode == "critics":
+            for cid in cands:
+                if any(shown_motion(c, NAME[cid]) for c in a.critics.split(",")):
+                    motion_sheet(NAME[cid])
             jobs = [
                 ex.submit(critic_job, r, c, cid)
                 for r in a.runs

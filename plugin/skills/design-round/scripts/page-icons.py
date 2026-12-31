@@ -1,3 +1,13 @@
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import siblings  # noqa: E402
+
+page_reading = siblings.load(HERE, "page-reading.py")
+
 # guess, #947
 MEASURES = {
     "iconMost": 48,
@@ -6,19 +16,17 @@ MEASURES = {
     "edge": 1,
 }
 
-ICONS_JS = r"""
+ICONS_JS = (
+    r"""
 const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTests({ flatHides: false }) }) => {
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
   const px = (value) => parseFloat(value) || 0;
   const isSvg = (el) => el.localName === 'svg';
   const { clippedAway } = clips;
-  const shown = (el) => {
-    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const r = box(el);
-    return r.width > 0 && r.height > 0;
-  };
-
+"""
+    + page_reading.LAID_OUT_JS
+    + r"""
   const fontIcon = (el) => el.children.length === 0 && /icon|symbol/i.test(el.className && el.className.baseVal === undefined ? el.className : '') && el.closest('a, button, [role=button], [role=tab], label, li');
   const all = [...document.querySelectorAll('svg, img, [data-icon], [class*=icon], [class*=symbol]')].filter((el) => {
     if (isSvg(el)) {
@@ -26,7 +34,7 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
     } else if (el.tagName === 'IMG') {
       if (!el.closest('a, button, [role=button], [role=tab]')) return false;
     } else if (!el.hasAttribute('data-icon') && !fontIcon(el)) return false;
-    return shown(el);
+    return laidOut(el);
   });
   const words = (...texts) => texts.filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const nameOf = (el) => {
@@ -48,7 +56,7 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
     return by;
   };
   const masked = (el) => !isSvg(el) && !el.childNodes.length && css(el).maskImage !== 'none';
-  const laidOut = (el) => {
+  const boxSize = (el) => {
     const cs = css(el);
     if (!isSvg(el) && el.tagName !== 'IMG' && !masked(el)) return { w: px(cs.fontSize), h: px(cs.fontSize) };
     let w = px(cs.width), h = px(cs.height);
@@ -62,7 +70,7 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
     return { w: view.width * by, h: view.height * by };
   };
   const drawing = (el) => {
-    const { w, h } = laidOut(el), by = scaleOf(el);
+    const { w, h } = boxSize(el), by = scaleOf(el);
     return { w: w * by, h: h * by };
   };
   const sizeOf = (el) => { const { w, h } = drawing(el); return Math.max(w, h); };
@@ -85,17 +93,24 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
   const drawings = [...document.querySelectorAll('svg, img, i, span, [data-icon], [class*=icon], [class*=symbol]')].filter((el) => {
     if (all.includes(el)) return isSvg(el) || svgFile(el) || glyph(el) || masked(el);
     const icon = svgFile(el) ? el.closest('label, li') : sideGlyph(el) || (/icon/i.test(el.getAttribute('class') || '') && masked(el));
-    return icon && shown(el);
+    return icon && laidOut(el);
   });
   const pictures = drawings.filter((el) => el.tagName !== 'IMG');
   const colours = (svg) => new Set(shapesOf(svg).flatMap(({ get }) => [get('fill'), get('stroke')]).filter((v) => v !== 'none'));
-  const interfaceIcons = () => drawings.filter((el) => {
+  const bareSvg = (el) => isSvg(el) && !el.hasAttribute('viewBox') && !el.querySelector('use') && !el.closest(CONTROL) && sizeOf(el) <= iconMost;
+  const legendKey = (el) => {
+    if (!bareSvg(el)) return false;
+    const row = [el.parentElement.parentElement, el.parentElement].find((at) => at && at !== document.body && at !== document.documentElement);
+    return Boolean(row) && drawings.some((other) => other !== el && bareSvg(other) && row.contains(other));
+  };
+  const smallDrawings = () => drawings.filter((el) => {
     const name = nameOf(el);
     if ((logo && el.closest(logo)) || NOT_OF_THE_SET.test(name)) return false;
     if (FLAG.test(name) && (el.tagName === 'IMG' || (isSvg(el) && colours(el).size > 1))) return false;
     const { w, h } = drawing(el);
     return Math.min(w, h) > 0 && Math.max(w, h) <= iconMost && Math.max(w, h) <= aspectMost * Math.min(w, h);
   });
+  const interfaceIcons = () => smallDrawings().filter((el) => !legendKey(el));
 
   const SHAPES = 'path, circle, rect, line, polyline, polygon, ellipse';
   const DEFINITIONS = 'defs, symbol, clipPath, mask, marker, pattern';
@@ -138,7 +153,7 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
     });
   };
   const shapesOf = (svg) => {
-    const own = svg.viewBox.baseVal, laid = laidOut(svg);
+    const own = svg.viewBox.baseVal, laid = boxSize(svg);
     const frame = own && own.width ? { width: own.width, height: own.height } : { width: laid.w, height: laid.h };
     return [...svg.querySelectorAll(`${SHAPES}, use`)].filter((el) => !el.closest(DEFINITIONS)).flatMap((el) => {
       const get = (prop) => css(el)[prop];
@@ -160,7 +175,7 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
     for (let t = walk.nextNode(); t; t = walk.nextNode()) {
       const el = t.parentElement, button = el.closest(BUTTON);
       if (!/\p{L}|\d\D*\d\D*\d/u.test(t.data) || beside.contains(t) || pictures.some((icon) => icon.contains(t))) continue;
-      if ((button && !button.contains(beside)) || !shown(el) || clippedAway(el)) continue;
+      if ((button && !button.contains(beside)) || !laidOut(el) || clippedAway(el)) continue;
       range.selectNodeContents(t);
       for (const r of range.getClientRects()) {
         if (r.width <= 0) continue;
@@ -207,9 +222,10 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
     return null;
   };
 
-  return { all, words, isSvg, shown, nameOf, sizeOf, interfaceIcons, scaleOf, shapesOf, strokesOf, setter, attribute, labelOf, CONTROL };
+  return { all, words, isSvg, shown: laidOut, nameOf, sizeOf, smallDrawings, interfaceIcons, scaleOf, shapesOf, strokesOf, setter, attribute, labelOf, CONTROL };
 };
 """
+)
 
 GROWTH_JS = r"""
 ({ logo, asked, ...measures }) => {

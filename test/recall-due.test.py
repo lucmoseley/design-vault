@@ -29,7 +29,7 @@ SAME_DAY, NEXT_DAY = "2026-12-01", "2026-12-02"
 GH = """#!/usr/bin/env python3
 import json, pathlib, sys
 here = pathlib.Path(__file__).parent
-print((here / ("open.json" if sys.argv[2] == "list" else "map.json")).read_text())
+print((here / "open.json").read_text())
 """
 FILER = """const fs = require("node:fs");
 fs.appendFileSync(process.env.FILED, JSON.stringify({ args: process.argv.slice(2), body: fs.readFileSync(0, "utf8") }) + "\\n");
@@ -103,7 +103,6 @@ class Due(unittest.TestCase):
             {"scored": SCORED, "commit": "a", "digests": self.digests},
         )
         self.write("open.json", [])
-        self.write("map.json", {"labels": []})
         self.write("filed.jsonl", "")
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.addCleanup(self.git, "checkout", "-q", "HEAD", "--", ".")
@@ -170,7 +169,9 @@ class Due(unittest.TestCase):
         refused, call = self.filed()
         args = call["args"]
         self.assertEqual(args, [*refused["args"], "--distinct-from", "944,943"])
-        self.assertEqual(args[args.index("--parent") + 1], "827")
+        self.assertEqual(args[args.index("--standalone") + 1], regression.STANDALONE)
+        self.assertTrue(regression.STANDALONE)
+        self.assertIn("\nKeys: critics\n", call["body"])
         self.assertNotIn("urgent", args)
         self.assertIn("(G)", call["body"])
 

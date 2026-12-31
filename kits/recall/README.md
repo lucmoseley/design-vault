@@ -43,7 +43,7 @@ The work folder is swept 24 hours after its last write, so tally before then. Ea
 
 - **When it is due.** `python3 kits/recall/tools/recall.py due` hashes what each vault critic is given: its model, its prompt and the rule files cut for it. It prints `recall run due` where a hash is not the last one a `results-*.json` records under `digests`, and none was scored that day. A score of some of the pages, or without the private half, records no hash.
 - **Where it shows.** Every session start in this repo runs it with `--file`, which also files one ticket for the run where none is open. It speaks only where the checkout holds `main`'s critic text, and blocks nothing.
-- **What it fails on.** Fewer faults worth fixing a page than one plain run, or clearly fewer than the last scored vault: an exact sign-flip test over pages, p < 0.05. `tally` then files an urgent ticket under #827 with the commits to what critics read since the last scored one. A score of some of the vault's critics files nothing.
+- **What it fails on.** Fewer faults worth fixing a page than one plain run, or clearly fewer than the last scored vault: an exact sign-flip test over pages, p < 0.05. `tally` then files an urgent ticket with the commits to what critics read since the last scored one. A score of some of the vault's critics files nothing.
 - **What it can see.** Two runs detect a change of about 0.43 faults worth fixing a page. A pass does not show that one record did no harm (#942).
 
 To run it, on `main` as it stands, in a new `RECALL_WORK`:
@@ -82,7 +82,7 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 | `H` | `records.md` its only rule file, and no tone lens |
 | `J` | no rule file and no tone lens: after the look, a second walk by the same three steps |
 
-A round also gives its critics the project's rules, the direction, the tone line, phone renders, critic examples, impeccable's assessments, the answers of the check scripts, and a drawn parts key on which `vault.affordance` is answered part by part. This kit tests none of those.
+A round also gives its critics the project's rules, the direction, the tone line, phone renders, examples from the corrections log (the gate critic alone), impeccable's assessments, the answers of the check scripts, and a drawn parts key on which `vault.affordance` is answered part by part. This kit tests none of those.
 
 ## Reading the score
 

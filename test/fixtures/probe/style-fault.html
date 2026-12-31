@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light" id="f-color-scheme">
 <title>Style fault</title>
 <style>
-@font-face { font-family: "f-fallback-metrics"; src: local("DejaVu Sans"); }
+@font-face { font-family: "f-fallback-metrics"; src: url("../face/plain.ttf"); font-display: swap; }
 @font-face { font-family: "Plain"; src: url("../face/plain.ttf"); font-weight: 400; }
 @font-face { font-family: "Body Fallback"; src: local("DejaVu Sans"); size-adjust: 100%; }
 :root { color-scheme: light dark; }
@@ -154,7 +154,7 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
   <div class="group"><button type="button" id="f-touch-action" style="touch-action: auto">Tap</button></div>
   <p id="f-body-ink" style="color: #767676">Mid-grey ink.</p>
   <div id="f-text-steps" style="background: #fafafa"><p>First</p><p style="color: #333">Second</p><p style="color: #444">A third grey</p></div>
-  <div class="dark"><p id="f-text-on-dark" style="color: #fff">White on dark.</p><span id="f-font-smoothing" style="-webkit-font-smoothing: auto">Rough edges</span></div>
+  <div class="dark"><p id="f-text-on-dark" style="color: #a3a3a3">Dim on dark.</p><span id="f-font-smoothing" style="-webkit-font-smoothing: auto">Rough edges</span></div>
   <p id="f-colour-pair" style="color: #333">Ink with no ground.</p>
   <div id="f-image-fallback-colour" style="background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAJElEQVR4nGM8ceLEhg0bGBgYGBgYmOAsBgYGJgYkgOAcOXIEACgbCMzch5TjAAAAAElFTkSuQmCC); color: #eee">Text on a picture</div>
   <div class="pic"><div id="f-image-wash" style="inset: 0; background: rgba(0, 0, 0, 0.95)"></div></div>
@@ -168,7 +168,7 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
   <ul><li>The lighthouse</li><li>The quay</li></ul>
   <div id="f-gradient-kind" style="height: 0.5rem; background-image: repeating-linear-gradient(in oklab, #ededed, #dcdcdc 4px, #ededed 8px)"></div>
   <div id="f-gradient-space" style="height: 0.5rem; background-image: linear-gradient(#ededed, #dcdcdc, #ededed)"></div>
-  <span id="f-gradient-text" style="background-clip: text">Clipped</span>
+  <span id="f-gradient-text" style="background-image: linear-gradient(in oklab, #222, #555); background-clip: text">Clipped</span>
   <input id="f-gradient-place" aria-label="Shaded" style="background-image: linear-gradient(in oklab, #fff, #eee, #fff)">
   <div><kbd id="f-face-count" style="font-family: inherit">Enter</kbd></div>
   <p>Very <strong id="f-weight-count" style="font-weight: 900">heavy</strong> type.</p>
@@ -176,6 +176,7 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
   <span id="f-type-weight" style="font-weight: 400">Heavier in the dark</span>
   <b id="f-true-faces" style="font-family: Plain, sans-serif">Faked bold</b>
   <span id="f-kerning" style="font-kerning: none">Kerning off</span>
+  <span id="f-fallback-metrics" style="font-family: f-fallback-metrics, sans-serif">No fallback face</span>
   <span id="f-font-stack" style="font-family: 'DejaVu Sans'">No generic</span>
   <span id="f-axis-properties" style="font-optical-sizing: none">Optical off</span>
   <p id="f-prose-width" style="font-stretch: condensed">Squeezed prose.</p>
@@ -231,7 +232,7 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
   <hr id="f-border-width" style="border-top-width: 2px">
   <div id="f-border-style" style="border: 1px dashed #d4d4d4">Dashed</div>
   <input id="f-border-image" aria-label="Framed" style="border-image: linear-gradient(in oklab, #000, #333, #000) 1">
-  <input id="f-edge-alpha" aria-label="Faint" style="border-color: rgba(0, 0, 0, 0.5)">
+  <input id="f-edge-alpha" aria-label="Faint" style="border-color: rgba(0, 0, 0, 0.2)">
   <h3 id="f-heading-rule" style="border-bottom: 1px solid #d4d4d4">Ruled heading</h3>
   <div id="f-side-accent" style="border-left: 4px solid #1d4ed8">Accent</div>
   <article class="card" id="f-radius-scale" style="border-radius: 4px">Sharp card</article>

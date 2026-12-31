@@ -10,6 +10,12 @@ import pathlib
 from playwright.sync_api import sync_playwright
 from PIL import Image
 
+sys.path.insert(
+    0,
+    str(pathlib.Path(__file__).parents[3] / "plugin/skills/design-round/scripts"),
+)
+from runner import HINTING_ARGS
+
 
 def url_of(x):
     p = pathlib.Path(x)
@@ -18,7 +24,7 @@ def url_of(x):
 
 def save(url, out, base):
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = pw.chromium.launch(args=list(HINTING_ARGS))
         pg = b.new_page(viewport={"width": 1440, "height": 900})
         pg.goto(url, wait_until="networkidle")
         pg.wait_for_timeout(1500)
@@ -37,7 +43,7 @@ def save(url, out, base):
 def overview(src, out, window):
     width, height = map(int, window.split("x"))
     with sync_playwright() as pw:
-        b = pw.chromium.launch()
+        b = pw.chromium.launch(args=list(HINTING_ARGS))
         pg = b.new_page(viewport={"width": width, "height": height})
         pg.goto(url_of(src), wait_until="networkidle")
         pg.wait_for_timeout(5000)

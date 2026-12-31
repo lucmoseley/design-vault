@@ -1,4 +1,6 @@
 import collections
+import functools
+import hashlib
 import io
 import math
 import os
@@ -128,6 +130,12 @@ class Frame:  # #842
         crop, (x, y) = self._crops[hit[0]], b[hit[0], :2]
         return crop[top - y : bottom - y, left - x : right - x]
 
+    def digest(self):
+        h = hashlib.sha256(repr((self.shape, self._boxes.tolist())).encode())
+        for crop in self._crops:
+            h.update(crop.tobytes())
+        return h.digest()
+
     def paired(self, other, f):
         if not np.array_equal(self._boxes, other._boxes):
             raise ValueError("paired shots must keep the same regions")
@@ -151,8 +159,11 @@ def edge_region(rect):
     return around(rect, EDGE_REACH)
 
 
-def _slide(padded, k, test):
-    return test(np.lib.stride_tricks.sliding_window_view(padded, (k, k)), axis=(-2, -1))
+def _slide(padded, k, join):
+    # #974
+    h, w = padded.shape
+    rows = functools.reduce(join, (padded[:, i : w - k + 1 + i] for i in range(k)))
+    return functools.reduce(join, (rows[i : h - k + 1 + i] for i in range(k)))
 
 
 def _strokes(shot, rect, rgb):
@@ -163,9 +174,9 @@ def _strokes(shot, rect, rgb):
     outer = _bounds(shot, [left - k, top - k, right + k, bottom + k])
     outer_left, outer_top = outer[:2]
     own = (np.abs(window(shot, outer).astype(int) - rgb) <= OWN_COLOUR).all(axis=-1)
-    fits = _slide(np.pad(own, ((0, k - 1), (0, k - 1))), k, np.all)
-    patch = _slide(np.pad(fits, ((k - 1, 0), (k - 1, 0))), k, np.any)
-    near = _slide(np.pad(own & ~patch, BLEND_PX), 2 * BLEND_PX + 1, np.any)
+    fits = _slide(np.pad(own, ((0, k - 1), (0, k - 1))), k, np.logical_and)
+    patch = _slide(np.pad(fits, ((k - 1, 0), (k - 1, 0))), k, np.logical_or)
+    near = _slide(np.pad(own & ~patch, BLEND_PX), 2 * BLEND_PX + 1, np.logical_or)
     return near[
         top - outer_top : bottom - outer_top, left - outer_left : right - outer_left
     ]
@@ -178,7 +189,7 @@ def pixels(shot, rect):
 def ink_mask(back, black, white):
     if not back.shape == black.shape == white.shape:
         return _paired(back, back, lambda a, _: np.ones(a.shape[:2], dtype=bool))
-    return _paired(black, white, lambda a, b: (a != b).any(axis=-1))
+    return _paired(black, white, changed)
 
 
 def _paired(a, b, f):
@@ -212,6 +223,13 @@ def text_reading(shot, ink, text, floors, *, held=()):
         [pixels(shot, r)[m] for r, m in zip(text["rects"], masks, strict=True)]
     )
     if not len(behind):
+        # guess, #876: a glyph edge pixel half covered
+        if 0 < alpha * 255 <= 2 * PAINT_NOISE:
+            return (
+                None,
+                f"{text['subject']} is drawn too faint for its glyphs to be told from redraw noise",
+                None,
+            )
         return None, None, None
     seen = alpha * np.array(rgb, dtype=float) + (1 - alpha) * behind
     ratios = colour_space.contrast(seen, behind)

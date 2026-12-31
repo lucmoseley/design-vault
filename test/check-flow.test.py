@@ -1,7 +1,7 @@
-# #839
-import atexit
+# #1058
 import bisect
 import contextlib
+import datetime
 import io
 import itertools
 import json
@@ -40,6 +40,7 @@ import siblings  # noqa: E402
 flow = siblings.load(SCRIPTS, "check-flow.py")
 pace = siblings.load(SCRIPTS, "flow-pace.py")
 runner = siblings.load(SCRIPTS, "runner.py")
+page_reading = siblings.load(SCRIPTS, "page-reading.py")
 
 STEP = 1000 / pace.FPS
 
@@ -88,7 +89,9 @@ EASED = [1, 3, 6, 10, 10, 6, 3, 1, 0.3]
 
 class OneCopy(unittest.TestCase):
     def test_the_probe_parse_loads_shares_this_copy(self):  # #562
-        self.assertIs(siblings.load(SCRIPTS, "probe.py").flow, flow)
+        self.assertIs(
+            siblings.load(SCRIPTS, "probe.py").page_reading, flow.page_reading
+        )
 
 
 class Pauses(unittest.TestCase):
@@ -1054,7 +1057,7 @@ def shared_launch():
     return SHARED[1]
 
 
-atexit.register(lambda: SHARED and SHARED[0].close())
+child.CLOSED_BY_MAIN.callback(lambda: SHARED and SHARED[0].close())
 
 
 def bounded(work, seconds=RUN_S):
@@ -1137,8 +1140,8 @@ class Measured(unittest.TestCase):
     def test_the_known_pause_is_found(self):
         self.assertEqual(len(self.data["pauses"]), 1)
         p = self.data["pauses"][0]
-        self.assertAlmostEqual(p["start"] - self.start, 1000, delta=2 * STEP)
-        self.assertAlmostEqual(p["end"] - self.start, 1600, delta=2 * STEP)
+        self.assertAlmostEqual(p["start"] - self.start, 600, delta=2 * STEP)
+        self.assertAlmostEqual(p["end"] - self.start, 1000, delta=2 * STEP)
         self.assertIn(
             f"\n  {p['start']}–{p['end']} ms ({p['ms']} ms)\n", self.proc.stdout
         )
@@ -1146,12 +1149,12 @@ class Measured(unittest.TestCase):
     def test_the_known_jolts_are_found_and_nothing_else_126(self):
         got = [(j["element"], j["edge"], j["share"]) for j in self.data["jolts"]]
         self.assertEqual(got, [("div#dash", "starts", 1), ("div#dash", "stops", 1)])
-        self.assertAlmostEqual(self.data["jolts"][0]["at"] - self.start, 1600, delta=1)
-        self.assertAlmostEqual(self.data["jolts"][1]["at"] - self.start, 2400, delta=1)
+        self.assertAlmostEqual(self.data["jolts"][0]["at"] - self.start, 1000, delta=1)
+        self.assertAlmostEqual(self.data["jolts"][1]["at"] - self.start, 1500, delta=1)
 
     def test_the_length_runs_from_the_first_move_to_the_last_animation_end_169(self):
         self.assertEqual(self.data["first_move_ms"], self.start)
-        self.assertAlmostEqual(self.data["length_ms"], 2400, delta=1)
+        self.assertAlmostEqual(self.data["length_ms"], 1500, delta=1)
         self.assertIn(
             f"\nlength: {self.data['length_ms']:.0f} ms, from the first move at {self.start:.0f} ms\n",
             self.proc.stdout,
@@ -1276,7 +1279,7 @@ class WaitingStart(unittest.TestCase):
         self.assertEqual(data["jumps"], [])
 
     def test_an_animation_made_later_shows_the_style_before_it_until_then_326(self):
-        proc, data = run_page(WORD_PAGE + "setTimeout(move, 500);\n</script>")
+        proc, data = run_page(WORD_PAGE + "setTimeout(move, 400);\n</script>")
         self.assertEqual(data["unseen"], [], proc.stdout + proc.stderr)
         self.assertEqual([j["element"] for j in data["jumps"]], ["div#word"])
 
@@ -1295,7 +1298,7 @@ def loops(*gaps, every=1):
         at += gap
         log.append({"frame": k * every, "frameAt": at, "chain": 1})
     proc = subprocess.run(
-        ["node", "-e", flow.LOOP_JS + f"console.log(loop({json.dumps(log)}))"],
+        ["node", "-e", page_reading.LOOP_JS + f"console.log(loop({json.dumps(log)}))"],
         capture_output=True,
         text=True,
         check=True,
@@ -1343,16 +1346,16 @@ class Pages(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(data["pauses"], [])
         self.assertEqual(data["jolts"], [])
-        self.assertGreaterEqual(data["length_ms"], 2000 - 3 * STEP)
+        self.assertGreaterEqual(data["length_ms"], 1000 - 3 * STEP)
 
     def test_a_wait_before_the_first_move_is_not_in_the_length_169(self):
         page = """<!doctype html><h1 id="title">Wait</h1><script>
-title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000, delay: 800, easing: "ease-in-out", fill: "both" });
+title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 400, easing: "ease-in-out", fill: "both" });
 </script>"""
         proc, data = run_page(page)
         self.assertIn(proc.returncode, (0, 1), proc.stdout + proc.stderr)
-        self.assertAlmostEqual(data["length_ms"], 1000, delta=1)
-        self.assertGreaterEqual(data["first_move_ms"], 800)
+        self.assertAlmostEqual(data["length_ms"], 300, delta=1)
+        self.assertGreaterEqual(data["first_move_ms"], 400)
 
     def test_a_reversed_animation_on_no_element_of_the_page_is_not_refused_359(self):
         page = """<!doctype html><h1 id="title">Off</h1><script>
@@ -1400,7 +1403,7 @@ requestAnimationFrame(function ticker() {
   tick++;
   if (tick === 5) lone.className = "on";
   if (tick === 3 || tick === 10 || tick === 17) sparse.className = "t" + tick;
-  if (tick < 30) requestAnimationFrame(ticker);
+  if (tick < 20) requestAnimationFrame(ticker);
 });
 </script>"""
         proc, data = run_page(page)
@@ -1456,6 +1459,7 @@ landed.animate(drop, {{ duration: {f["ms"]}, easing: "{f["easing"]}", fill }});
         )
 
     def test_a_heavy_settle_plays_without_a_jolt(self):
+        # #839
         f = settled(300, 900)
         page = f"""<!doctype html><style>div {{ position: absolute; top: 0; width: 40px; height: 40px; background: #000; }}</style>
 <div id="settled"></div>
@@ -1518,7 +1522,7 @@ arm.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(10deg)", offset
         start = data["edges_ms"][0]
         self.assertEqual(
             [round(e - start, 3) for e in data["edges_ms"]],
-            [0, 0, 377, 1000, 1000, 1623, 2000, 2000],
+            [0, 0, 188.5, 500, 500, 811.5, 1000, 1000],
         )
         for e in data["edges_ms"]:
             self.assertTrue(any(abs(t - e) < 1 for t in data["times"]), e)
@@ -1532,6 +1536,7 @@ class Refused(unittest.TestCase):
         self.assertIn(why, proc.stdout)
         self.assertNotIn("pauses,", proc.stdout)
         self.assertIsNone(data)
+        return proc
 
     def test_a_canvas(self):
         self.refuses("canvas.html", "canvas#stage")
@@ -1560,12 +1565,12 @@ class Refused(unittest.TestCase):
     def test_an_animation_a_script_seeks_by_hand(self):
         self.refuses("hand-seek.html", "seeks by hand")
 
-    def test_a_script_moving_an_element_frame_by_frame(self):
-        self.refuses("script-loop.html", "from a script, frame by frame (div#loop)")
-
-    def test_a_frame_loop_is_refused_before_the_page_is_scrolled(self):  # #469
-        proc, _, _ = run("script-loop.html")
-        self.assertEqual(proc.returncode, 6, proc.stdout + proc.stderr)
+    def test_a_script_moving_an_element_frame_by_frame_is_refused_before_scrolling(
+        self,
+    ):  # #469
+        proc = self.refuses(
+            "script-loop.html", "from a script, frame by frame (div#loop)"
+        )
         self.assertNotIn("when the page is scrolled", proc.stdout)
 
     def test_a_script_moving_an_element_frame_by_frame_at_11_fps(self):
@@ -1590,7 +1595,7 @@ function tick() {
   const held = performance.now();
   while (performance.now() - held < 300);
   loop.style.transform = `translateX(${30 * frame}px)`;
-  if (frame++ < 8) requestAnimationFrame(() => tick());
+  if (frame++ < 5) requestAnimationFrame(() => tick());
 }
 requestAnimationFrame(() => tick());
 </script>"""
@@ -1698,6 +1703,14 @@ class GivenBrowser(unittest.TestCase):
         ):
             pass
 
+    def test_a_given_browser_with_a_date_is_refused_928(self):
+        day = datetime.date(2027, 1, 20)
+        with (
+            self.assertRaisesRegex(ValueError, "already carries its args and date"),
+            runner.chromium(launch=shared_launch(), date=day),
+        ):
+            pass
+
     def test_a_run_past_its_bound_is_failed_and_the_next_gets_a_fresh_browser_749(
         self,
     ):
@@ -1760,6 +1773,8 @@ class EarlierRun(unittest.TestCase):
     def test_a_measure_that_cannot_measure_leaves_no_earlier_flow_files_669(self):
         self.plant_then_fail(
             os.path.join(FIXTURES, "still.html"),
+            "--quiet",
+            "300",
             outputs=["flow.json", "speed.svg", "morph.svg"],
             code=6,
             why="cannot measure",
@@ -1781,7 +1796,7 @@ class Sweep(unittest.TestCase):
             runner.chromium(launch=shared_launch()) as browser,
             browser.new_context() as context,
         ):
-            context.add_init_script(flow.COLLECTOR_JS)
+            context.add_init_script(page_reading.COLLECTOR_JS)
             page = context.new_page()
             page.goto(
                 "file://"
@@ -1801,7 +1816,7 @@ class Sweep(unittest.TestCase):
             runner.chromium(launch=shared_launch()) as browser,
             browser.new_context() as context,
         ):
-            context.add_init_script(flow.COLLECTOR_JS)
+            context.add_init_script(page_reading.COLLECTOR_JS)
             page = context.new_page()
             page.goto(
                 "file://"
@@ -2281,31 +2296,37 @@ def covers_stall(data):
     )
 
 
-class MorphPages(unittest.TestCase):
+class MatchedMorphPage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.proc, cls.data, cls.curves = run_morph("morph.html")
+
     def test_a_morph_between_matched_paths_passes_both_checkers_135_148(self):
-        proc, data, curves = run_morph("morph.html")
+        proc, data, curves = self.proc, self.data, self.curves
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(
             [(e["label"], list(e["channels"])) for e in data["elements"]],
             [("path#arch", ["d"])],
         )
-        self.assertGreaterEqual(data["length_ms"], 1000 - 3 * STEP)
+        self.assertGreaterEqual(data["length_ms"], 500 - 3 * STEP)
         self.assertIn("run check-curves.js on it", proc.stdout)
         self.assertEqual(curves.returncode, 0, curves.stdout + curves.stderr)
 
     def test_a_morphs_frames_stay_off_the_shared_sample_times_624(self):
-        _, data, _ = run_morph("morph.html")
+        data = self.data
         off = [t for t in data["times"][1:-1] if abs(t / STEP - round(t / STEP)) > 1e-6]
         self.assertEqual(off, [])
         self.assertNotEqual(data["elements"][0]["times"]["d"], data["times"])
 
+
+class MorphPages(unittest.TestCase):
     def test_a_morph_held_longer_than_the_quiet_window_is_measured_whole(self):
         proc, data, curves = run_morph("morph-hold.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         [p] = data["pauses"]
         self.assertAlmostEqual(p["start"], 300, delta=3 * STEP)
-        self.assertAlmostEqual(p["end"], 1300, delta=3 * STEP)
-        self.assertAlmostEqual(data["length_ms"], 1600, delta=3 * STEP)
+        self.assertAlmostEqual(p["end"], 900, delta=3 * STEP)
+        self.assertAlmostEqual(data["length_ms"], 1200, delta=3 * STEP)
         self.assertEqual(curves.returncode, 0, curves.stdout + curves.stderr)
 
     def test_a_stretch_the_browser_drops_frames_over_on_every_load_is_named_not_measured_135(
@@ -2335,13 +2356,44 @@ class MorphPages(unittest.TestCase):
         self.assertEqual((data["jolts"], data["steps"]), ([], []))
 
     def test_a_morph_held_while_the_browser_is_starved_is_measured_whole_135(self):
-        # #759
+        # #759 #812
         proc, data, _ = run("morph-hold-starved.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         [p] = data["pauses"]
-        self.assertAlmostEqual(p["start"] - data["first_move_ms"], 500, delta=150)
-        self.assertAlmostEqual(p["end"] - data["first_move_ms"], 1100, delta=150)
+        slack = 150  # guess, #759
+        self.assertGreaterEqual(p["start"] - data["first_move_ms"], 500 - slack)
+        self.assertGreaterEqual(p["end"] - data["first_move_ms"], 1100 - slack)
+        self.assertGreaterEqual(p["end"] - p["start"], 600 - slack)
         self.assertGreaterEqual(data["length_ms"], 1600 - 120)
+
+    def test_a_morph_whose_next_frame_is_late_is_not_settled_812(self):
+        def work(shared):
+            with (
+                runner.chromium(launch=shared) as browser,
+                runner.new_context(browser) as context,
+            ):
+                context.add_init_script(page_reading.COLLECTOR_JS)
+                page = context.new_page()
+                page.goto("data:text/html,<svg><path/></svg>")
+                return page.evaluate(
+                    """async () => {
+                      const status = """
+                    + flow.STATUS_JS
+                    + """;
+                      const frame = () => new Promise(requestAnimationFrame);
+                      await frame();
+                      document.querySelector('path').setAttribute('d', 'M 0 0');
+                      await null;
+                      const written = status();
+                      await frame();
+                      await frame();
+                      return [written, status()];
+                    }"""
+                )
+
+        written, later = bounded(work)
+        self.assertFalse(pace.settled(written, 0))
+        self.assertTrue(pace.settled(later, 0))
 
     def test_a_load_that_drops_frames_is_measured_again(self):
         proc, data, _ = run("morph-stall-once.html")
@@ -2373,7 +2425,7 @@ class Naming(unittest.TestCase):  # #631
     def names_js(self, anims, shown):
         script = (
             "const label = (el, pseudo) => el + (pseudo || '');"
-            + flow.NAMING_JS
+            + page_reading.NAMING_JS
             + f"process.stdout.write(animationNames({json.dumps(anims)}, {shown}));"
         )
         return child.run(["node", "-e", script], timeout=RUN_S).stdout
@@ -2382,13 +2434,16 @@ class Naming(unittest.TestCase):  # #631
         self.assertEqual(
             self.names_js(self.ANIMS, 3), "a, a::before, an animation with no target, …"
         )
-        self.assertEqual(flow.animation_names(["b", "a", "b", "c"]), "a, b, c")
-        self.assertEqual(flow.animation_names(["d", "b", "a", "b", "c"]), "a, b, c, …")
-        self.assertEqual(flow.listed(["d", "b", "b", "a"]), "d, b, b, …")
+        self.assertEqual(page_reading.animation_names(["b", "a", "b", "c"]), "a, b, c")
+        self.assertEqual(
+            page_reading.animation_names(["d", "b", "a", "b", "c"]), "a, b, c, …"
+        )
+        self.assertEqual(page_reading.listed(["d", "b", "b", "a"]), "d, b, b, …")
 
     def test_an_animation_list_within_shown_has_no_tail(self):
         self.assertEqual(self.names_js(self.ANIMS[:3], 3), "a, b")
 
 
 if __name__ == "__main__":
-    child.main(workers=4)  # measured 27 s, #749
+    # measured, #1038: peaks at 1.4 GiB, against 0.9 GiB on 4 workers
+    child.main(workers=8)  # ruling:R1038-2

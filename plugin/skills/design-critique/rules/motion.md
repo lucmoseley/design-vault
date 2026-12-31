@@ -50,7 +50,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 ### vault.flow-look
 - applies-when: has-brand-motion; the whole brand motion, scrubbed at 0.25× speed
 - question: Does the motion flow at one continuous pace, or change speed only with what is happening, never long pauses between sudden jolts?
-- answered-by: look
+- answered-by: builder
 - writes: pace
 - yields-to: vault.flow-script, vault.flow-code, vault.fall-script, level 2
 - source: the rule is close to the founder's own words, lucmoseley/mmm-infra#9 ("one continuous animation of uniform speed, or with speed-ups and slow-downs that feel natural"); the 0.25× scrub is an agent's procedure, accepted on lucmoseley/mmm-infra#16; strength: founder ruling for the rule, an accepted agent procedure for the scrub
@@ -250,7 +250,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 ### vault.motion-purpose
 - applies-when: web-surface and has-motion; every motion that starts by itself: an idle float, a loop, a ring that pops out, drifting particles; not a status or progress indicator
 - question: Does every motion that starts by itself draw attention to one thing the brief names, with none on anything else?
-- answered-by: look
+- answered-by: builder
 - writes: self-starting motion
 - yields-to: level 2
 - source: Anthropic `frontend-design` SKILL.md:32, "Use non-user-triggered motion sparingly and deliberately, only to draw attention"; impeccable 4.5.0 `craft-floor.md:13`, "one authored moment, not scattered effects"; impeccable slop catalogue (impeccable.style/slop), "wobbling icons, and drifting badges" (all as read Nov 2026); strength: impeccable "AI look" ban and vendor skill guidance
@@ -265,7 +265,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 ### vault.motion-frequency-look
 - applies-when: web-surface and has-motion; every part that moves, met as often as the motion brief says, else on every page view where it sits in the page's chrome or plays on a load the brief does not ask for
 - question: Is every expressive motion, one longer or busier than a plain fade or slide, either asked for by the brief or kept to a rare moment it names (an intro, a first run, a finished booking, a milestone), and never spent on a part a visitor meets on every page view?
-- answered-by: look
+- answered-by: builder
 - writes: motion amount by frequency
 - yields-to: vault.motion-frequency, vault.motion-duration, level 2
 - source: Atlassian Design System, Motion, "Tone down motion for frequent experiences": "If someone will trigger this motion dozens of times a day, keep it under 150ms"; IBM Carbon, Motion: "Reserve expressive motion for occasional, important moments"; Rauno Freiberg, "Interaction Design" (Jul 2023), Frequency & Novelty: a command menu's fade seen "hundreds of times a day" becomes "cognitive burden" (all as read Oct 2026); strength: design-system guidance and practitioner writing
@@ -344,7 +344,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 ### vault.motion-not-alone
 - applies-when: web-surface and has-motion; every part whose motion tells the visitor something
 - question: With all motion stopped, does the page still tell everything its motion tells (what changed, what is selected, what comes next, what needs attention), in text, an icon, a place or a lasting change of look?
-- answered-by: look
+- answered-by: builder
 - writes: second cue beside motion
 - yields-to: level 2
 - source: Apple HIG, Motion (9 Sep 2025): "avoid using it as the only way to communicate important information"; Apple, "Reduced Motion evaluation criteria" (as read Dec 2026): motion can carry a status change or a move between views, which its removal must not lose; strength: design-system guidance
@@ -466,7 +466,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 ### vault.marquee
 - applies-when: web-surface and has-motion; every strip of text, logos, reviews or cards that scrolls by itself
 - question: Is there no strip that scrolls by itself, its items set still in a row, a grid or a scroller the visitor moves, save one the brief names that holds nothing the visitor must read, compare or click?
-- answered-by: look
+- answered-by: builder
 - writes: self-scrolling strip
 - yields-to: vault.carousel-timing
 - source: WCAG 2.2 failure F16: with a scrolling ticker that cannot be paused, "Some users are unable to read the scrolling content"; NN/g, Nielsen, "Auto-Forwarding Carousels and Accordions" (19 Jan 2013): because it moves, users "assume that it might be an advertisement", and slow readers lose it before they finish; MDN, `marquee` (as read Dec 2026): deprecated, "its use is strongly discouraged"; impeccable 4.5.0 detector rule `marquee`; strength: domain evidence
@@ -480,7 +480,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 
 ### vault.entrance-visible
 - applies-when: web-surface and has-motion; every part that animates in on load or on scroll
-- question: With script off, and again with script on, every animation and transition removed and the page scrolled to its end, is each part that animates in shown in full, at its final place and full opacity?
+- question: With script off, and again with script on, every animation and transition removed and the page scrolled to its end, and again with script on under reduced motion, is each part that animates in shown in full, at its final place and full opacity?
 - answered-by: script
 - writes: state before the entrance
 - yields-to: none
@@ -488,7 +488,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - era: dated 2027-12-27
 - owner: vault
 - stage: function
-- target: Leave every part visible in the base styles, and let only the code that plays an entrance set its hidden start.
+- target: Leave every part visible in the base styles, let only the code that plays an entrance set its hidden start, and show the part when the entrance is skipped.
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/motion-access.md#content-shows-without-its-entrance
 - ledger: NEW2-59

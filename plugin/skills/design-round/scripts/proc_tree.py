@@ -47,23 +47,12 @@ def parent_pid(pid):
         return None
 
 
-def browser_pids(pids):
+def browsers_under(root):
     found = [
         pid
-        for pid in pids
+        for pid in descendants(root)
         if "--remote-debugging-pipe" in (args := process_args(pid))
         and not any(a.startswith("--type=") for a in args)
     ]
     # #662
     return [pid for pid in found if parent_pid(pid) not in found]
-
-
-def browsers_under(pid):
-    return browser_pids(descendants(pid))
-
-
-def driver_pid(browser):
-    parent = parent_pid(browser)
-    if parent is None:
-        return None
-    return parent if "run-driver" in process_args(parent) else None

@@ -19,10 +19,16 @@ CLAUDE = os.path.join(HERE, "claude-fake.js")
 HANG_S = 30
 # guess, #586
 TIMEOUT_S = 1
+SIBLINGS = os.path.join(
+    HERE, "..", "plugin", "skills", "design-round", "scripts", "siblings.py"
+)
+sys.path.insert(0, os.path.dirname(SIBLINGS))
+import siblings  # noqa: E402
 
 
 def load_runner(work):
     with mock.patch.dict(os.environ, {"KIT_WORK": work}):
+        # #1029
         spec = importlib.util.spec_from_file_location("planted_faults_runner", SCRIPT)
         runner = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(runner)
@@ -106,10 +112,10 @@ class StagedOnly(unittest.TestCase):
     def test_a_staged_only_cut_holds_the_staged_records_and_no_live_one(self):
         store = pathlib.Path(self.work, "rules")
         shutil.copytree(self.runner.STORE, store)
-        motion = store / "motion.md"
-        head, rest = motion.read_text().split("### vault.motion-purpose\n")
+        parts = store / "interaction.md"
+        head, rest = parts.read_text().split("### vault.affordance\n")
         rest = rest.replace("- status: live", "- status: staged", 1)
-        motion.write_text(f"{head}### vault.motion-purpose\n{rest}")
+        parts.write_text(f"{head}### vault.affordance\n{rest}")
         with (
             mock.patch.object(self.runner, "ROOT", pathlib.Path(self.work)),
             mock.patch.object(self.runner, "STORE", store),
@@ -121,9 +127,13 @@ class StagedOnly(unittest.TestCase):
         records = dict(
             re.findall(r"^### (vault\.[\w-]+)\n(.*?)(?=^### |\Z)", text, re.M | re.S)
         )
-        self.assertEqual(asked, ["vault.motion-purpose"])
-        for q in asked:
-            self.assertIn("- status: staged", records[q])
+        staged = [
+            q
+            for q, record in records.items()
+            if "- status: staged" in record and "- answered-by: look" in record
+        ]
+        self.assertIn("vault.affordance", staged)
+        self.assertEqual(sorted(asked), sorted(staged))
 
     def test_the_two_batch_1_loads_ask_no_question_twice(self):
         asked = {
@@ -189,6 +199,38 @@ class ChildTimeout(unittest.TestCase):
             json.dumps(init, separators=(",", ":")) + "\n",
         )
         self.assertFalse((folder / "result.json").exists())
+
+
+# #1024
+class EffortAndReuse(unittest.TestCase):
+    def setUp(self):
+        serve_fake(self, [{"text": '{"findings": []}'}])
+        self.folder = pathlib.Path(self.runner.WORK, "runs/r1/W/c01")
+        self.folder.mkdir(parents=True)
+
+    def run_on(self, model):
+        with contextlib.redirect_stderr(io.StringIO()):
+            return self.runner.run_child(self.folder, "p", "findings", model=model)
+
+    def calls_made(self):
+        return [json.loads(line) for line in self.calls.read_text().splitlines()]
+
+    def test_a_child_runs_at_the_confined_effort_whatever_the_environment_says(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_EFFORT_LEVEL": "max"}):
+            self.assertTrue(self.run_on("claude-a"))
+        (call,) = self.calls_made()
+        self.assertEqual(call["args"][call["args"].index("--effort") + 1], "medium")
+        self.assertIsNone(call["effortEnv"])
+        stored = json.loads((self.folder / "result.json").read_text())
+        self.assertEqual(stored["effort"], "medium")
+
+    def test_a_stored_answer_is_reused_for_its_own_model_only(self):
+        for model in ("claude-a", "claude-a", "claude-b"):
+            self.assertTrue(self.run_on(model))
+        models = [c["args"][c["args"].index("--model") + 1] for c in self.calls_made()]
+        self.assertEqual(models, ["claude-a", "claude-b"])
+        self.assertTrue(self.runner.is_stored(self.folder, "claude-b"))
+        self.assertFalse(self.runner.is_stored(self.folder, "claude-a"))
 
 
 # #693
@@ -291,6 +333,34 @@ class LookFirst(unittest.TestCase):
         self.assertIn("opened records.md before writing its list", out)
         self.assertEqual(calls, 2)
 
+    # #1014
+    def test_a_gate_plant_critic_looks_first_and_gets_the_motion_sheets(self):
+        sheets = self.folder.parent / "sheets"
+        sheets.mkdir()
+        for name in self.runner.SHEET_FILES:
+            (sheets / name).write_text("x")
+        cid = next(c for c, name in self.runner.NAME.items() if name == "r1-v5g")
+        with (
+            mock.patch.object(self.runner, "motion_sheet", return_value=sheets),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            self.runner.critic_job(1, "WE1", cid, packet=self.folder)
+        self.assertIn("opened records.md before writing its list", out.getvalue())
+        shots = pathlib.Path(self.runner.WORK, f"runs/r1/WE1/{cid}/shots")
+        self.assertEqual(
+            {f.name for f in shots.glob("sheet*")},
+            {"sheet-desktop.png", "sheet-phone.png"},
+        )
+
+    # #1024
+    def test_a_job_refills_its_folder_for_an_answer_of_another_model(self):
+        self.run_critic("WB")
+        (self.folder / self.runner.BRIEF.get("WB", BRIEF)).write_text("new")
+        self.runner.MODEL = "claude-other"
+        self.run_critic("WB")
+        refilled = pathlib.Path(self.runner.WORK, "runs/r1/WB/c01", BRIEF)
+        self.assertEqual(refilled.read_text(), "new")
+
     def test_only_a_look_first_critic_is_held_to_the_order(self):
         self.assertEqual(self.run_critic("WB")[1], 1)
 
@@ -330,6 +400,33 @@ class WholePrompts(unittest.TestCase):
         )
         prompt = runner.prompt_for("WM", next(iter(runner.CID)))
         self.assertNotIn("sections.md", prompt)
+
+    # #1014
+    def test_only_a_gate_plant_critic_on_a_moving_page_is_told_of_motion_sheets(self):
+        runner = load_runner(tempfile.gettempdir())
+        for critic, page, told in (
+            ("WE0", "r1-v5g", True),
+            ("WE1", "r1-v5g", True),
+            ("WE1", "plot-g", False),
+            ("WM", "r1-v5g", False),
+        ):
+            prompt = runner.prompt_for(critic, page)
+            self.assertEqual("sheet-phone.png" in prompt, told, (critic, page))
+
+    def test_only_the_critic_with_the_gate_pass_holds_its_questions(self):
+        work = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        runner = load_runner(str(work))
+        packet = work / "packet"
+        (packet / "shots").mkdir(parents=True)
+        for name in ("brief-tone.md", "parts.txt"):
+            (packet / name).write_text("x")
+        for critic, held in (("WE0", False), ("WE1", True)):
+            runner.fill(work / critic, critic, packet)
+            questions = work / critic / "rules/gate-questions.md"
+            self.assertEqual(questions.exists(), held)
+            prompt = runner.prompt_for(critic, "plot-g")
+            self.assertEqual("gate-questions.md" in prompt, held)
 
 
 # #712
@@ -460,6 +557,7 @@ said = {"answers": {name: {"by": pathlib.Path(sys.argv[1]).name}}, "clashes": []
 FILLING = """
 import importlib.util, pathlib, sys
 sys.path.insert(0, ".")
+# #1029
 spec = importlib.util.spec_from_file_location("gate_critics", "gate-critics.py")
 g = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(g)
@@ -467,7 +565,13 @@ folder = pathlib.Path(sys.argv[1])
 told = g.read_round(folder)
 inputs = g.read_inputs(folder, told)
 asked = g.entries_of((folder / "gate/look-3.txt").read_text())
-assert not g.by_hand(asked, {}, [])
+left = g.by_hand(asked, {}, [])
+assert sorted(asked[q].split()[1].rstrip(":") for q in left) == [
+    "vault.child-indent", "vault.display-step", "vault.grid-across-pages",
+    "vault.grid-coarseness", "vault.heading-numbering", "vault.link-hue",
+    "vault.link-span", "vault.list-style-kept", "vault.marquee"]
+asked = {q: e for q, e in asked.items() if q not in left}
+assert asked
 work = folder / "work"
 g.fill(folder, told, inputs, work, group=list(told["candidates"]), asked=asked, end="-3")
 print(*(f.relative_to(work) for f in work.rglob("*")))
@@ -485,6 +589,7 @@ shutil.copy(gate / f"look-{sys.argv[3]}.txt", gate / f"hand-{sys.argv[3]}.txt")
 
 def load_plants(work):
     with mock.patch.dict(os.environ, {"KIT_WORK": work}):
+        # #1029
         spec = importlib.util.spec_from_file_location("planted_faults_plants", PLANTS)
         plants = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(plants)
@@ -533,13 +638,30 @@ class GateFacts(unittest.TestCase):
         given = json.loads((folder / "gate/gate-round.json").read_text())
         return folder, [called[c] for c in group], given
 
-    def test_a_moving_page_brings_its_motion_sheets_and_a_still_one_a_reason(self):
-        folder, (moving,), given = self.round_of("M-new", "r2-v7g", n=4)
+    def test_a_moving_page_brings_its_motion_sheets_and_a_still_one_none(self):
+        folder, (moving,), _ = self.round_of("M-new", "r2-v7g", n=4)
         self.assertTrue((folder / moving / "sheet/sheet-desktop.png").exists())
-        self.assertNotIn("vault.motion-purpose", given["not_made"][moving])
-        folder, (still,), given = self.round_of("B1-new", "manta-rank-g", n=3)
+        folder, (still,), _ = self.round_of("B1-new", "manta-rank-g", n=3)
         self.assertFalse((folder / still / "sheet").exists())
-        self.assertIn("vault.marquee", given["not_made"][still])
+
+    # #1024
+    def test_a_round_folder_another_model_answered_in_is_built_afresh(self):
+        folder, _, _ = self.round_of("B1-new", "manta-rank-g")
+        answer = folder / "gate/critic-a-3.json"
+        answer.write_text("{}")
+        group = [self.runner.CID["manta-rank-g"]]
+        self.runner.round_folder(1, "B1-new", 3, group, critic="a")
+        self.assertTrue(answer.exists(), "the same model's answers are kept")
+        self.runner.MODEL = "claude-other"
+        self.runner.round_folder(1, "B1-new", 3, group, critic="a")
+        self.assertFalse(answer.exists())
+
+    def test_a_rounds_file_holds_every_field_the_gate_critics_read_928(self):
+        _, _, given = self.round_of("B1-new", "manta-rank-g")
+        script = pathlib.Path(SCRIPT).resolve().parents[3] / "gate-critics.py"
+        with mock.patch.object(sys, "path", [str(script.parent), *sys.path]):
+            gate_critics = siblings.load(str(script.parent), script.name)
+        self.assertLessEqual(set(gate_critics.FIELDS), set(given))
 
     def test_a_rounds_brief_says_what_each_candidate_is_and_names_no_plant(self):
         folder, names, _ = self.round_of("B1-new", "manta-rank-g", "manta-home-p")
@@ -581,6 +703,7 @@ class GateFacts(unittest.TestCase):
             said = json.loads((folder / "result.json").read_text())["parsed"]
             self.assertEqual(said["answers"], {cid: {"by": letter}})
             self.assertTrue((folder / "look.txt").exists())
+            self.assertTrue(self.runner.is_stored(folder, self.runner.MODEL))
 
     def test_a_question_left_to_a_subagent_is_named_and_the_rest_filed(self):
         ok, cid, folders, out = self.gate(ANSWERING + LEAVING)

@@ -6,6 +6,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync, spawnSync } = require("node:child_process");
 
+// code-edges loads: ../plugin/hooks/round-record-guard.mts
+// code-edges loads: ../plugin/hooks/guard-decision.sh
 const HOOK = path.join(__dirname, "..", "plugin", "hooks", "round-record-guard.sh");
 const MARKER = "<!-- round-record: lucmoseley/mmm-infra#9 r2: v1-arches, v2-water -->";
 const TABLE = "| Candidate | Purpose |\n|---|---|\n| v1-arches | a |\n| **v2-water** | b |";

@@ -17,7 +17,7 @@ Read design-round and [gate-check](gate-check.md) with two swaps:
 
 ## The look request
 
-Once re-checks stop, he gives one yes or no. **Nothing lands on `main` or goes live before the yes.**
+Once re-checks stop, he gives one yes or no. A change he asks for that names a fault is checked by [gate-check §5a](gate-check.md#5a-a-fault-he-named) before the next request, and a fault it cannot confirm gone goes in list 3. **Nothing lands on `main` or goes live before the yes.**
 
 Post the round record on the ticket: its round-record line and [its three parts](../SKILL.md#the-round-record), the commit the look shows, the five lists below, an empty Look line, `**Look**` alone on it, in place of the Pick line, then the brief delta. Then publish [the review page](../../../review-page/README.md) with one card: `image` the whole page at the width of his window on [the Devices line](../SKILL.md#the-devices-line) (or the art itself), `link` the live preview or the motion, `line` the five lists, `marks` a yes and a no, a page note asking what to change, and no `pick`. After the second link check, ask him in this session, giving the page's link and the same five lists in the message.
 
@@ -25,7 +25,7 @@ Every request carries all five headings, in plain English, each with "none" wher
 
 1. **Rules that clash** — every clash a critic or `gate/list.txt` named: both rules quoted, and what the page does now.
 2. **What we guessed** — every brief line marked inferred.
-3. **Found and not fixed** — every critic finding, gate fault and minor case left, save unrecommended minors (gate-check §3), with its severity in words, why it was left, and the research its rule record's `source:` cites, or "the critic's own judgement". Never say what a professional would think (R907-4).
+3. **Found and not fixed** — every critic finding, gate fault and minor case left, written as the `**Declined:**` block: that line naming the artefact's paths, then one `- D<ticket>-<n> <finding>: <reason>` line each, the id being its register row's ([design-round §4](../SKILL.md#4-judging)). Each line carries its severity in words, why it was left, and the research its rule record's `source:` cites, or "the critic's own judgement". Never say what a professional would think (R907-4).
 4. **Questions for you** — every gate question left for the founder, with each critic's answer, the settle critic's included.
 5. **Steps skipped** — every vault step skipped, stopped or not able to run, a script included, each with why. The steps the choosing drops are not skips.
 

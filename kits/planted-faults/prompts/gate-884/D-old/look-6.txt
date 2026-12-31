@@ -1,0 +1,40 @@
+Gate list for web-surface, has-cta, has-motion: 18 question(s).
+
+Look questions, for the critics, pass 6 of 7, treatment and value, once the function and role passes' fixes land: treatment: interaction, layout, motion, surfaces:
+
+62. vault.editable-shown: Does each editable value in a read view carry an edit cue that shows without hover — a pencil icon or an "Edit" link beside the value, its label or its column header, or one "Edit" link for a section whose values are all editable — and does no value the visitor cannot edit carry one?
+   Applies to: every value the visitor edits in place, declared as the editable-value part
+63. vault.focus-colour: Is the site's focus colour kept off hover and brand accents, either the browser's own two-colour ring or a project colour paired with a second colour so the ring clears 3:1 on every ground it meets?
+   Applies to: every focus indicator, and every other use of the focus colour
+64. vault.alignment-lines-look: Where the main content is laid on columns with no CSS grid, does each top-level content container start and end on a shared column line, never in a gutter or margin?
+   Applies to: every top-level content container (text block, card, image, table, form) in the main content area that no CSS grid places
+65. vault.alignment-break: Does each part or section that leaves the page's shared alignment lines show why it does: it leads the page, sets one block apart, or is an image band?
+   Applies to: a full-bleed part or centred section among sections that share the page's alignment lines
+66. vault.optical-icon: Does each icon beside text look aligned with it, its drawn shape centred on the text's line and balanced in its box, the padding on a button's icon side trimmed, rather than aligned by its box alone?
+   Applies to: an icon beside text: in a button, a link, a list item or a label
+71. vault.grid-ornament: Is each visible page frame, grid line or crosshair mark either one called for by this candidate's direction card, the brief's request for this candidate or the project's rules file, or else the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page rather than a default ornament or the broadsheet-hairline look; and is it kept off working areas, save a ground so asked for that lies beneath them?
+   Applies to: every visible page frame, column rule, grid line or crosshair mark
+72. vault.grid-across-pages: At one width, do the header, the side margins and the content's left edge sit in the same place on every page, save where a page's role gives it another container width?
+   Applies to: a candidate of two or more pages of one site, seen at the same width
+73. vault.grid-coarseness: Do the page's side-by-side blocks use at most three different splits of the width, such as halves, thirds, and two thirds with one third, a split and its mirror counting once?
+   Applies to: the main content of a page at desktop width, laid in columns
+74. vault.motion-purpose: Does every motion that starts by itself draw attention to one thing the brief names, with none on anything else?
+   Applies to: every motion that starts by itself: an idle float, a loop, a ring that pops out, drifting particles; not a status or progress indicator
+75. vault.motion-frequency-look: Is every expressive motion, one longer or busier than a plain fade or slide, either asked for by the brief or kept to a rare moment it names (an intro, a first run, a finished booking, a milestone), and never spent on a part a visitor meets on every page view?
+   Applies to: every part that moves, met as often as the motion brief says, else on every page view where it sits in the page's chrome or plays on a load the brief does not ask for
+77. vault.marquee: Is there no strip that scrolls by itself, its items set still in a row, a grid or a scroller the visitor moves, save one the brief names that holds nothing the visitor must read, compare or click?
+   Applies to: every strip of text, logos, reviews or cards that scrolls by itself
+88. vault.inverse-surface-look: Is the action in each snackbar or toast set in the inverse primary, the theme's primary as it reads on the inverse surface?
+   Applies to: every snackbar and toast that holds an action
+89. vault.shadow-meaning: Is each edge outside the controls that carries meaning drawn as a `border` or `outline`, or as a `box-shadow` over a transparent `border` or `outline` of equal width, so no meaning rests on a shadow that forced-colours mode drops?
+   Applies to: every edge or level outside the controls that carries meaning: a selected or current state, the edge of a menu, dialog, popover or card that must stand apart from what lies under it
+90. vault.tooltip-radius: Does a plain text tooltip, like a text badge or status label, take the radius scale's low step with tags, below the controls, and a tooltip with a title, an image or actions the card step?
+   Applies to: every tooltip, and every text badge or status label
+91. vault.surface-layers: Does every container fill come from a small set of named surface levels (page ground, container, nested container, and a sunken well where one is used), a container nested in another taking the next level rather than its parent's tone, a sunken well used only on the default level as a backdrop that groups content such as a board's columns and never inside a raised or overlay surface, and any border on a level taking the border paired with that level?
+   Applies to: every container fill: page ground, card, panel, well
+92. vault.card-type: Does a card take a treatment unlike the rest of its set only where it is a different kind of thing?
+   Applies to: every set of like cards: one list, grid or carousel
+93. vault.glass-dimming: Where a clear glass layer floats over bright media, does a dark dimming layer of about 35% opacity sit behind it, and is none added over media already dark or with its own dimming?
+   Applies to: every clear, highly translucent glass layer over photos, video or other bright media
+95. vault.card-image-tint: Where repeated cards each take a tint from their own image, is the tint a low-chroma container tone drawn from the image's source colour with the card's text measured on it, used only where the image is the item's identity (an album, a place, a video), and never where a tint could read as a status or a category?
+   Applies to: every set of repeated cards that each carry an image

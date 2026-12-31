@@ -13,6 +13,8 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 
+REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements.txt"))
+
 # guess, #430
 STALL_S = 3
 FOREVER_S = STALL_S + 3 * child.GRACE_S
@@ -57,11 +59,15 @@ def kill_started(pid, start):
 RENDERER_S, HELD_S = 30, 10 * child.WATCH_S
 # guess, #690
 BEFORE_S, WALL_OFF_S, SPAWN_IN_WAIT_S = child.SLACK_S / 2, 0.25, child.DUMP_S / 2
-# What `playwright==1.61.0` raised for a killed renderer, measured in #439; the trailing space is its own.
-SAID = {
+# What `playwright==1.66.1` raised for a killed renderer, measured in #984; the trailing space is its own.
+PLAYWRIGHT_SAID = {
     "Page.evaluate: Target crashed ": "Target crashed",
     "Page.goto: Page crashed": "Page crashed",
-    "Navigation failed because page crashed!": "Navigation failed because page crashed!",
+    "Page.wait_for_url: Navigation failed because page crashed!": "Navigation failed because page crashed!",
+}
+SAID = {
+    **PLAYWRIGHT_SAID,
+    f"'Page.goto: net::ERR_ABORTED' as {child.crash_exit.DIED}; run it again": child.crash_exit.DIED,
 }
 DEFAULT_SAID = next(iter(SAID))
 OTHER_SAID = {said: wording for said, wording in SAID.items() if said != DEFAULT_SAID}
@@ -592,6 +598,139 @@ class Free(unittest.TestCase):
 if __name__ == "__main__":
     child.main(workers={workers})
 """
+PARTS_MODULE = """
+import sys, unittest
+sys.path.insert(0, {here!r})
+import child
+
+
+def note(what):
+    with open({log!r}, "a", encoding="utf8") as fh:
+        print(what, file=fh)
+
+
+class Held(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        note("setUpClass")
+
+    def test_one(self):
+        note("Held.test_one")
+
+    def test_two(self):
+        note("Held.test_two")
+
+
+class Free(unittest.TestCase):
+    def test_a(self):
+        note("Free.test_a")
+
+    def test_b(self):
+        note("Free.test_b")
+
+
+if __name__ == "__main__":
+    child.main(workers={workers})
+"""
+WANTED_MODULE = """
+import functools, sys, unittest
+sys.path.insert(0, {here!r})
+import child
+
+RUNS = ("built", "classwide", "direct", "helper", "method", "table", "unread", "wrapped")
+TABLE = {{"table": 1}}
+
+
+class Thing:
+    def __init__(self, name):
+        self.name = name
+
+
+THINGS = [Thing("used"), Thing("idle")]
+
+
+def note(line):
+    with open({log!r}, "a", encoding="utf8") as fh:
+        print(line, file=fh)
+
+
+def fetch(name):
+    note(name)
+    return name
+
+
+DONE = child.Fetched(fetch, RUNS, ahead=("table",))
+
+
+def setUpModule():
+    for name in child.wanted(RUNS):
+        if name not in ("built", "table"):
+            DONE[name]
+    for thing in child.wanted(THINGS):
+        note(thing.name)
+    note("--")
+
+
+def helper():
+    return DONE["helper"]
+
+
+def reading(value):
+    def wrap(test):
+        @functools.wraps(test)
+        def case(self):
+            return test(self, value)
+
+        return case
+
+    return wrap
+
+
+class Base(unittest.TestCase):
+    def own(self):
+        return DONE["method"]
+
+
+class Cases(Base):
+    def test_a(self):
+        DONE["direct"]
+
+    def test_b(self):
+        helper()
+
+    def test_c(self):
+        self.own()
+
+    def test_d(self):
+        for name in TABLE:
+            DONE[name]
+
+    @reading("wrapped")
+    def test_e(self, name):
+        DONE[name]
+
+    def test_f(self):
+        self.assertIn(DONE["".join(("bu", "ilt"))], RUNS)
+        with self.assertRaises(KeyError):
+            DONE["".join(("ty", "po"))]
+
+    @reading(THINGS[0])
+    def test_g(self, thing):
+        self.assertEqual(thing.name, "used")
+
+
+class Classy(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        DONE["classwide"]
+
+    def test_h(self):
+        pass
+
+
+if __name__ == "__main__":
+    child.main()
+"""
 PASSED = [
     "Free.test_a",
     "Free.test_b",
@@ -619,6 +758,30 @@ MODULE_FIXTURE = """
 def tearDownModule():
     note("tearDownModule")
 """
+HOLDS = """
+import contextlib
+@contextlib.contextmanager
+def noting():
+    note("opened")
+    yield
+    note("closed")
+held = child.per_process(noting)
+class Holds(unittest.TestCase):
+    def test_it(self):
+        held()
+        held()
+"""
+UNCLOSABLE = """
+import contextlib
+@contextlib.contextmanager
+def unclosable():
+    yield
+    raise OSError("planted close fault")
+held = child.per_process(unclosable)
+class Holds(unittest.TestCase):
+    def test_it(self):
+        held()
+"""
 
 
 # guess, #725
@@ -638,19 +801,26 @@ class Warns(unittest.TestCase):
 
 
 class Workers(unittest.TestCase):
-    def spread(self, extra="", *names, workers=2):
+    def spread(
+        self, extra="", *names, workers=2, playwright=None, module=WORKERS_MODULE
+    ):
         with tempfile.TemporaryDirectory() as d:
             log, meet = os.path.join(d, "log"), os.path.join(d, "meet")
             os.mkdir(meet)
-            module = os.path.join(d, "cases.py")
-            with open(module, "w", encoding="utf8") as fh:
+            path = os.path.join(d, "cases.py")
+            with open(path, "w", encoding="utf8") as fh:
                 fh.write(
-                    WORKERS_MODULE.format(
+                    module.format(
                         here=HERE, log=log, meet=meet, extra=extra, workers=workers
                     )
                 )
+            if playwright:
+                info = os.path.join(d, f"playwright-{playwright}.dist-info")
+                os.mkdir(info)
+                with open(os.path.join(info, "METADATA"), "w", encoding="utf8") as fh:
+                    fh.write(f"Name: playwright\nVersion: {playwright}\n")
             done = subprocess.run(
-                [sys.executable, module, *names],
+                [sys.executable, path, *names],
                 capture_output=True,
                 text=True,
                 timeout=WORKERS_RUN_S,
@@ -721,11 +891,105 @@ class Workers(unittest.TestCase):
         self.assertEqual(code, 5)
         self.assertIn("NO TESTS RAN", err.getvalue())
 
+    def test_a_resource_opens_on_first_use_and_closes_before_exit_764(self):
+        for names in (("Holds",), ()):
+            with self.subTest(names=names):
+                done, noted = self.spread(HOLDS, *names)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(noted.count("opened"), 1, noted)
+                self.assertEqual(noted.count("closed"), 1, noted)
+
+    def test_a_resource_that_fails_to_close_fails_the_run_764(self):
+        for names, said in (
+            (("Holds",), "OK"),
+            ((), "a worker exited 1 after its last case"),
+        ):
+            with self.subTest(names=names):
+                done, _ = self.spread(UNCLOSABLE, *names)
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("OSError: planted close fault", done.stderr)
+                self.assertIn(said, done.stderr)
+
+    def test_a_suite_off_the_playwright_pin_says_so_once_and_still_runs_984(self):
+        with open(REQUIREMENTS, encoding="utf8") as fh:
+            (pin,) = (
+                line.strip().removeprefix("playwright==")
+                for line in fh
+                if line.startswith("playwright==")
+            )
+        for names in ((), ("Held",)):
+            with self.subTest(names=names):
+                done, _ = self.spread("", *names, playwright="0.0.1")
+                self.assertEqual(done.returncode, 0, done.stderr)
+                (said,) = (
+                    line for line in done.stderr.splitlines() if "Playwright" in line
+                )
+                self.assertIn(
+                    f"Playwright 0.0.1 is installed, not the pinned {pin}", said
+                )
+                self.assertIn(
+                    f"-r {REQUIREMENTS} && python3 -m playwright install chromium", said
+                )
+        done, _ = self.spread("", "Held", playwright=pin)
+        self.assertNotIn("Playwright", done.stderr)
+
     def test_named_cases_run_in_one_process_725(self):
         done, noted = self.spread("", "Held")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(noted, ["Held.test_one", "Held.test_two", "setUpClass"])
         self.assertNotIn("workers", done.stderr)
+
+    def part(self, part, workers):
+        return self.spread("", f"--part={part}", workers=workers, module=PARTS_MODULE)
+
+    def test_the_parts_of_a_suite_run_each_case_once_and_keep_a_fixture_class_whole_1005(
+        self,
+    ):
+        for workers in (1, 2):
+            with self.subTest(workers=workers):
+                first, second = self.part("1/2", workers), self.part("2/2", workers)
+                for done, _ in (first, second):
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(
+                    first[1],
+                    ["Free.test_a", "Held.test_one", "Held.test_two", "setUpClass"],
+                )
+                self.assertEqual(second[1], ["Free.test_b"])
+
+    def test_a_part_launches_what_its_cases_read_and_the_rest_on_demand_1005(self):
+        with tempfile.TemporaryDirectory() as d:
+            log, path = os.path.join(d, "log"), os.path.join(d, "cases.py")
+            with open(path, "w", encoding="utf8") as fh:
+                fh.write(WANTED_MODULE.format(here=HERE, log=log))
+            every = "classwide direct helper method unread wrapped used idle"
+            for argv, ahead, late in (
+                ((), every, ["table", "built"]),
+                (("--part=1/2",), "direct method wrapped used", []),
+                (("--part=2/2",), "classwide helper", ["table", "built"]),
+            ):
+                with self.subTest(argv=argv):
+                    done = subprocess.run(
+                        [sys.executable, path, *argv],
+                        capture_output=True,
+                        text=True,
+                        timeout=WORKERS_RUN_S,
+                        check=False,
+                    )
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    with open(log, encoding="utf8") as fh:
+                        noted = fh.read().split()
+                    os.remove(log)
+                    self.assertEqual(noted, [*ahead.split(), "--", *late], done.stderr)
+                    self.assertEqual(
+                        "built launched late" in done.stderr, argv == ("--part=2/2",)
+                    )
+                    self.assertNotIn("table launched late", done.stderr)
+
+    def test_a_part_holding_no_case_fails_1005(self):
+        done, noted = self.part("4/4", 1)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("--part=4/4 holds no case: name --part=k/n", done.stderr)
+        self.assertEqual(noted, [])
 
 
 # measured 43 s on one, 8 s on 12, #751

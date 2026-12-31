@@ -9,6 +9,7 @@ import unittest
 import unittest.mock
 
 import numpy as np
+from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(__file__)
 SCRIPT = os.path.join(
@@ -36,8 +37,40 @@ NONE = dict.fromkeys(("carousel", "chart", "swatch", "colour-picker", "brand-fil
 CHART = {**NONE, "chart": "#chart"}
 
 
+def built(name, body, css=""):
+    path = os.path.join(SCRATCH.name, f"schemes-{name}.html")
+    with open(path, "w", encoding="utf8") as fh:
+        fh.write(
+            '<!doctype html><html lang="en"><meta charset="utf-8"><title>Panels</title><style>'
+            ":root { color-scheme: light dark; --page: #fff; --ink: #111 }"
+            "@media (prefers-color-scheme: dark) { :root { --page: #121212; --ink: #eee } }"
+            "body { margin: 24px; background: var(--page); color: var(--ink); font: 16px/1.5 sans-serif }"
+            f"summary {{ min-height: 48px }} {css}</style><main>{body}</main></html>"
+        )
+    return path
+
+
+def details_with_dark_values():
+    with open(os.path.join(FIXTURES, "schemes-details.html"), encoding="utf8") as fh:
+        page = fh.read()
+    page = page.replace(
+        "#opt, .held { forced-color-adjust: none; }",
+        "@media (prefers-color-scheme: dark) { a { color: #a8c7fa } .card { background: #1c2f52 } }",
+    ).replace('fill="#000"', 'fill="currentColor"')
+    path = os.path.join(SCRATCH.name, "schemes-held.html")
+    with open(path, "w", encoding="utf8") as fh:
+        fh.write(page)
+    return path
+
+
+def panel(summary, inside, attributes=""):
+    return f"<details {attributes}><summary>{summary}</summary>{inside}</details>"
+
+
 def run(key, page, declared=None):
     path = os.path.join(FIXTURES, f"schemes-{page}.html")
+    if os.path.isabs(page):
+        path = page
     if key == "refused":
         path = refused_styles.refusing(path, SCRATCH.name)
     out = os.path.join(SCRATCH.name, key)
@@ -72,6 +105,130 @@ def setUpModule():
         "edge": lambda: run("edge", "edge"),
         "root": lambda: run("root", "root", CHART),
         "edge-declared": lambda: run("edge-declared", "edge", NONE),
+        "details": lambda: run("details", "details", NONE),
+        "held": lambda: run("held", details_with_dark_values(), NONE),
+        "panel-rung": lambda: run(
+            "panel-rung",
+            built(
+                "panel-rung",
+                panel("Hours", '<p id="dim">Reception shuts at ten</p>'),
+                "#dim { color: #666 }"
+                "@media (prefers-color-scheme: dark) { #dim { color: #ddd } }",
+            ),
+            NONE,
+        ),
+        "moved": lambda: run(
+            "moved",
+            built(
+                "moved",
+                "<script>if (matchMedia('(prefers-color-scheme: dark)').matches) "
+                "document.querySelector('main').prepend(document.createElement('hr'));</script>"
+                + "".join(
+                    f'<section class="{kind}"><div><div>'
+                    + panel(
+                        "More", '<div><div><div class="card">Tint</div></div></div>'
+                    )
+                    + "</div></div></section>"
+                    for kind in ("lost", "kept")
+                ),
+                ".card { background: #e8f0fe }"
+                "@media (prefers-color-scheme: dark) { .kept .card { background: #1c2f52 } }",
+            ),
+            NONE,
+        ),
+        "panel-rise": lambda: run(
+            "panel-rise",
+            built(
+                "panel-rise",
+                '<p id="out">Secondary</p>'
+                + panel(
+                    "Hours",
+                    '<p id="dim">Reception shuts at ten</p>'
+                    + panel("Holidays", '<p id="dim-deep">Shut in May</p>'),
+                )
+                + panel("Dorms", "<p>Six beds</p>", 'name="rooms"')
+                + panel("Privates", '<p id="dim-second">Two beds</p>', 'name="rooms"'),
+                "#out, [id^=dim] { color: #666 }"
+                "@media (prefers-color-scheme: dark) { #out, [id^=dim] { color: #ddd } }"
+                "@media (prefers-contrast: more) { #out { color: #222 } }",
+            ),
+            NONE,
+        ),
+        "panel-turned": lambda: run(
+            "panel-turned",
+            built(
+                "panel-turned",
+                '<p><a id="outside" href="#a">Read</a></p>'
+                + panel(
+                    "Map",
+                    "",
+                    """ontoggle="if (this.open && !this.drawn) { this.drawn = 1; """
+                    """this.insertAdjacentHTML('beforeend', '<div id=turned>Streets</div>'); }" """,
+                ),
+                "a { color: #0645ad } #turned { height: 3000px }"
+                "@media (prefers-color-scheme: dark) { #turned { filter: invert(1) } }",
+            ),
+            NONE,
+        ),
+        "panel-held": lambda: run(
+            "panel-held",
+            built(
+                "panel-held",
+                "<script>addEventListener('resize', () => document.querySelectorAll('details[open]')"
+                ".forEach((d) => { d.open = false; }));</script>"
+                + panel("One", "<p>Six beds</p>")
+                + panel("Two", '<p><a id="second" href="#a">Read</a></p>')
+                + '<div style="height: 3000px"></div>',
+                "a { color: #0645ad }",
+            ),
+            NONE,
+        ),
+        "panel-replaced": lambda: run(
+            "panel-replaced",
+            built(
+                "panel-replaced",
+                panel(
+                    "Swapped",
+                    "<p>Six beds</p>",
+                    'ontoggle="if (this.open) { const copy = this.cloneNode(true); '
+                    'copy.open = false; this.replaceWith(copy); }"',
+                ),
+            ),
+            NONE,
+        ),
+        "panel-ids": lambda: run(
+            "panel-ids",
+            built(
+                "panel-ids",
+                panel("Hours", '<p><a href="#a">Read</a></p>')
+                + "<script>document.querySelector('summary').id = 's' + Math.random().toString(36).slice(2);</script>",
+                "a { color: #0645ad }"
+                "@media (prefers-color-scheme: dark) { a { color: #a8c7fa } }",
+            ),
+            NONE,
+        ),
+        "panel-dark-only": lambda: run(
+            "panel-dark-only",
+            built(
+                "panel-dark-only",
+                '<p id="dim">Secondary</p>'
+                + panel("Night", "<p>Six beds</p>", 'class="night"'),
+                "#dim { color: #666 } .night { display: none }"
+                "@media (prefers-color-scheme: dark) { .night { display: block } #dim { color: #888 } }"
+                "@media (prefers-contrast: more) { .night { display: none !important } main { color: #000 } }",
+            ),
+            NONE,
+        ),
+        "panel-lost": lambda: run(
+            "panel-lost",
+            built(
+                "panel-lost",
+                panel("Shuts", "<p>Gone again</p>", 'ontoggle="this.open = false"')
+                + panel("Lit", "<p>Light only</p>", 'class="lit"'),
+                "@media (prefers-color-scheme: dark) { .lit { display: none } }",
+            ),
+            NONE,
+        ),
     }
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         DONE.update(zip(runs, pool.map(lambda go: go(), runs.values()), strict=True))
@@ -155,6 +312,170 @@ class Faults(unittest.TestCase):
 
     def test_a_page_that_refuses_added_styles_gets_the_same_answers(self):
         self.assertEqual(DONE["refused"][2], DONE["fault"][2])
+
+
+class Panels(unittest.TestCase):
+    def test_what_a_closed_details_holds_is_judged_as_open(self):
+        code, said, _ = DONE["details"]
+        self.assertEqual(code, 1, said)
+        for qid, plants in {
+            PALETTE: {
+                "outside",
+                "drop",
+                "deep",
+                "second",
+                "pale",
+                "pale-deep",
+                "pale-second",
+            },
+            FORCED: {"art", "opt", "art-deep", "opt-deep", "art-second", "opt-second"},
+        }.items():
+            with self.subTest(qid):
+                self.assertEqual(set(faults("details", qid)), plants)
+        self.assertIn(
+            "2.20:1 in the dark theme (#0645ad)", faults("details", PALETTE)["drop"]
+        )
+
+    def test_a_panel_is_read_alone_under_its_own_name(self):
+        def alike(k):
+            return panel("More", f'<p id="in{k}">Six beds</p>')
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.set_content(
+                "".join(
+                    f"<section><div><div>{alike(k)}</div></div></section>"
+                    for k in range(2)
+                )
+            )
+            at = types.SimpleNamespace(parts={}, absent=set(), logotype=[])
+            reader = schemes.Schemes(browser, at, 390, read=None, scripts=())
+            found, _ = reader.read_page_and_panels(
+                page,
+                lambda page, _: page.evaluate(
+                    "() => (window.__scope || []).map((d) => d.querySelector('p').id)"
+                ),
+            )
+            browser.close()
+        self.assertEqual(sorted(found.values()), [[], ["in0"], ["in1"]])
+
+    def test_every_reader_of_a_panel_stops_at_what_it_holds(self):
+        def plants(k):
+            return (
+                f'<div id="card{k}" style="background: #eee">Tint</div>'
+                f'<div id="opt{k}" style="forced-color-adjust: none">Held</div>'
+                f'<svg id="art{k}" width="20" height="20"><rect width="20" height="20"/></svg>'
+                f'<div id="turned{k}" style="filter: invert(1); height: 2000px">Map</div>'
+            )
+
+        at = types.SimpleNamespace(parts={}, absent={"chart": None}, logotype=[])
+        with (
+            sync_playwright() as p,
+            unittest.mock.patch.object(schemes, "INVERT_SHARE", 0.1),
+        ):
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.set_content(
+                plants("-out")
+                + f"<details open><summary>More</summary>{plants('-in')}</details>"
+            )
+            page.evaluate(
+                "() => { window.__scope = [document.querySelector('details')]; }"
+            )
+            reader = schemes.Schemes(browser, at, 390, read=None, scripts=())
+            found = {
+                "containers": [c["subject"] for c in reader.containers(page, None)],
+                "marks": [m["subject"] for m in reader.marks(page)[0]],
+                "inverted": reader.inverted(page),
+                "opted out": [
+                    o["subject"]
+                    for o in page.evaluate(
+                        schemes.prelude.labelled_js(schemes.OPTED_OUT_JS),
+                        {"allowed": []},
+                    )
+                ],
+            }
+            browser.close()
+        for name, subjects in found.items():
+            with self.subTest(name):
+                self.assertTrue(subjects)
+                self.assertEqual([s for s in subjects if "-out" in s], [])
+
+    def test_a_part_moved_in_dark_is_found_again_inside_its_own_panel(self):
+        _, said, answers = DONE["moved"]
+        self.assertEqual(len(answers[PALETTE]["faults"]), 1, said)
+        self.assertEqual(answers[PALETTE]["unmeasured"], [], said)
+
+    def test_a_panel_part_must_rise_where_the_page_answers_more_contrast(self):
+        self.assertEqual(
+            set(faults("panel-rise", MORE)),
+            {"dim", "dim-deep", "dim-second"},
+            DONE["panel-rise"][1],
+        )
+
+    def test_a_panel_that_turns_over_in_dark_fails(self):
+        self.assertEqual(
+            set(faults("panel-turned", PALETTE)),
+            {"turned", "outside"},
+            DONE["panel-turned"][1],
+        )
+
+    def test_a_panel_the_page_shuts_on_resize_is_still_read(self):
+        self.assertIn("second", faults("panel-held", PALETTE), DONE["panel-held"][1])
+
+    def test_a_panel_the_page_replaces_is_unmeasured_under_every_question(self):
+        _, said, answers = DONE["panel-replaced"]
+        for qid in schemes.QUESTION_IDS:
+            with self.subTest(qid):
+                self.assertIn("replace", json.dumps(answers[qid]["unmeasured"]), said)
+
+    def test_an_id_drawn_anew_each_load_does_not_part_a_panel_from_itself(self):
+        _, said, answers = DONE["panel-ids"]
+        self.assertNotIn("was read in", json.dumps(answers), said)
+
+    def test_a_panel_shown_in_dark_alone_is_named_with_the_state_compared(self):
+        _, said, answers = DONE["panel-dark-only"]
+        why = json.dumps(answers[MORE]["unmeasured"])
+        self.assertIn(
+            "was read in the dark theme and not in the dark theme under", why, said
+        )
+
+    def test_a_panel_run_exits_by_what_it_found(self):
+        for key, code in {
+            "moved": 1,
+            "panel-rung": 1,
+            "panel-rise": 1,
+            "panel-turned": 1,
+            "panel-lost": 6,
+            "panel-held": 1,
+            "panel-replaced": 6,
+            "panel-ids": 6,
+            "panel-dark-only": 1,
+        }.items():
+            with self.subTest(key):
+                self.assertEqual(DONE[key][0], code, DONE[key][1])
+
+    def test_dark_values_inside_the_panels_pass(self):
+        code, said, _ = DONE["held"]
+        self.assertEqual(code, 0, said)
+
+    def test_the_only_lower_rung_part_in_a_panel_must_still_rise(self):
+        self.assertIn(
+            "p#dim",
+            faults("panel-rung", MORE)["the light theme"],
+            DONE["panel-rung"][1],
+        )
+
+    def test_a_panel_lost_in_one_state_is_unmeasured_under_every_question(self):
+        _, said, answers = DONE["panel-lost"]
+        for qid in schemes.QUESTION_IDS:
+            with self.subTest(qid):
+                why = json.dumps(answers[qid]["unmeasured"])
+                self.assertIn("Shuts", why, said)
+                self.assertIn(
+                    "was read in the light theme and not in the dark theme", why, said
+                )
 
 
 class Clean(unittest.TestCase):
@@ -470,8 +791,6 @@ class Marks(unittest.TestCase):
 
 class Overlap(unittest.TestCase):
     def test_marks_past_the_last_group_are_said_to_be_unread(self):
-        from playwright.sync_api import sync_playwright
-
         stacked = "".join(
             f'<svg id="s{k}" width="20" height="20" style="position:absolute;top:{k}px"><rect width="20" height="20"/></svg>'
             for k in range(3)

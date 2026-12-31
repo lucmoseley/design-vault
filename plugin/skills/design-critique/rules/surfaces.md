@@ -57,6 +57,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each shadowed element's tag, role and position
+- output: the script reads a part as floating by its role or a fixed or sticky position of its own; a part floated any other way reads as static
 - target: Give no shadow to a static part.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#depth-only-for-what-floats-or-acts
@@ -88,6 +90,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each element's border, shadow and position
+- output: the script counts a shadow with any blur as soft, and does not judge whether a floating part's border is a decorative edge
 - target: Give a resting static card a border or a fill step; give a floating part its shadow, with any border on it in the decorative colour.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#interactions
@@ -136,6 +140,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: dated 2027-10-14
 - owner: vault
 - stage: treatment
+- inputs: each overlay's role, its surface colour and the colour behind it
+- output: the script reads dialogs, menus, list boxes and popovers by their role; a raised surface with none is not judged
 - target: Raise an overlay on a dark ground with a lighter surface tone.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#elevation-on-a-dark-ground
@@ -253,6 +259,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 
 ### vault.tag-fill
 - applies-when: web-surface; every tag, badge and lozenge that labels a status or category and is not a control
+- inputs: each declared tag's and badge's fill and text, its ground, whether it holds only a count
+- output: the script takes a bare number as the unread count and judges on light grounds alone; it judges neither how light the tint is nor that its text shares its hue
 - question: Does each tag or badge take a light tint with darker text of its own hue, a bold dark fill kept for the few a visitor must not miss, such as an unread count?
 - answered-by: script
 - writes: tag fill strength
@@ -287,7 +295,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.inverse-surface-look
 - applies-when: web-surface; every snackbar and toast that holds an action
 - question: Is the action in each snackbar or toast set in the inverse primary, the theme's primary as it reads on the inverse surface?
-- answered-by: look
+- answered-by: builder
 - writes: passing message action colour
 - yields-to: vault.inverse-surface
 - source: Material 3: the snackbar's container `colorSurfaceInverse`, label `colorOnSurfaceInverse` and action `colorPrimaryInverse` (material-components-android, docs/components/Snackbar.md), and the plain tooltip's `InverseSurface` container with `InverseOnSurface` text (androidx Compose Material 3, PlainTooltipTokens), both as read Oct 2026; strength: design-system guidance
@@ -357,7 +365,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - owner: vault
 - stage: value
 - inputs: the element's class (detail part, tag, control, container, large container or modal), the project's radius scale
-- output: each class one step of a 3–5 step scale, the step never falling as the class grows; the values are the project's
+- output: each class one step of a 3–5 step scale, the step never falling as the class grows; the values are the project's. The script does not judge a scale of under three steps, page-size containers, sheets with no dialog role, or which classes the project gives the capsule
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#a-radius-scale-by-element-size
 - ledger: OTH-11, SUR-22, SUR-27, SUR-28
@@ -389,7 +397,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - owner: vault
 - stage: treatment
 - inputs: the shadow's level, the ground's hue
-- output: offset (same direction for every shadow, vertical larger) and blur rising with the level, opacity falling with it; colour a dark of the ground's hue at low alpha; spread left at 0 unless the project sets it
+- output: offset (same direction for every shadow, vertical larger) and blur rising with the level, opacity falling with it; colour a dark of the ground's hue at low alpha; spread left at 0 unless the project sets it. The script judges inset shadows and each layer's direction; a shadow's level, so its growth and fade, and its tint are not judged
 - target: Cast every shadow from one light above, growing offset and blur and lowering opacity as the level rises, tint it with the ground's hue, and set no inset shadow on a surface.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#one-light-source
@@ -399,7 +407,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.surface-layers
 - applies-when: web-surface; every container fill: page ground, card, panel, well
 - question: Does every container fill come from a small set of named surface levels (page ground, container, nested container, and a sunken well where one is used), a container nested in another taking the next level rather than its parent's tone, a sunken well used only on the default level as a backdrop that groups content such as a board's columns and never inside a raised or overlay surface, and any border on a level taking the border paired with that level?
-- answered-by: look
+- answered-by: builder
 - writes: surface tone level
 - yields-to: vault.surface-shadow, vault.dark-raise, vault.dark-elevation, vault.border-fill, level 2
 - source: Carbon Design System, Color, Usage (updated Sep 2026): "There are four layers within a theme: base layer, layer 01, layer 02, and layer 03. Layers stack one on top of the other in a set order"; "Border tokens however, pair with its same number"; Material 3 tonal surface container roles, five from lowest to highest, used "instead of elevation overlays" (material-components-android Color.md, as read Oct 2026); Atlassian Design, Elevation (as read Nov 2026), sunken "creates a backdrop (or well) where other content sits", "Only use sunken surfaces on the default surface level. Don't apply sunken elevations on raised or overlay elevations"; strength: design-system guidance
@@ -414,7 +422,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.card-type
 - applies-when: web-surface; every set of like cards: one list, grid or carousel
 - question: Does a card take a treatment unlike the rest of its set only where it is a different kind of thing?
-- answered-by: look
+- answered-by: builder
 - writes: card treatment
 - yields-to: vault.card-treatment, vault.depth, vault.carry-contain, level 2
 - source: Material 3 Cards (material-components-android Card.md, as read Oct 2026): elevated, filled and outlined cards provide "the same legibility and functionality, so the type you use depends on style alone"; NN/g, Harley, "Similarity Principle in Visual Design" (2020): elements that look similar "are perceived as related, while elements that appear dissimilar are perceived as belonging to separate groups"; Polaris, Creating depth: "Use consistent shadow and bevel styles across your interface"; strength: design-system guidance
@@ -437,6 +445,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each declared card's border and shadow, its parent and its selected state
+- output: the script compares cards that share a parent; cards each wrapped in a box of their own are not judged
 - target: Give each set of like cards one treatment.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#one-card-type-per-set
@@ -446,7 +456,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.glass-dimming
 - applies-when: web-surface; every clear, highly translucent glass layer over photos, video or other bright media
 - question: Where a clear glass layer floats over bright media, does a dark dimming layer of about 35% opacity sit behind it, and is none added over media already dark or with its own dimming?
-- answered-by: look
+- answered-by: builder
 - writes: glass dimming layer
 - yields-to: vault.contrast, vault.glass, level 2
 - source: Apple HIG Materials, Liquid Glass (page updated Sep 2025, as read Oct 2026): for the clear variant, "If the underlying content is bright, consider adding a dark dimming layer of 35% opacity"; "If the underlying content is sufficiently dark ... you don't need to apply a dimming layer"; strength: platform guidance
@@ -518,7 +528,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - owner: vault
 - stage: treatment
 - inputs: the edge's role; how many grounds it lands on
-- output: control edge, state mark, focus ring: solid, or alpha measured at 3:1 on every ground; decorative edge on one ground: solid or alpha; decorative edge on several grounds, a photo included: the text colour at low alpha
+- output: control edge, state mark, focus ring: solid, or alpha measured at 3:1 on every ground; decorative edge on one ground: solid or alpha; decorative edge on several grounds, a photo included: the text colour at low alpha. The script judges the top border of controls and selected parts; focus rings and decorative edges are not judged
 - target: Draw control edges, state marks and focus rings in solid colours; draw a decorative edge that crosses several grounds in the text colour at low alpha.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#solid-or-alpha-edges
@@ -536,7 +546,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - owner: vault
 - stage: treatment
 - inputs: the edge's role and state
-- output: decorative border or divider 1 px; control edge 1 px, or 2 px where the project's rules file picks it; selected 2 px with the selected colour; focus at least 2 px (`vault.focus-ring`); a divider between parts with strong lines of their own 2 px, the house's guess where Apple gives no figure
+- output: decorative border or divider 1 px; control edge 1 px, or 2 px where the project's rules file picks it; selected 2 px with the selected colour; focus at least 2 px (`vault.focus-ring`); a divider between parts with strong lines of their own 2 px, the house's guess where Apple gives no figure; the script does not judge a focus ring, whether a selected part shows its state by width, the project's pick of a 2 px control edge, or strong lines either side of a divider drawn as a border
 - target: Draw borders and dividers at 1 px, and show selection or focus by a 2 px width with its own colour.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#width-and-style-of-a-line
@@ -553,6 +563,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each element's border styles
+- output: the script does not judge how often dotted or dashed lines are used, or whether a dash needs to be exact
 - target: Draw borders as one solid line; keep any dotted or dashed line to a rule or grid line, drawn as a gradient when the dash length matters.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#width-and-style-of-a-line
@@ -569,6 +581,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each border image and layered background, its box's corners and border style
+- output: the script reads inputs, selects, text areas and buttons as control edges; a focus ring's border is not judged
 - target: Keep image and gradient borders to decoration; on a rounded box, draw the gradient edge as two layered backgrounds, with a plain border behind it.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#width-and-style-of-a-line
@@ -585,6 +599,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each heading's borders and the rule after it
+- output: the script does not judge a rule drawn by a pseudo-element or a background, or whether space alone would set the section apart
 - target: Try space before a rule; where a heading takes one, put it above the heading, or on both sides of a centred heading.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#width-and-style-of-a-line
@@ -601,6 +617,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: each side-bordered block's tag, role and current state
+- output: the script knows a kind of content by its tag, role or `aria-current`, not by a class; how often side borders are used, and whether one is the only cue, are not judged
 - target: Use a side border only to mark a quote, example, aside, alert or the active nav item, sparingly, and never as the only sign of something important.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#side-accents
@@ -608,7 +626,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.ground-step
-- applies-when: web-surface; every pair of neighbouring grounds: the page ground, surface levels, a section band, a region
+- applies-when: web-surface; every pair of neighbouring grounds: the page ground, surface levels, a section band, a region; the owner block and its wrapper are vault.footer-ground's
 - question: Does each pair of neighbouring neutral grounds keep the gap vault.colour-distance sets for large greys sharing an edge, and does the whole neutral set span no more than about 1.3:1 from the page ground, deeper levels alternating or reusing tones rather than darkening past it?
 - answered-by: script
 - writes: ground step size
@@ -627,7 +645,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.region-ground
 - applies-when: web-surface; every persistent region of an app or signed-in tool: sidebar, rail, toolbar, panel, and the frame around the content
 - question: Does the content sit on the default surface, each persistent sidebar, rail, toolbar or panel either sharing it behind a divider or one neutral level apart, and does a region change its ground across screen widths only where it becomes another component, such as a rail turning into a bottom bar or a docked panel into a drawer?
-- answered-by: look
+- answered-by: builder
 - writes: region ground
 - yields-to: vault.region-fill, vault.bar-ground, vault.surface-layers, level 2
 - source: material-components-android component docs (as read Nov 2026), NavigationRail on `colorSurface`, BottomNavigation on `colorSurfaceContainer`, NavigationDrawer on `colorSurfaceContainerLow`; androidx Compose NavigationSuiteScaffold (source, Nov 2026; NavigationSuiteDefaults reference updated 18 Nov 2026): the scaffold swaps a NavigationBar at compact width for a NavigationRail above it, each on its own default, "NavigationSuiteColors with the provided colors for the container color, according to the Material specification", while the content keeps one `containerColor`, "the background of the navigation suite scaffold, including the passed [content] composable", `colorScheme.background` at every width; impeccable 4.5.0 `operate.md`, "A second neutral layer for sidebars, toolbars, and panels"; Shopify Polaris, Creating depth (changed 15 Jan 2024), "Don't use bright or contrasting colors for container backgrounds or borders"; Polaris, Using color, "Multiple background colors can exist in the same viewport only if they exist side by side"; strength: design-system guidance
@@ -641,6 +659,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 
 ### vault.region-fill
 - applies-when: web-surface; every persistent region of an app or signed-in tool: sidebar, rail, toolbar, panel, and the frame around the content
+- inputs: each navigation region's and aside's ground; the declared `service-bar` and `brand-bar`
+- output: the script leaves the site header and a service or brand bar to `vault.bar-ground`, and knows a region by its tag or role
 - question: Does each navigation region and aside sit on a neutral ground (OKLCH chroma under 0.05)?
 - answered-by: script
 - writes: region ground
@@ -657,6 +677,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 
 ### vault.bar-ground
 - applies-when: web-surface; every bar: the site header, a service or section bar, a toolbar, a banner
+- inputs: each bar's ground; the declared `service-bar` and `cookie-banner`
+- output: the script counts a ground of OKLCH chroma 0.05 or more as strong; it judges neither which bar takes it, the service bar's hue, the order of the two, a banner not declared, nor what draws more attention than the content
 - question: Does at most one bar on a page take a strong ground, the site's own header carrying the brand colour where the brief wants it, any bar beneath it that names the service or section on a light tint of the same hue (the general bar above, the specific below), and every banner and working toolbar on a quiet ground that draws no more attention than the content?
 - answered-by: script
 - writes: bar ground
@@ -706,7 +728,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.card-image-tint
 - applies-when: web-surface; every set of repeated cards that each carry an image
 - question: Where repeated cards each take a tint from their own image, is the tint a low-chroma container tone drawn from the image's source colour with the card's text measured on it, used only where the image is the item's identity (an album, a place, a video), and never where a tint could read as a status or a category?
-- answered-by: look
+- answered-by: builder
 - writes: card tint from image
 - yields-to: vault.colour-distance, vault.contrast, vault.surface-layers
 - source: material-components-android Color.md (changed 26 Aug 2024), content-based colour from "album artwork, a brand logo, or a video tile", "Specific tones are mapped into specific color roles"; Shopify Polaris, Creating depth (changed 15 Jan 2024), "Don't use bright or contrasting colors for container backgrounds or borders"; the status and category exclusion is the house's; strength: design-system guidance
@@ -721,6 +743,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 
 ### vault.list-header-fill
 - applies-when: web-surface; every long list or table grouped under section headers
+- inputs: each declared `list-header`'s fill and its rows'
+- output: the script judges that the header's fill differs from its rows' and is neutral; it judges neither that it is one level, borders round the groups, nor whether the list is long
 - question: Does each section header in a long grouped list take a quiet fill one neutral level from its rows, in place of a border around each group?
 - answered-by: script
 - writes: list section header fill
@@ -753,6 +777,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 
 ### vault.price-ground
 - applies-when: web-surface; every price and the ground behind it
+- inputs: each price's ground, its parent's, the price's colour, size and weight
+- output: the script reads a price as an element holding the price alone and full contrast as `vault.contrast`'s floor; it does not judge a price inside a sentence
 - question: Does each price sit on its section's own ground at full text contrast, with no band or panel of another lightness set behind the prices alone?
 - answered-by: script
 - writes: price ground
