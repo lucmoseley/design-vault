@@ -2689,8 +2689,7 @@ def pages(browser, url, *, widths, heights, timeout, given):
                     )
                 )
             page = open_[key]
-            loops = conditions.load_drawn(page, url, width, heights)
-            loops = max(loops, reveal.through(page))
+            loops = reveal.load_revealed(page, url, width, heights)
             conditions.refuse_failed_faces(page)
             # #833
             page.request_gc()
