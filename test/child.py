@@ -604,7 +604,6 @@ def reached(selected, skip):
 
 
 def wanted(runs):
-    # #1005
     if not SELECTED:
         return list(runs)
     seen, strings = reached(SELECTED, runs)
