@@ -33,7 +33,11 @@ measure. It measures each question at both:
   or overlapping box counts as it is drawn. Only the pixels a glyph covers are
   read, found by drawing the text black and then white and keeping those that
   differ by more than access-pixels.py's PAINT_NOISE, and the worst of them
-  is the figure, as WCAG F83 asks of the background behind each letter. On a
+  is the figure, as WCAG F83 asks of the background behind each letter. Text
+  a painting box lies over, a veil or wash, is read at its solid strokes in
+  the colour the black and white shots show getting through it; where none of
+  its glyphs show it is listed under cannot measure, naming the box, for a
+  critic to look. Text behind an open modal is read without this. On a
   page whose size changes between those shots, even when they are taken
   again, each text's whole box is read, and a note says so. A
   line in the text's own colour crossing it, up to 3 px thick, such as a rule
@@ -414,7 +418,7 @@ MEASURE_JS = (
         if (el.closest('svg')) why = 'is SVG text';
         else if (clipped(ancestors(el).map(css))) why = 'is filled with a background';
         const link = el.closest('a[href]'), own = link && css(link);
-        texts.set(el, { subject: label(el), link: !!link && !painted(own.backgroundColor) && own.backgroundImage === 'none', color: fillOf(cs, opacity(el)), size, weight, why, logotype: logotype(el), rects: [] });
+        texts.set(el, { subject: label(el), link: !!link && !painted(own.backgroundColor) && own.backgroundImage === 'none', color: fillOf(cs, opacity(el)), colorAlpha: fillOf(cs, 1)[3], size, weight, why, logotype: logotype(el), rects: [] });
       }
       const t = texts.get(el);
       t.rects.push(...rects);
@@ -433,7 +437,7 @@ MEASURE_JS = (
       const content = visiblePart(el, contentBox(el));
       if (empty(content)) continue;
       const color = rgba(ts.color);
-      texts.set(el, { subject: label(el) + (hint ? ' placeholder' : ''), color: [...color.slice(0, 3), color[3] * opacity(el)],
+      texts.set(el, { subject: label(el) + (hint ? ' placeholder' : ''), color: [...color.slice(0, 3), color[3] * opacity(el)], colorAlpha: color[3],
         size: parseFloat(ts.fontSize), weight: parseInt(ts.fontWeight, 10), why: null, logotype: logotype(el), rects: [content] });
     }
     return texts;
@@ -462,7 +466,7 @@ MEASURE_JS = (
         continue;
       }
       window.__generated.push({ el, pseudo, text: { subject: label(el, pseudo), pseudo: pseudo.slice(2),
-        color: fillOf(cs, parseFloat(cs.opacity) * opacity(el)), size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10),
+        color: fillOf(cs, parseFloat(cs.opacity) * opacity(el)), colorAlpha: fillOf(cs, 1)[3], size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10),
         why: clipped([cs, ...ancestors(el).map(css)]) ? 'is filled with a background' : null, logotype: logotype(el), rects: [] } });
     }
   }
@@ -550,7 +554,7 @@ GENERATED_JS = r"""
   return window.__generated.flatMap((g, i) => {
     g.rects = boxes[i] === null ? [] : boxes[i].map((r) => visiblePart(g.el, r)).filter((r) => !empty(r));
     if (boxes[i] !== null && !g.rects.length) return [];
-    window.__texts.push({ el: g.el, rects: g.rects });
+    window.__texts.push({ el: g.el, pseudo: g.pseudo, rects: g.rects });
     if (boxes[i] === null) return [{ ...g.text, why: g.text.why || 'is generated text whose box the browser does not give' }];
     const over = g.rects.some((r) => replaced.some((v) => !empty(meet(r, v))));
     return [{ ...g.text, why: g.text.why || (over ? 'lies over a video or canvas' : null), rects: g.rects }];
@@ -612,6 +616,72 @@ UNDER_JS = (
     const over = window.__texts[i].rects.some((r) => replaced.some((v) => !empty(meet(r, v))));
     return [label(bar), whys[i] === 'lies over a video or canvas' && !over ? null : whys[i]];
   });
+}
+"""
+)
+
+OVER_JS = (
+    page_reading.LABEL_JS
+    + sheets.HOLD_CSS_JS
+    + r"""
+(cleared) => {
+  const BAR = /^(fixed|sticky)$/;
+  const release = holdCss('*, *::before, *::after { pointer-events: auto !important }');
+  const paint = (s) => painted(s.backgroundColor) || s.backgroundImage !== 'none' || s.backdropFilter !== 'none';
+  const paints = (e) => opacity(e) > 0 && (paint(css(e)) || /^(img|video|canvas|svg)$/.test(e.localName));
+  const overPseudo = (e, own, height) => opacity(e) > 0 && ['::before', '::after'].find((p) => {
+    const s = getComputedStyle(e, p);
+    return p !== own && !/^(none|normal)$/.test(s.content) && /^(absolute|fixed)$/.test(s.position) && paint(s) &&
+      parseFloat(s.opacity) > 0 && !(parseInt(s.zIndex, 10) < 0) && parseFloat(s.width) >= 1 && parseFloat(s.height) >= height;
+  });
+  const barOf = (hit, el) => {
+    for (let e = hit; e && !e.contains(el); e = e.parentElement) if (BAR.test(css(e).position)) return e;
+    return null;
+  };
+  const coverOf = (hit, el, own, height) => {
+    const named = (e, p) => { const bar = barOf(e, el); return bar ? label(bar) : label(e, p); };
+    for (let e = hit; e; e = e.parentElement) {
+      const p = overPseudo(e, e === el ? own : null, height);
+      if (p) return named(e, p);
+      if (e.contains(el)) return null;
+      if (paints(e)) return named(e);
+    }
+    return null;
+  };
+  const modal = [...document.querySelectorAll('[aria-modal=true]')].find(shown);
+  const all = [...document.querySelectorAll('*')];
+  const placed = all.filter((e) => css(e).position !== 'static' && paints(e)).map((e) => ({ e, b: box(e.getBoundingClientRect()) }));
+  const anyPseudo = all.some((e) => overPseudo(e, null, 1));
+  const at = [scrollX, scrollY];
+  const go = (left, top) => scrollTo({ left, top, behavior: 'instant' });
+  const found = window.__texts.map(({ el, pseudo, rects }, i) => {
+    if (modal && !modal.contains(el)) return null;
+    for (const rect of rects) {
+      const now = () => [rect[0] + at[0] - scrollX, rect[1] + at[1] - scrollY, rect[2] + at[0] - scrollX, rect[3] + at[1] - scrollY];
+      go(...at);
+      let r = now();
+      const y = (r[1] + r[3]) / 2, away = y < 0 || y >= innerHeight || r[0] >= innerWidth || r[2] <= 0;
+      if (away) {
+        if (!anyPseudo && !placed.some(({ e, b }) => !e.contains(el) && !empty(meet(r, b)))) continue;
+        go(at[0] + r[0] - innerWidth / 2, at[1] + y - innerHeight / 2);
+        r = now();
+      }
+      // guess, #200
+      for (const fx of [1 / 6, 1 / 2, 5 / 6]) {
+        const hits = document.elementsFromPoint(r[0] + fx * (r[2] - r[0]), (r[1] + r[3]) / 2);
+        for (const hit of hits.slice(0, hits.indexOf(el) + 1)) {
+          const bar = barOf(hit, el);
+          if (bar && cleared[i] && window.__bars.includes(bar)) continue;
+          const cover = coverOf(hit, el, pseudo, (r[3] - r[1]) / 2);
+          if (cover) return cover;
+        }
+      }
+    }
+    return null;
+  });
+  go(...at);
+  release();
+  return found;
 }
 """
 )
@@ -1106,12 +1176,12 @@ def screenshot(page, texts, controls, covered, *, recheck=True):
     ]
     return Shots(
         shots[0],
-        maths.ink_mask(*shots),
+        maths.ink_layer(*shots),
         held,
         [s.shape[:2] for s in [*shots, *clear]],
         behind,
         again,
-        (clear[0], maths.ink_mask(*clear)) if clear else None,
+        (clear[0], maths.ink_layer(*clear)) if clear else None,
     )
 
 
@@ -1201,7 +1271,7 @@ def focused_shot(page):
             shots.append(viewport_shot(page))
             if len(shots) == 1:
                 held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": False})
-    return (shots[0], maths.ink_mask(*shots)), held
+    return (shots[0], maths.ink_layer(*shots)), held
 
 
 def focus_fault(page, stop, key):
@@ -1695,6 +1765,12 @@ def read_texts(page, logotype):
     shots = screenshot(page, got["texts"], got["controls"], covered)
     got["phased"] = phased_shots(page, got["texts"], covered)
     got["focused"] = focused_texts(page, got["hiddenStops"])
+    for text, cover in zip(
+        got["texts"],
+        page.evaluate(prelude.page_js(OVER_JS), [bool(t["under"]) for t in got["texts"]]),
+        strict=True,
+    ):
+        text["cover"] = cover
     return got, shots
 
 
