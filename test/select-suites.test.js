@@ -13,6 +13,7 @@ const { after, test } = require("node:test");
 const ROOT = path.join(__dirname, "..");
 const SECONDS = require("./suite-seconds.json");
 const { keyOf } = require("./suite-key.js");
+const { unitsOf } = require("./plan-shard.js");
 const { plan, planSides } = require("./select-suites.js");
 const SCRIPTS = "plugin/skills/design-round/scripts";
 const allSh = (args, { cwd, env } = {}) => spawnSync("bash", [path.join(cwd ?? ROOT, "test", "all.sh"), ...args],
@@ -38,7 +39,7 @@ const assertChooses = (chosen, { runs = [], skips = [] }, label) => {
 };
 const within = (inner, outer, label) => assert.deepEqual(inner.filter((s) => !outer.includes(s)), [], label);
 
-test("the lander's --shard=k/n runs each suite in exactly one shard, their recorded seconds within one suite of each other (#462, #992)", () => {
+test("the lander's --shard=k/n runs each unit in exactly one shard, their recorded seconds within one unit of each other (#462, #992, #1005)", () => {
   const readShard = (k, n) => {
     const r = allSh(["--plan", `--shard=${k}/${n}`]);
     assert.equal(r.status, 0, r.stderr);
@@ -46,10 +47,41 @@ test("the lander's --shard=k/n runs each suite in exactly one shard, their recor
   };
   const n = JSON.parse(fs.readFileSync(path.join(ROOT, ".claude", "workflow-core.json"), "utf8")).fullTestShards;
   const shards = Array.from({ length: n }, (_, i) => readShard(i + 1, n));
-  assert.deepEqual(shards.flat().sort(), [...SUITES].sort());
-  const loads = shards.map((shard) => shard.reduce((sum, s) => sum + SECONDS[keyOf(s)], 0));
-  const heaviest = Math.max(...shards.flat().map((s) => SECONDS[keyOf(s)]));
-  assert.ok(Math.max(...loads) - Math.min(...loads) <= heaviest, `shard seconds ${loads} differ by more than one suite`);
+  const units = new Map(SUITES.flatMap(unitsOf));
+  assert.deepEqual(shards.flat().sort(), [...units.keys()].sort());
+  const loads = shards.map((shard) => shard.reduce((sum, u) => sum + units.get(u), 0));
+  const heaviest = Math.max(...units.values());
+  assert.ok(Math.max(...loads) - Math.min(...loads) <= heaviest, `shard seconds ${loads} differ by more than one unit`);
+});
+
+test("a Python suite recorded past 120 s is cut into parts of 120 s or less, and no other suite is (#1005)", () => {
+  for (const suite of SUITES) {
+    const units = unitsOf(suite);
+    const seconds = SECONDS[keyOf(suite)];
+    if (!suite.startsWith("python3 ") || seconds <= 120) {
+      assert.deepEqual(units, [[suite, seconds]]);
+      continue;
+    }
+    assert.equal(units.length, Math.ceil(seconds / 120), suite);
+    units.forEach(([unit, share], i) => {
+      assert.equal(unit, `${suite} --part=${i + 1}/${units.length}`);
+      assert.ok(share <= 120, `${unit} is ${share} s`);
+    });
+  }
+  assert.ok(SUITES.some((s) => unitsOf(s).length > 1), "no suite is long enough to check a cut");
+});
+
+test("a shard holding a part checks its suite's needs before any part runs (#1005)", () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vault-part-"));
+  after(() => fs.rmSync(bin, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(bin, "python3"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const suite = SUITES.find((s) => unitsOf(s).length > 1);
+  const n = SUITES.flatMap(unitsOf).length;
+  const k = Array.from({ length: n }, (_, i) => i + 1)
+    .find((i) => allSh(["--plan", `--shard=${i}/${n}`]).stdout.includes(`${suite} --part=`));
+  const r = allSh([`--shard=${k}/${n}`], { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /MISSING the Python package playwright/);
 });
 
 test("test/suite-seconds.json times every suite all.sh lists and no other (#992)", () => {

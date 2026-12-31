@@ -1593,30 +1593,38 @@ class Sweep(unittest.TestCase):
             self.assertEqual(hit, ["wide"], table)
             self.assertFalse(held, table)
 
-    def test_a_node_the_page_swaps_between_reads_is_read_as_it_then_stands_975(self):
-        page = (
-            "<!doctype html><style>p { width: 200px; color: var(--ink) }</style>"
-            '<p id="clock">10</p><p id="still">Text</p>'
-        )
-        read_on = probe.Rows._read_on
-
-        def swapped_first(rows, asked, step):
-            rows.page.evaluate("clock.outerHTML = clock.outerHTML")
-            read_on(rows, asked, step)
-
-        for read, value in (
-            ("style:box-shadow", "none"),
-            ("authored:color", "var(--ink)"),
+    def test_a_node_the_page_swaps_mid_read_is_read_as_it_then_stands_975(self):
+        page = """<!doctype html>
+<style>main * { width: 200px; font-size: 14px }</style>
+<main><p id="clock" style="color: red">10</p><p id="still">Text</p>
+<table><tr><td id="price">1<tr><td>2</table></main>
+<script>
+  const found = document.querySelectorAll;
+  let due = true;
+  document.querySelectorAll = function (selector) {
+    if (due && selector === 'SWAPPED ON') {
+      due = false;
+      queueMicrotask(() => { for (const id of ['clock', 'price']) window[id].outerHTML = window[id].outerHTML; });
+    }
+    return found.call(this, selector);
+  };
+</script>"""
+        wide = "where style:width > 1px"
+        both = f"{wide} where style:font-size > 1px"
+        for on, select, read, value in (
+            ("p", f"p {both}", "style:box-shadow", "none"),
+            ("td", f"td {wide}", r"column-share:\d", 1),
+            ("p", f"p {wide}", "authored:font-size", "14px"),
+            ("main *", f"p {wide}", "authored:font-size", "14px"),
         ):
-            with unittest.mock.patch.object(probe.Rows, "_read_on", swapped_first):
-                (found,), _, held = self.scrolled_to(
-                    page, f"A | css:p where style:width > 100px | {read} | present"
-                )
-            self.assertEqual(
-                {s.subject: s.value for s in found.subjects},
-                {"p#clock": value, "p#still": value},
-            )
-            self.assertFalse(held, read)
+            with self.subTest(on=on, read=read):
+                probe._cascades.clear()
+                line = f"A | css:{select} | {read} | present"
+                html = page.replace("SWAPPED ON", on)
+                for body in (html, html.replace("due = true", "due = false")):
+                    (found,), _, held = self.scrolled_to(body, line)
+                    self.assertEqual([s.value for s in found.subjects], [value] * 2)
+                    self.assertFalse(held)
 
     def test_the_same_length_is_judged_against_each_elements_own_text_size_975(self):
         with tempfile.TemporaryDirectory() as folder:
