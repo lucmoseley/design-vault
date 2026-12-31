@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correct controls beside the page's own changes</title>
+<link rel="stylesheet" href="state.css">
+</head>
+<body>
+<main>
+  <h1>Hostel guides</h1>
+  <button type="button" class="tip-host" aria-describedby="tip-fees">Fees<span class="tip" role="tooltip" id="tip-fees">No booking fee on any room</span></button>
+  <button type="button" data-toast="toast" data-say="Saved">Save list</button>
+  <div id="toast" class="toast" role="status"></div>
+  <button type="button" id="b" aria-expanded="false" aria-controls="more">More about lists</button>
+  <div id="more" hidden>A list holds rooms you liked</div>
+  <div class="player"><audio src="tone.wav"></audio><button type="button" data-play>Play</button></div>
+  <div id="own"></div>
+  <div id="x"><p></p></div>
+</main>
+<script src="state.js"></script>
+<script src="own-changes.js"></script>
+</body>
+</html>
