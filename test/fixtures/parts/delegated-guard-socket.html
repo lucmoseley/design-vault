@@ -11,6 +11,7 @@
 <button>Add a hostel</button>
 <script>
   const socket = new WebSocket('ws://' + location.host + '/socket');
+  socket.addEventListener('open', () => socket.send('up'));
   document.addEventListener('click', (e) => {
     if (e.target.closest('.row') && socket.readyState === WebSocket.OPEN) socket.send('book');
   });
