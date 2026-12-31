@@ -1036,7 +1036,6 @@ class AChangeOnThePartItself(OwnChangesRun):  # #1067
         self.assertEqual(self.unjudged(UNDONE_BESIDE_A_CLOCK), ['button#d "Delete"'])
 
 
-# the banner arrives after the first load has settled and shifts every later div
 BANNER = """<!doctype html><title>Banner</title>
 <div><button type=button id=n>Delete list</button><p id=o>My list</p></div>
 <script>n.onpointerdown=()=>{o.textContent='Gone'};
