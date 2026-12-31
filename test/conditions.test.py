@@ -2,6 +2,7 @@ import contextlib
 import os
 import pathlib
 import sys
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -210,6 +211,27 @@ class Refusals(unittest.TestCase):
             with self.subTest(**given), self.assertRaisesRegex(ValueError, word):
                 with conditions.open_page(None, URL, **given):
                     pass
+
+
+class Sweep(unittest.TestCase):
+    def test_the_sweep_steps_to_1920_and_ends_on_2560(self):
+        self.assertEqual(conditions.sweep_widths(5)[:2], [320, 325])
+        self.assertEqual(conditions.sweep_widths(5)[-2:], [1920, 2560])
+        self.assertEqual(len(conditions.sweep_widths(5)), 322)
+        self.assertEqual(conditions.sweep_widths(400, 320, 1000), [320, 720, 1000])
+        self.assertEqual(conditions.sweep_widths(5, 2000, 2560), [2000, 2560])
+        self.assertEqual(conditions.sweep_widths(3)[-3:], [1919, 1920, 2560])
+
+    def test_only_a_whole_sweep_at_5_px_or_finer_gates(self):
+        def at(step, span, devices=(320, 2560)):
+            return types.SimpleNamespace(step=step, span=span, devices=devices)
+
+        self.assertTrue(conditions.gating(at(5, (320, 2560))))
+        self.assertFalse(conditions.gating(at(6, (320, 2560))))
+        self.assertFalse(conditions.gating(at(5, (320, 1920))))
+        self.assertFalse(conditions.gating(at(1, (320, 1919))))
+        self.assertTrue(conditions.gating(at(5, (1300, 1340), (1300, 1340))))
+        self.assertFalse(conditions.gating(at(5, (1300, 1320), (1300, 1340))))
 
 
 if __name__ == "__main__":

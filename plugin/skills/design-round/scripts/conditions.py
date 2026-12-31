@@ -3,6 +3,7 @@ import contextlib
 import datetime
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -317,6 +318,81 @@ def settle_drawn(page):
     looping = settle(page)
     refuse_failed_faces(page)
     return looping
+
+
+STEPPED = 1920  # guess, #197
+GATE_STEP = 5  # guess, #78
+
+
+def sweep_widths(step, low=LOW, high=HIGH):
+    widths = list(range(low, min(high, STEPPED) + 1, step)) or [low]
+    for end in (min(high, STEPPED), high):
+        if widths[-1] < end:
+            widths.append(end)
+    return widths
+
+
+def span(held):
+    return (
+        f"{held['from']} px"
+        if held["from"] == held["to"]
+        else f"{held['from']}–{held['to']} px"
+    )
+
+
+def load(page, url, width, heights, *, view=None):
+    w, h = view or (width, height_at(width, heights))
+    page.set_viewport_size({"width": w, "height": h})
+    page.goto(url, wait_until="load")
+    return settle(page)
+
+
+def load_drawn(page, url, width, heights, *, view=None):
+    looping = load(page, url, width, heights, view=view)
+    refuse_failed_faces(page)
+    return looping
+
+
+def gating(at):
+    return at.step <= GATE_STEP and at.span == at.devices
+
+
+def not_gating(at):
+    if gating(at):
+        return None
+    low, high = at.devices
+    return f"NOT A GATING SWEEP: the craft gate needs {low}–{high} px every {GATE_STEP} px or finer{f' to {STEPPED}' if high > STEPPED else ''}"
+
+
+def span_options(p, at):
+    devices = _span(p, "--devices", at.devices, (LOW, HIGH))
+    return devices, _span(p, "--widths", at.widths, devices)
+
+
+def _span(p, flag, value, within):
+    if value is None:
+        return within
+    m = re.fullmatch(r"(\d+)-(\d+)", value)
+    span = (int(m[1]), int(m[2])) if m else ()
+    if not span or not within[0] <= span[0] <= span[1] <= within[1]:
+        p.error(
+            f"{flag} wants LOW-HIGH within {within[0]}-{within[1]}, e.g. 1100-1340 — got {value!r}"
+        )
+    return span
+
+
+def span_arguments(p, read="sweep"):
+    p.add_argument(
+        "--devices",
+        metavar="LOW-HIGH",
+        help=f"the device range the project states, within {LOW}–{HIGH} px; a whole sweep covers it",
+    )
+    p.add_argument(
+        "--widths",
+        metavar="LOW-HIGH",
+        help=f"part of the device range to {read}",
+    )
+    runner.jobs_argument(p, read)
 
 
 def cannot_check(url):

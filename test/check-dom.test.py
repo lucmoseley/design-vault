@@ -253,7 +253,7 @@ def stamped(body, parts=None, head=""):
         with dom.conditions.open_page(
             browser(), url, init_scripts=(dom.LISTEN_JS,)
         ) as page:
-            dom.layout.load(
+            dom.conditions.load(
                 page, url, dom.conditions.PHONE_WIDTH, dom.conditions.HEIGHTS
             )
             dom.stamp(page, parts or {})

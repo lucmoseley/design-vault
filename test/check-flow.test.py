@@ -40,6 +40,7 @@ import siblings  # noqa: E402
 flow = siblings.load(SCRIPTS, "check-flow.py")
 pace = siblings.load(SCRIPTS, "flow-pace.py")
 runner = siblings.load(SCRIPTS, "runner.py")
+page_reading = siblings.load(SCRIPTS, "page-reading.py")
 
 STEP = 1000 / pace.FPS
 
@@ -88,7 +89,9 @@ EASED = [1, 3, 6, 10, 10, 6, 3, 1, 0.3]
 
 class OneCopy(unittest.TestCase):
     def test_the_probe_parse_loads_shares_this_copy(self):  # #562
-        self.assertIs(siblings.load(SCRIPTS, "probe.py").flow, flow)
+        self.assertIs(
+            siblings.load(SCRIPTS, "probe.py").page_reading, flow.page_reading
+        )
 
 
 class Pauses(unittest.TestCase):
@@ -1295,7 +1298,7 @@ def loops(*gaps, every=1):
         at += gap
         log.append({"frame": k * every, "frameAt": at, "chain": 1})
     proc = subprocess.run(
-        ["node", "-e", flow.LOOP_JS + f"console.log(loop({json.dumps(log)}))"],
+        ["node", "-e", page_reading.LOOP_JS + f"console.log(loop({json.dumps(log)}))"],
         capture_output=True,
         text=True,
         check=True,
@@ -1793,7 +1796,7 @@ class Sweep(unittest.TestCase):
             runner.chromium(launch=shared_launch()) as browser,
             browser.new_context() as context,
         ):
-            context.add_init_script(flow.COLLECTOR_JS)
+            context.add_init_script(page_reading.COLLECTOR_JS)
             page = context.new_page()
             page.goto(
                 "file://"
@@ -1813,7 +1816,7 @@ class Sweep(unittest.TestCase):
             runner.chromium(launch=shared_launch()) as browser,
             browser.new_context() as context,
         ):
-            context.add_init_script(flow.COLLECTOR_JS)
+            context.add_init_script(page_reading.COLLECTOR_JS)
             page = context.new_page()
             page.goto(
                 "file://"
@@ -2369,7 +2372,7 @@ class MorphPages(unittest.TestCase):
                 runner.chromium(launch=shared) as browser,
                 runner.new_context(browser) as context,
             ):
-                context.add_init_script(flow.COLLECTOR_JS)
+                context.add_init_script(page_reading.COLLECTOR_JS)
                 page = context.new_page()
                 page.goto("data:text/html,<svg><path/></svg>")
                 return page.evaluate(
@@ -2422,7 +2425,7 @@ class Naming(unittest.TestCase):  # #631
     def names_js(self, anims, shown):
         script = (
             "const label = (el, pseudo) => el + (pseudo || '');"
-            + flow.NAMING_JS
+            + page_reading.NAMING_JS
             + f"process.stdout.write(animationNames({json.dumps(anims)}, {shown}));"
         )
         return child.run(["node", "-e", script], timeout=RUN_S).stdout
@@ -2431,9 +2434,11 @@ class Naming(unittest.TestCase):  # #631
         self.assertEqual(
             self.names_js(self.ANIMS, 3), "a, a::before, an animation with no target, …"
         )
-        self.assertEqual(flow.animation_names(["b", "a", "b", "c"]), "a, b, c")
-        self.assertEqual(flow.animation_names(["d", "b", "a", "b", "c"]), "a, b, c, …")
-        self.assertEqual(flow.listed(["d", "b", "b", "a"]), "d, b, b, …")
+        self.assertEqual(page_reading.animation_names(["b", "a", "b", "c"]), "a, b, c")
+        self.assertEqual(
+            page_reading.animation_names(["d", "b", "a", "b", "c"]), "a, b, c, …"
+        )
+        self.assertEqual(page_reading.listed(["d", "b", "b", "a"]), "d, b, b, …")
 
     def test_an_animation_list_within_shown_has_no_tail(self):
         self.assertEqual(self.names_js(self.ANIMS[:3], 3), "a, b")

@@ -8,7 +8,7 @@ if HERE not in sys.path:
 import siblings  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 
 # guess, #929: a section up to half a screen tall is wholly in view at one stop
 STOP_SHARE = 0.5
@@ -34,7 +34,7 @@ NATIVE_ROLES = {
 }
 
 DRAWN_JS = (
-    flow.CLIP_JS
+    page_reading.CLIP_JS
     + r"""
 const placedTest = () => {
   const { clippedAway } = clipTests({ flatHides: true });
@@ -381,7 +381,7 @@ const ownsText = (el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT
 
 LOST_JS = (
     "([selector, why]) => {"
-    + flow.LABEL_JS
+    + page_reading.LABEL_JS
     + OWNS_TEXT_JS
     + r"""
   const lost = (window.__vaultScroll?.lost ?? []).filter((el) => selector === null ? ownsText(el) : el.matches(selector));
@@ -392,7 +392,7 @@ LOST_JS = (
 
 UNREAD_TEXTS_JS = (
     "() => {"
-    + flow.LABEL_JS
+    + page_reading.LABEL_JS
     + OWNS_TEXT_JS
     + r"""
   return [...(window.__vaultUnread ?? [])].filter(([el]) => ownsText(el)).map(([el, why]) => [label(el), why]);

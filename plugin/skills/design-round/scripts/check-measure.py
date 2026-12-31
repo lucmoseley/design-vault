@@ -63,7 +63,7 @@ import siblings  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
 details = siblings.load(HERE, "drive-details.py")
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 sheets = siblings.load(HERE, "sheets.py")
@@ -103,7 +103,7 @@ LINES_JS = (
     r"""
 async (opened) => {
   """
-    + flow.LABEL_JS
+    + page_reading.LABEL_JS
     + details.HOLDS_JS
     + r"""
   const NOT_RUNNING = 'h1, h2, h3, h4, h5, h6, [role="heading"], nav, button, label, select, textarea, input, table, pre';

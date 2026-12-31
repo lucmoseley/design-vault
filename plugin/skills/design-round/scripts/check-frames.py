@@ -85,12 +85,12 @@ import xml.etree.ElementTree as ET  # noqa: E402
 
 import siblings  # noqa: E402
 
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
 UnmeasurableError = runner.UnmeasurableError
 
-ANIMATION_NAMES_JS = flow.LABEL_JS + flow.NAMING_JS
+ANIMATION_NAMES_JS = page_reading.LABEL_JS + page_reading.NAMING_JS
 FINISH_ROUNDS = 20  # guess, #501
 QUIET_MS = 500  # guess, #240
 SETTLE_CAP_MS = 5000  # guess, #240
@@ -101,7 +101,7 @@ PREPARE_JS = (
 async ({ quiet, cap, shown, timeline }) => {
   """
     + ANIMATION_NAMES_JS
-    + flow.CSS_PAUSED_JS
+    + page_reading.CSS_PAUSED_JS
     + r"""
   await document.fonts.ready;
   // pause() nulls an animation's startTime: https://www.w3.org/TR/web-animations-1/#pausing-an-animation-section
@@ -178,8 +178,8 @@ SCRIPTED_JS = (
 ({ shown }) => {
   """
     + ANIMATION_NAMES_JS
-    + flow.LOOP_JS
-    + flow.DRAWN_JS
+    + page_reading.LOOP_JS
+    + page_reading.DRAWN_JS
     + r"""
   const f = window.__flow;
   f.scan();
@@ -418,7 +418,7 @@ def open_page(browser, load, scale, *, device=None, timeline=None):
         browser, viewport=load.viewport, device_scale_factor=scale, **(device or {})
     )
     context.set_default_timeout(load.timeout)
-    context.add_init_script(flow.COLLECTOR_JS)
+    context.add_init_script(page_reading.COLLECTOR_JS)
     page = context.new_page()
     page.goto(load.url, wait_until="load")
     if load.wait:
@@ -428,14 +428,14 @@ def open_page(browser, load, scale, *, device=None, timeline=None):
         {
             "quiet": QUIET_MS,
             "cap": SETTLE_CAP_MS,
-            "shown": flow.NAMES_SHOWN,
+            "shown": page_reading.NAMES_SHOWN,
             "timeline": timeline,
         },
     )
     reasons = prep["reasons"] + page.evaluate(
         SCRIPTED_JS,
         {
-            "shown": flow.NAMES_SHOWN,
+            "shown": page_reading.NAMES_SHOWN,
         },
     )
     reasons += conditions.failed_faces(page)
@@ -471,7 +471,7 @@ def refuse_chain(page):
     if found["chained"]:
         raise UnmeasurableError(
             [
-                f"starts animations when others finish ({flow.animation_names(found['chained'])}), "
+                f"starts animations when others finish ({page_reading.animation_names(found['chained'])}), "
                 "so a seek draws its build only to where the first link ends; start every link "
                 "when the page loads, held back by its delay"
             ]
@@ -493,7 +493,7 @@ def timer_reason(timer):
 def late_error(found):
     return UnmeasurableError(
         [
-            f"starts animations after its frames were read ({flow.animation_names(found)}), "
+            f"starts animations after its frames were read ({page_reading.animation_names(found)}), "
             "so a seek cannot fix its frames; make them when the page loads, or pass --wait"
         ]
     )
@@ -532,7 +532,7 @@ def check_last(browser, blank, load, assets, *, at):
         if end["late"]:
             raise UnmeasurableError(
                 [
-                    f"keeps starting animations as its build ends ({flow.animation_names(end['late'])}), "
+                    f"keeps starting animations as its build ends ({page_reading.animation_names(end['late'])}), "
                     "so it has no last frame"
                 ]
             )
@@ -606,7 +606,7 @@ def check_hash(browser, blank, load, *, at):
             ]
             if moved:
                 note = (
-                    f"this load started animations away from the file's moments ({flow.listed(moved)}); "
+                    f"this load started animations away from the file's moments ({page_reading.listed(moved)}); "
                     "every frame is drawn at the file's, so a start the page moved shows only here"
                 )
     times = [f["ms"] for f in stored["frames"]] if stored else key_times(prep, at.times)
@@ -689,7 +689,7 @@ def report_last(at, assets, results):
     held = results[0]["held"]
     if held and any(r.get("count") != 0 for r in results):
         lines.append(
-            f"{len(held)} animation(s) still hold their end state ({flow.listed(held)}). "
+            f"{len(held)} animation(s) still hold their end state ({page_reading.listed(held)}). "
             "Chrome draws an element an animation still holds on a layer of its own, with different edges: "
             "where the shapes are right, cancel every animation as the build ends and set each end state in "
             "the element's own style (not by commitStyles(), which can commit a fade's start at its exact end)."

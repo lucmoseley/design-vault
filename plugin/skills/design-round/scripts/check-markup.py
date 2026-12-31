@@ -55,7 +55,6 @@ runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 conditions = siblings.load(HERE, "conditions.py")
-layout = siblings.load(HERE, "check-layout.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 
 TABLE = os.path.join(HERE, "check-markup.table")
@@ -150,7 +149,7 @@ def sweep(browser, url, *, table, source, timeout):
     out = {}
     tick = progress.Progress("markup").tick
     for n, width in enumerate(WIDTHS, 1):
-        layout.load_drawn(page, url, width, conditions.HEIGHTS)
+        conditions.load_drawn(page, url, width, conditions.HEIGHTS)
         page.evaluate(source)
         missing = sorted({r for line in table.lines for r in line.rules} - known(page))
         if missing:

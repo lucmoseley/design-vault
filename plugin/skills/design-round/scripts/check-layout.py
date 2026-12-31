@@ -163,7 +163,7 @@ import re  # noqa: E402
 import siblings  # noqa: E402
 from fail_open import expected  # noqa: E402
 
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
@@ -180,8 +180,6 @@ rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
 
 
-STEPPED = 1920  # guess, #197
-GATE_STEP = 5  # guess, #78
 SHOT_WIDTHS = (
     conditions.LOW,
     conditions.PHONE_WIDTH,
@@ -318,8 +316,8 @@ def parse_table(text):
 
 
 MEASURE_JS = (
-    flow.LABEL_JS
-    + flow.CLIP_JS
+    page_reading.LABEL_JS
+    + page_reading.CLIP_JS
     + sheets.HOLD_CSS_JS
     + r"""
 async ({ cta, focal }) => {
@@ -758,14 +756,6 @@ def viewport_faults(width, got):
     return faults
 
 
-def sweep_widths(step, low=conditions.LOW, high=conditions.HIGH):
-    widths = list(range(low, min(high, STEPPED) + 1, step)) or [low]
-    for end in (min(high, STEPPED), high):
-        if widths[-1] < end:
-            widths.append(end)
-    return widths
-
-
 def ranges(found, kinds=KINDS):
     out, open_ = [], {}
     for i, (width, faults) in enumerate(found):
@@ -793,27 +783,6 @@ def ranges(found, kinds=KINDS):
         del held["_last"]
     order = [k.key for k in kinds]
     return sorted(out, key=lambda r: (order.index(r["kind"]), r["from"], r["subject"]))
-
-
-def span(held):
-    return (
-        f"{held['from']} px"
-        if held["from"] == held["to"]
-        else f"{held['from']}–{held['to']} px"
-    )
-
-
-def load(page, url, width, heights, *, view=None):
-    w, h = view or (width, conditions.height_at(width, heights))
-    page.set_viewport_size({"width": w, "height": h})
-    page.goto(url, wait_until="load")
-    return conditions.settle(page)
-
-
-def load_drawn(page, url, width, heights, *, view=None):
-    looping = load(page, url, width, heights, view=view)
-    conditions.refuse_failed_faces(page)
-    return looping
 
 
 def unplaced(fault):
@@ -866,7 +835,7 @@ def measure(page, cta, focal=()):
 
 
 def spaced_at(page, at, width, base):
-    load_drawn(page, at.url, width, at.heights)
+    conditions.load_drawn(page, at.url, width, at.heights)
     page.evaluate(SPACING_JS, at.modes["spacing"].value)
     conditions.settle(page)
     return text_faults(base, measure(page, None))
@@ -878,7 +847,7 @@ def zoomed_at(page_as, at, width, base):
     if not view:
         return None
     page = page_as({**conditions.device(width), "device_scale_factor": factor})
-    load_drawn(page, at.url, width, at.heights, view=view)
+    conditions.load_drawn(page, at.url, width, at.heights, view=view)
     got = measure(page, None)
     got["sizes"] = [[i, s, px * factor] for i, s, px in got["sizes"]]
     return text_faults(base, got, grow=factor)
@@ -912,20 +881,20 @@ class Records:
     def __init__(self, at):
         self.checks = at.checks
         self.read = (
-            flow.CLIP_JS
+            page_reading.CLIP_JS
             + page_icons.ICONS_JS
-            + records.with_label(records.READ_JS, flow.LABEL_JS)
+            + records.with_label(records.READ_JS, page_reading.LABEL_JS)
         )
-        self.fluid = records.with_label(records.FLUID_JS, flow.LABEL_JS)
+        self.fluid = records.with_label(records.FLUID_JS, page_reading.LABEL_JS)
         self.growth = (
-            flow.CLIP_JS
+            page_reading.CLIP_JS
             + page_icons.ICONS_JS
-            + records.with_label(page_icons.GROWTH_JS, flow.LABEL_JS)
+            + records.with_label(page_icons.GROWTH_JS, page_reading.LABEL_JS)
         )
-        self.inset = records.with_label(records.INSET_JS, flow.LABEL_JS)
-        self.sheet = records.with_label(records.SHEET_JS, flow.LABEL_JS)
+        self.inset = records.with_label(records.INSET_JS, page_reading.LABEL_JS)
+        self.sheet = records.with_label(records.SHEET_JS, page_reading.LABEL_JS)
         self.scripts = {
-            name: flow.CLIP_JS + records.with_label(js, flow.LABEL_JS)
+            name: page_reading.CLIP_JS + records.with_label(js, page_reading.LABEL_JS)
             for name, js in (
                 ("containers", loads.CONTAINERS_JS),
                 ("pinned", loads.PINNED_JS),
@@ -1072,7 +1041,7 @@ def read_records(viewer, page, width, rec):
             zoom = viewer.page_as(
                 {**conditions.device(width), "device_scale_factor": v["zoom"]}
             )
-            load_drawn(
+            conditions.load_drawn(
                 zoom,
                 at.url,
                 width,
@@ -1107,7 +1076,7 @@ def read_records(viewer, page, width, rec):
             ],
         )
     if "safe-bottom" in checks and rec.phone(width):
-        load_drawn(viewer.safe, at.url, width, at.heights)
+        conditions.load_drawn(viewer.safe, at.url, width, at.heights)
         got = viewer.safe.evaluate(
             rec.inset, [checks["safe-bottom"].value["inset"], records.EDGE]
         )
@@ -1157,7 +1126,7 @@ def records_after(browser, at, rec, page_as, *, tick):
         tabbed = narrow(rec.phone_under, "tabs-narrow")
         for n, w in enumerate(tabbed, 1):
             page = page_as(conditions.device(w))
-            load_drawn(page, at.url, w, at.heights)
+            conditions.load_drawn(page, at.url, w, at.heights)
             panels = page.evaluate(records.TABS_JS, None)
             if panels:
                 rec.seen.add("tabs-narrow")
@@ -1180,7 +1149,7 @@ def records_after(browser, at, rec, page_as, *, tick):
         popped = narrow(under, "popover-sheet")
         for n, w in enumerate(popped, 1):
             page = page_as(conditions.device(w))
-            load_drawn(page, at.url, w, at.heights)
+            conditions.load_drawn(page, at.url, w, at.heights)
             faults = []
             for ov in overlay.find(page):
                 if ov.kind not in ("popover", "menu") or ov.trigger is None:
@@ -1211,7 +1180,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
     checks = rec.checks
 
     def load_view(page, view):
-        load_drawn(page, at.url, view[0], at.heights, view=view)
+        conditions.load_drawn(page, at.url, view[0], at.heights, view=view)
 
     def short():
         page = page_as(conditions.PHONE)
@@ -1275,7 +1244,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
         read = []
         for width in (desk, phone):
             page = page_as(conditions.device(width))
-            load_drawn(page, at.url, width, at.heights)
+            conditions.load_drawn(page, at.url, width, at.heights)
             args = {**record_args(at, width, rec), "lines": {"large-spaces": v}}
             read.append(page.evaluate(rec.read, args)["notes"]["spaces"])
         faults, seen = spacing.space_faults(*read, v, edge=records.EDGE)
@@ -1309,7 +1278,7 @@ def translations(at, rec, page_as):
     low, high = at.span
     widths = [w for w in SHOT_WIDTHS if low <= w <= high] or [low]
     first = page_as(conditions.device(widths[0]))
-    load_drawn(first, at.url, widths[0], at.heights)
+    conditions.load_drawn(first, at.url, widths[0], at.heights)
     served = first.evaluate(spacing.LANGUAGES_JS)
     if not served["others"]:
         return {}, False
@@ -1324,7 +1293,7 @@ def translations(at, rec, page_as):
         for width in widths:
             page = page_as(conditions.device(width))
             try:
-                load_drawn(page, page_in["url"], width, at.heights)
+                conditions.load_drawn(page, page_in["url"], width, at.heights)
             except PlaywrightError as exc:
                 if "net::ERR_" not in str(exc):
                     raise
@@ -1390,7 +1359,7 @@ class Viewer:
     def page_raised(self, width, sizes):
         page = self.page_as(conditions.device(width), sizes)
         if self.loaded_width.get(page) != width:
-            load_drawn(page, self.at.url, width, self.at.heights)
+            conditions.load_drawn(page, self.at.url, width, self.at.heights)
             self.loaded_width[page] = width
         return page
 
@@ -1403,12 +1372,12 @@ class Viewer:
 
 def at_width(viewer, at, width, rec):
     page = viewer.page_at(width)
-    looping = load_drawn(page, at.url, width, at.heights)
+    looping = conditions.load_drawn(page, at.url, width, at.heights)
     base = measure(page, at.cta, at.focal)
     faults = [unplaced(f) for f in base["faults"] if "place" not in f or f["reflow"]]
     if conditions.is_phone(width):
         mobile = viewer.page_as(conditions.MOBILE)
-        load_drawn(mobile, at.url, width, at.heights)
+        conditions.load_drawn(mobile, at.url, width, at.heights)
         faults = faults + viewport_faults(width, mobile.evaluate(VIEWPORT_JS))
     part = rec.fresh() if rec else None
     icons = (
@@ -1456,7 +1425,7 @@ def at_width(viewer, at, width, rec):
 
 
 def run(at, when):
-    widths = sweep_widths(at.step, *at.span)
+    widths = conditions.sweep_widths(at.step, *at.span)
     found, arts, shots, looping = [], [], [], 0
     text = {name: [] for name in at.text}
     rec = Records(at) if at.records else None
@@ -1489,7 +1458,7 @@ def run(at, when):
         )
         for n, width in enumerate(shooting, 1):
             page = viewer.page_at(width)
-            load_drawn(page, at.url, width, at.heights)
+            conditions.load_drawn(page, at.url, width, at.heights)
             path = os.path.join(at.out, f"layout-{width}-{conditions.stamp(when)}.png")
             page_shot.save(page, path)
             shots.append(path)
@@ -1532,48 +1501,6 @@ def settle_focal(found, arts, focal):
         )
         for width, faults in found
     ]
-
-
-def gating(at):
-    return at.step <= GATE_STEP and at.span == at.devices
-
-
-def not_gating(at):
-    if gating(at):
-        return None
-    low, high = at.devices
-    return f"NOT A GATING SWEEP: the craft gate needs {low}–{high} px every {GATE_STEP} px or finer{f' to {STEPPED}' if high > STEPPED else ''}"
-
-
-def span_options(p, at):
-    devices = _span(p, "--devices", at.devices, (conditions.LOW, conditions.HIGH))
-    return devices, _span(p, "--widths", at.widths, devices)
-
-
-def _span(p, flag, value, within):
-    if value is None:
-        return within
-    m = re.fullmatch(r"(\d+)-(\d+)", value)
-    span = (int(m[1]), int(m[2])) if m else ()
-    if not span or not within[0] <= span[0] <= span[1] <= within[1]:
-        p.error(
-            f"{flag} wants LOW-HIGH within {within[0]}-{within[1]}, e.g. 1100-1340 — got {value!r}"
-        )
-    return span
-
-
-def span_arguments(p, read="sweep"):
-    p.add_argument(
-        "--devices",
-        metavar="LOW-HIGH",
-        help=f"the device range the project states, within {conditions.LOW}–{conditions.HIGH} px; a whole sweep covers it",
-    )
-    p.add_argument(
-        "--widths",
-        metavar="LOW-HIGH",
-        help=f"part of the device range to {read}",
-    )
-    runner.jobs_argument(p, read)
 
 
 def answers(at, runs, text_runs):
@@ -1620,9 +1547,9 @@ def report(at, widths, runs, shots, *, text_runs, verdicts, looping, when, json_
     )
     lines = [
         f"check-layout: {at.url}",
-        f"swept {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px{f' to {STEPPED}' if at.span[0] < STEPPED < at.span[1] else ''}; the first screen is {bands}",
+        f"swept {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px{f' to {conditions.STEPPED}' if at.span[0] < conditions.STEPPED < at.span[1] else ''}; the first screen is {bands}",
     ]
-    note = not_gating(at)
+    note = conditions.not_gating(at)
     if note:
         lines.append(note)
     if looping:
@@ -1672,7 +1599,7 @@ def record_report(at, runs, verdicts):
         for r in runs:
             if r["kind"] in mine:
                 lines.append(
-                    f"    {span(r)}: {r['subject']} {r['detail']} (at {r['from']} px)"
+                    f"    {conditions.span(r)}: {r['subject']} {r['detail']} (at {r['from']} px)"
                 )
     return "\n".join(lines)
 
@@ -1684,7 +1611,7 @@ def listed(kinds, runs):
         lines.append(f"  {kind.title}: {len(mine) or 'none'}")
         for r in mine:
             lines.append(
-                f"    {span(r)}: {r['subject']} {r['detail']} (at {r['from']} px)"
+                f"    {conditions.span(r)}: {r['subject']} {r['detail']} (at {r['from']} px)"
             )
     return lines
 
@@ -1706,8 +1633,8 @@ def parse(argv):
         metavar="SELECTOR",
         help="the call to action that must sit wholly in the first screen",
     )
-    p.add_argument("--step", type=int, default=GATE_STEP, metavar="PX")
-    span_arguments(p)
+    p.add_argument("--step", type=int, default=conditions.GATE_STEP, metavar="PX")
+    conditions.span_arguments(p)
     p.add_argument(
         "--heights",
         default=",".join(map(str, conditions.HEIGHTS)),
@@ -1825,7 +1752,7 @@ def parse(argv):
         p.error(wants)
     if len(at.heights) != 3 or min(at.heights) < 1:
         p.error(wants)
-    at.devices, at.span = span_options(p, at)
+    at.devices, at.span = conditions.span_options(p, at)
     at.url = runner.page_url(p, at.url)
     return p, at
 
@@ -1874,7 +1801,7 @@ def main(argv):
         json_path,
         at.url,
         when,
-        gating=gating(at),
+        gating=conditions.gating(at),
         step=at.step,
         devices=at.devices,
         span=at.span,

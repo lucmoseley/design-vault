@@ -22,6 +22,7 @@ python3 test/check-logo.test.py	images chromium
 python3 test/check-clip.test.py
 python3 test/detect-page.test.py	chromium
 python3 test/check-flow.test.py	chromium
+python3 test/page-reading.test.py	chromium
 python3 test/runner.test.py	chromium
 python3 test/planted-faults-runner.test.py
 python3 test/planted-faults-score.test.py

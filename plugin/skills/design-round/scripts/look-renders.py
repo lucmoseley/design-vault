@@ -70,7 +70,7 @@ import siblings  # noqa: E402
 
 frames = siblings.load(HERE, "check-frames.py")
 look = siblings.load(HERE, "look.py")
-flow = frames.flow
+page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
 page_shot = siblings.load(HERE, "page-shot.py")
@@ -448,7 +448,7 @@ def report_contacts(args, result):
     if left:
         lines.append(
             f"{len(left)} contact frame(s) left off the sheets, the same as the last sheet's: "
-            + flow.listed([f"{n} at {frames.ms(t)} ms" for n, t in left])
+            + page_reading.listed([f"{n} at {frames.ms(t)} ms" for n, t in left])
         )
     return "\n".join(lines), 0
 
@@ -489,7 +489,7 @@ def report_bends(args, result):
     if outside:
         lines.append(
             f"  {len(outside)} bend(s) lie outside the page's picture, so they are not shot: "
-            + flow.listed([place(b) for b in outside])
+            + page_reading.listed([place(b) for b in outside])
         )
     for u in unread:
         lines.append(
