@@ -953,10 +953,15 @@ class DatedPages(unittest.TestCase):
                     self.assertEqual(sheets.as_loaded(opened, [href]), {href: None})
 
     def test_an_undated_page_is_on_today_928(self):
-        with runner.chromium() as browser:
+        with (
+            runner.chromium() as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
             before = datetime.datetime.now().astimezone().date()
+            seen = datetime.date(*context.new_page().evaluate(self.TODAY_JS))
             shown = runner.day_shown(browser)
             after = datetime.datetime.now().astimezone().date()
+            self.assertIn(seen, (before, after))
             self.assertIn(shown, (before, after))
 
 
