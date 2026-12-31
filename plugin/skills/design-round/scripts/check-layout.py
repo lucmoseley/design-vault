@@ -1723,8 +1723,7 @@ def parse(argv):
         probe = siblings.load(HERE, "probe.py")
         try:
             with open(at.parts_file, encoding="utf8") as fh:
-                selected, nulls = probe.declared_parts(fh.read())
-            at.parts = {**nulls, **selected}
+                at.parts = probe.merged_parts(fh.read())
         except OSError as exc:
             p.error(f"cannot read --parts {at.parts_file}: {exc.strerror}")
         except probe.DeclarationError as exc:

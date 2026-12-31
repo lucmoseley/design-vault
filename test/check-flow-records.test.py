@@ -952,7 +952,7 @@ def started(name):
 DONE = child.Fetched(lambda name: started(name).result())
 
 
-def setUpModule():
+def start_runs():
     longest = ("fault", "clean", PAUSE_RUN)
     rest = [n for n in runs() if n not in longest]
     for name in child.wanted((*longest, *rest)):
@@ -966,7 +966,20 @@ def tearDownModule():
     SCRATCH.cleanup()
 
 
+def write_part_table(path):
+    with open(path, "w", encoding="utf8") as fh:
+        fh.write(
+            "vault.carousel-timing | carousel | "
+            + "phone under 600, at least 5 s, words per second 3, watch 30 s\n"
+        )
+        fh.write("vault.drag-release | drag-release | deceleration 0.998, slack 2\n")
+
+
 class Pages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        start_runs()
+
     def test_the_fault_page_names_every_plant(self):
         code, got, out = DONE["fault"]
         self.assertEqual(code, 1, out)
@@ -1078,14 +1091,7 @@ class Pages(unittest.TestCase):
     def test_a_part_record_without_parts_is_not_judged(self):
         tmp = os.path.join(SCRATCH.name, "bare")
         table = os.path.join(SCRATCH.name, "parts.table")
-        with open(table, "w", encoding="utf8") as fh:
-            fh.write(
-                "vault.carousel-timing | carousel | "
-                + "phone under 600, at least 5 s, words per second 3, watch 30 s\n"
-            )
-            fh.write(
-                "vault.drag-release | drag-release | deceleration 0.998, slack 2\n"
-            )
+        write_part_table(table)
         with contextlib.redirect_stdout(io.StringIO()):
             code = flow.main(
                 [
@@ -1112,14 +1118,46 @@ class Pages(unittest.TestCase):
         self.assertEqual(written["table"], table)
         self.assertEqual(
             got["vault.carousel-timing"]["not_judged"],
-            ["carousel: no carousel part declared with a selector (--parts)"],
+            ["carousel: no carousel part declared, by selector or null (--parts)"],
         )
         self.assertEqual(
             got["vault.drag-release"]["not_judged"],
             [
-                "drag-release: no bottom-sheet or card part declared with a selector (--parts)"
+                "drag-release: no bottom-sheet or card part declared, by selector or null (--parts)"
             ],
         )
+
+    def test_a_part_declared_null_is_no_match_1015_paired_with_test_a_part_record_without_parts_is_not_judged(
+        self,
+    ):
+        table = os.path.join(SCRATCH.name, "null.table")
+        write_part_table(table)
+        card = "drag-release: no card part declared, by selector or null (--parts)"
+        for name, parts, drag, why in (
+            ("all-null", ("carousel", "bottom-sheet", "card"), "no match", []),
+            ("card-undeclared", ("carousel", "bottom-sheet"), "not judged", [card]),
+        ):
+            with self.subTest(name):
+                out = os.path.join(SCRATCH.name, name)
+                declared = os.path.join(SCRATCH.name, name + ".json")
+                with open(declared, "w", encoding="utf8") as fh:
+                    json.dump({"declared": dict.fromkeys(parts)}, fh)
+                page = os.path.join(FIXTURES, "tier01-fault.html")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = flow.main(
+                        [page, "--out", out, "--records", "--table", table]
+                        + ["--parts", declared]
+                    )
+                with open(os.path.join(out, "motion.json"), encoding="utf8") as fh:
+                    written = json.load(fh)
+                self.assertEqual(code, 0)
+                self.assertEqual(
+                    written["answers"],
+                    {"vault.carousel-timing": "no match", "vault.drag-release": drag},
+                )
+                self.assertEqual(
+                    written["records"]["vault.drag-release"]["not_judged"], why
+                )
 
     def test_a_cancelled_key_and_touch_scroll_fail(self):
         code, got, out = DONE["keys"]
@@ -1461,6 +1499,10 @@ class Pages(unittest.TestCase):
 
 
 class Pause(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        start_runs()
+
     TRIED = "changes what it shows more than 5 s after the page's load, and none of the 1 control(s) named for pausing it stops it, clicked; no carousel was declared, so whether the change shows cannot be told"
 
     def read(self, name):

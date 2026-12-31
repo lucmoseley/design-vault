@@ -1275,10 +1275,10 @@ class RecordUnits(unittest.TestCase):
         self.assertEqual(
             records.parse_value(
                 "line-length",
-                "body 50-75, columns 40-50, large 75, short 80 to 3 lines",
+                "body 45-75, columns 40-50, large 75, short 80 to 3 lines",
             ),
             {
-                "body_lo": 50,
+                "body_lo": 45,
                 "body_hi": 75,
                 "columns_lo": 40,
                 "columns_hi": 50,
@@ -1387,9 +1387,8 @@ class RecordUnits(unittest.TestCase):
         )
 
     def test_each_line_is_judged_by_its_blocks_role(self):
-        v = records.parse_value(
-            "line-length", "body 50-75, columns 40-50, large 75, short 80 to 3 lines"
-        )
+        modes = layout.parse_table(pathlib.Path(layout.TABLE).read_text())
+        v = modes["line-length"].value
 
         def block(n, size, length, *, full=True, at=0):
             return {
@@ -1401,16 +1400,17 @@ class RecordUnits(unittest.TestCase):
 
         blocks = [
             block(6, 16, 60),
-            block(6, 16, 45),
-            block(6, 16, 45),
-            block(6, 16, 45),
+            block(6, 16, 44),
+            block(6, 16, 44),
+            block(6, 16, 44),
             block(4, 32, 76),
             block(3, 16, 81),
             block(6, 16, 30, full=False),
+            block(5, 16, 45),
         ]
         facts = [
             {"columns": c, "fills": f}
-            for c, f in ((0, 0), (0, 0), (1, 0), (0, 1), (0, 0), (0, 0), (0, 0))
+            for c, f in ((0, 0), (0, 0), (1, 0), (0, 1), (0, 0), (0, 0), (0, 0), (0, 0))
         ]
         self.assertEqual(
             [
@@ -1418,7 +1418,7 @@ class RecordUnits(unittest.TestCase):
                 for f in records.line_faults(blocks, facts, v)
             ],
             [
-                ("p6", "sets lines of 45 characters as body text, which wants 50–75"),
+                ("p6", "sets lines of 44 characters as body text, which wants 45–75"),
                 (
                     "p4",
                     "sets lines of 76 characters as large text, which wants 75 or fewer",
@@ -1708,14 +1708,21 @@ class Records(unittest.TestCase):
                 self.assertEqual(self.width_faults(run, "fail"), faults)
 
     def test_like_items_that_fill_the_width_pass_with_their_line_length_774(self):
-        for name in ("columns", "index", "pane", "gutters"):
-            for role in ("reading", "default"):
-                run = f"fill-{name}-{role}"
-                with self.subTest(run):
-                    self.assertEqual(self.width_faults(run, "pass"), [])
-                    self.assertEqual(
-                        DONE[run][3]["records"]["answers"]["vault.line-length"], "pass"
-                    )
+        for run in (
+            "fill-columns-reading",
+            "fill-columns-default",
+            "fill-index-reading",
+            "fill-index-default",
+            "fill-pane-reading",
+            "fill-pane-default",
+            "fill-gutters-reading",
+            "fill-gutters-default",
+        ):
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, "pass"), [])
+                self.assertEqual(
+                    DONE[run][3]["records"]["answers"]["vault.line-length"], "pass"
+                )
 
     def test_controls_and_boxed_items_count_toward_the_filled_width_774(self):
         for run in ("fill-settings-default", "fill-questions-default"):

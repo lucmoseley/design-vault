@@ -354,8 +354,7 @@ def parse(argv):
     if at.parts:
         try:
             with open(at.parts, encoding="utf8") as fh:
-                selected, nulls = probe.declared_parts(fh.read())
-            at.declared = {**selected, **nulls}
+                at.declared = probe.merged_parts(fh.read())
         except OSError as exc:
             p.error(f"cannot read --parts {at.parts}: {exc.strerror}")
         except probe.DeclarationError as exc:
