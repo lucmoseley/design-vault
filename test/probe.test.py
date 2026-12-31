@@ -1560,7 +1560,7 @@ class Sweep(unittest.TestCase):
             (3, 1, 1),
         )
 
-    def changed_mid_read(self, changes_at, change, reads):
+    def changed_mid_read(self, changes_at, change, reads, before=""):
         page = f"""<!doctype html>
 <style>main * {{ width: 200px; font-size: 14px; color: #000 }}
 .dark {{ background: #000 }} .dark p {{ color: #fff }}</style>
@@ -1582,6 +1582,7 @@ class Sweep(unittest.TestCase):
             path = pathlib.Path(folder, "p.html")
             path.write_text(page, encoding="utf8")
             with probe.conditions.open_page(BROWSER, path.as_uri(), width=320) as at:
+                at.evaluate(f"() => {{ {before} }}")
                 results = probe.read(at, probe.parse(table))
                 self.assertFalse(at.evaluate("due"))
                 self.assertFalse(at.evaluate(f"'{probe.STASH}' in window"))
@@ -1598,6 +1599,49 @@ class Sweep(unittest.TestCase):
                     ),
                     ["14px", "14px"],
                 )
+
+    def test_a_role_read_again_finds_the_nodes_the_page_wrote_since_975(self):
+        self.assertEqual(
+            self.changed_mid_read(
+                ".dark p",
+                "document.querySelector('main').innerHTML += '';"
+                "document.body.className = 'dark';",
+                ["role:paragraph | authored:color"],
+                before="window.__vaultUnread = new Map([[document.body, 'never shown']]);",
+            ),
+            ["rgb(255, 255, 255)"] * 2,
+        )
+
+    def test_a_node_gone_as_the_browser_is_asked_is_read_again_975(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder, "p.html")
+            path.write_text(
+                "<!doctype html><style>p { font-size: 14px }</style><p>Text</p>",
+                encoding="utf8",
+            )
+            with probe.conditions.open_page(BROWSER, path.as_uri(), width=320) as at:
+                opened = at.context.new_cdp_session
+                swaps = ["document.body.innerHTML += ''"]
+
+                def session(page):
+                    devtools = opened(page)
+                    send = devtools.send
+
+                    def asked(method, params=None):
+                        if method == "CSS.getMatchedStylesForNode" and swaps:
+                            page.evaluate(swaps.pop())
+                        return send(method, params)
+
+                    devtools.send = asked
+                    return devtools
+
+                probe._cascades.clear()
+                with unittest.mock.patch.object(at.context, "new_cdp_session", session):
+                    results = probe.read(
+                        at, probe.parse("R | css:p | authored:font-size | present")
+                    )
+        self.assertEqual(swaps, [])
+        self.assertEqual([s.value for s in results[0].subjects], ["14px"])
 
     def test_a_page_that_recolours_mid_read_is_read_in_one_of_its_states_975(self):
         white_ink = "css:p where authored:color matches 255 | ground as oklch-l"

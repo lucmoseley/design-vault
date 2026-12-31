@@ -1960,6 +1960,8 @@ def _keyed(got, cells, wanted):
 
 
 def _fetch(page, wanted, parts):
+    from playwright.sync_api import Error as PlaywrightError
+
     select, specs = wanted.select, list(wanted.specs)
     if select.source in ("fonts", "sheet"):
         if select.source == "fonts":
@@ -1975,16 +1977,14 @@ def _fetch(page, wanted, parts):
         return [
             {**row, "by": dict(zip(specs, row["values"], strict=True))} for row in rows
         ]
-    unread = select.source == "role" and not select.all and reveal.any_unread(page)
-    if unread:
-        _locator(page, select, parts).evaluate_all(
-            f"(els) => {{ window.{EXPOSED} = new Set(els); }}"
-        )
-    located = _locator(page, select, parts, unread=unread)
-    args = _read_args(wanted, exposed=EXPOSED if unread else None)
-    rows, settled = _read_elements(page, located, wanted, args)
+    try:
+        rows, settled = _read_elements(page, wanted, parts)
+    except PlaywrightError as exc:
+        if "Could not find node" not in str(exc):
+            raise
+        settled = False
     if not settled:
-        rows, _ = _read_elements(page, located, wanted, args)
+        rows, _ = _read_elements(page, wanted, parts)
     for spec in specs:
         if spec[0] == "pixels":
             _cover_framed_pages(page)
@@ -1993,25 +1993,33 @@ def _fetch(page, wanted, parts):
     return rows
 
 
-def _read_elements(page, located, wanted, args):
+def _read_elements(page, wanted, parts):
+    select = wanted.select
+    unread = select.source == "role" and not select.all and reveal.any_unread(page)
+    located = _locator(page, select, parts, unread=unread)
+    args = _read_args(wanted, exposed=EXPOSED if unread else None)
+
+    def read(**asked):
+        if unread:
+            _locator(page, select, parts).evaluate_all(
+                f"(els) => {{ window.{EXPOSED} = new Set(els); }}"
+            )
+        return json.loads(located.evaluate_all(ELEMENTS_JS, {**args, **asked}))
+
     cascaded = [s for s in wanted.specs if s[0] in CASCADE_READS]
     if not cascaded:
-        got = json.loads(located.evaluate_all(ELEMENTS_JS, args))
+        got = read()
         return _keyed(got, got["cells"], wanted), True
     names = list(dict.fromkeys(s[1] for s in cascaded))
-    asked = {**args, "stash": STASH, "names": names}
     try:
         got = _with_sheets(
-            page,
-            lambda texts: json.loads(
-                located.evaluate_all(ELEMENTS_JS, {**asked, "texts": texts})
-            ),
+            page, lambda texts: read(stash=STASH, names=names, texts=texts)
         )
         rows = _keyed(got, got["cells"], wanted)
         authored, settled = _authored(page, names, got["cascade"])
         for spec in cascaded:
             texts = [values[spec[1]] for values in authored]
-            cells = (_resolved if spec[0] == "resolved" else _texts)(page, texts)
+            cells = _resolved(page, texts) if spec[0] == "resolved" else _texts(texts)
             for row, cell in zip(rows, cells, strict=True):
                 row["by"][spec] = cell
         return rows, settled
@@ -2183,14 +2191,14 @@ def _authored(page, names, got):
     return [moved.get(key) or known[key] for key in got["keys"]], not moved
 
 
-def _texts(_page, texts):
+def _texts(texts):
     cells = {text: {"value": text} for text in texts}
     return [cells[text] for text in texts]
 
 
 def _resolved(page, texts):
     if not any("var(" in text.lower() for text in texts):
-        return _texts(page, texts)
+        return _texts(texts)
     return page.evaluate(RESOLVE_JS, {"stash": STASH, "texts": texts})
 
 
