@@ -15,6 +15,7 @@ details = siblings.load(HERE, "drive-details.py")
 prelude = siblings.load(HERE, "access-page.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 
 TABLE = os.path.join(HERE, "check-access-pointer.table")
 SEP = " | "
@@ -143,9 +144,15 @@ def run(browser, at):
         mine = answering.unjudged()
         for pointer in conditions.POINTERS:
             with conditions.open_page(
-                browser, at.url, pointer=pointer, width=width, timeout=at.timeout
+                browser,
+                at.url,
+                pointer=pointer,
+                width=width,
+                timeout=at.timeout,
+                init_scripts=(reveal.WATCH_JS,),
             ) as page:
-                looping = max(looping, conditions.settle_drawn(page))
+                looping = max(looping, reveal.settle_revealed(page))
+                mine.unmeasured.extend(reveal.unread_reasons(page))
                 states = [judged(page, pointer, script)]
                 opened, unread = details.read_each_scoped(
                     page, functools.partial(judged, pointer=pointer, script=script)

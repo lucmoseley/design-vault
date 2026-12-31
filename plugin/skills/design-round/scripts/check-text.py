@@ -13,7 +13,9 @@ left (conditions.py's direction) for vault.rtl-digit-order, and under each
 browser locale vault.locale-numbers and vault.week-hour name. Each text's
 locale is its nearest lang attribute's, else the browser's; vault.week-hour
 also takes the browser's as the visitor's choice. The checks themselves are
-text-checks.py's.
+text-checks.py's. scroll-reveal.py scrolls a page that watches its scrolling once through
+before each read; text it could not judge is listed as unjudged under every
+check.
 
 Text inside code, pre, kbd and samp is code: only vault.code-quotes reads it.
 Text in script, style, svg, hidden elements and elements with no size of their
@@ -76,6 +78,7 @@ probe = siblings.load(HERE, "probe.py")
 conditions = siblings.load(HERE, "conditions.py")
 
 checks = siblings.load(HERE, "text-checks.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 
 TABLE = os.path.join(HERE, "check-text.table")
 WORDS = os.path.join(HERE, "check-text.words")
@@ -393,10 +396,16 @@ def sweep(browser, url, *, values, words, parts, timeout):
 
     def one(condition, width, **given):
         with conditions.open_page(
-            browser, url, width=width, timeout=timeout, **given
+            browser,
+            url,
+            width=width,
+            timeout=timeout,
+            init_scripts=(reveal.WATCH_JS,),
+            **given,
         ) as page:
-            conditions.settle_drawn(page)
+            reveal.settle_revealed(page)
             data = read_page(page, values)
+            data["unread"] = reveal.unread_texts(page)
             if condition.startswith("locale="):
                 asks = sorted(
                     {
