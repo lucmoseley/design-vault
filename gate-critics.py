@@ -93,7 +93,7 @@ RECHECK_PROMPT = PROMPT.with_name("recheck-critic-prompt.md")
 RECHECKERS = "abc"  # #193
 NAMED_PROMPT = PROMPT.with_name("named-reader-prompt.md")
 # measured: 15 of 24 known fixes read gone, 0 of 23 colour-only copies, #999
-NAMED_ORDERS = (("before", "after"), ("after", "before"))
+NAMED_ORDERS = (("before", "after"), ("after", "before"))  # ruling:R1013-1
 NAMED_READER = "claude-sonnet-5-6"
 # guess, #91: the first check and two re-checks
 NAMED_TRIES = 3
@@ -746,9 +746,11 @@ def read_pair(folder, told, faults, *, name, before, step):
     for i, (f, kind) in asked.items():
         out[f["id"]]["votes" if kind == "fault" else "opposite_votes"] = votes[i]
     for verdict in out.values():
-        gone = all(v == "gone" for v in verdict["votes"])
+        gone = all(v == "gone" for v in verdict["votes"])  # ruling:R1013-1
         swung = verdict["opposite_votes"]
-        verdict["opposite_new"] = bool(swung) and all(v == "added" for v in swung)
+        verdict["opposite_new"] = bool(swung) and all(  # ruling:R1013-1
+            v == "added" for v in swung
+        )
         verdict["confirmed"] = gone and not verdict["opposite_new"]
     return out, tokens
 
