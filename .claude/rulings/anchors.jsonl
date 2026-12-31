@@ -6,7 +6,7 @@
 {"path": "plugin/skills/design-round/scripts/check-dom.table", "text": "vault.landmark-elements | css:[data-vault-lone-link]:not(nav *, form *, label *, .gm-style *, $in-dialog) | attr:data-vault-lone-link | not matches $legal", "ids": ["R878-1"]}
 {"path": "plugin/skills/design-round/scripts/check-dom.table", "text": "vault.landmark-elements | css::is(div, section):is($header-name, $header-name-outer):not(header *, nav *, :has(header)) | tag | = header", "ids": ["R878-1"]}
 {"path": "plugin/skills/design-round/scripts/check-dom.table", "text": "vault.landmark-elements | css:[data-vault-top-logo]:not(nav *, footer *) | attr:data-vault-top-logo | absent", "ids": ["R878-1"]}
-{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.footer-ground | part:owner-block | ground as luminance | < all of (css:footer:not(:is(article, aside, section, nav, blockquote, figure, li, dialog) footer), [role=contentinfo]) ground as luminance", "ids": ["R892-1"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.footer-ground | part:owner-block | ground as luminance | < self footer-ground:owner-block as luminance", "ids": ["R892-1"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $value = where letters <= 12", "ids": ["R891-1"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $running-text = where letters > 12", "ids": ["R891-1"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.ground-step | $greys $on-dark-page $on-dark where page-tint < 0.025 | page-contrast | <= 1.3", "ids": ["R893-2"]}
@@ -17,10 +17,10 @@
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.side-accent | css:body *:not(blockquote, aside, [role=alert], [role=note], [aria-current]) where style:border-right-width > $divider | style:border-right-width minus style:border-top-width | <= 0px", "ids": ["R895-1"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $native-widget = [type=radio], [type=checkbox], [type=range]", "ids": ["R897-2"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $restyled-native-widget = css:input:is($native-widget) where style:appearance = none", "ids": ["R897-2"]}
-{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | css:input:not($native-widget), select, textarea, button where style:box-shadow != none | style:border-top-width | > 0px", "ids": ["R897-2"]}
-{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | $restyled-native-widget where style:box-shadow != none | style:border-top-width | > 0px", "ids": ["R897-2"]}
-{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | css:input:not($native-widget, [type=file]), select, textarea, button | style:border-top-style | != none", "ids": ["R897-2"]}
-{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | $restyled-native-widget | style:border-top-style | != none", "ids": ["R897-2"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | css:input:not($native-widget), select, textarea, button where style:box-shadow != none $no-outline | style:border-top-width | > 0px", "ids": ["R897-2"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | $restyled-native-widget where style:box-shadow != none $no-outline | style:border-top-width | > 0px", "ids": ["R897-2"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | css:input:not($native-widget, [type=file]), select, textarea, button $no-outline | style:border-top-width | > 0px", "ids": ["R897-2"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | $restyled-native-widget $no-outline | style:border-top-width | > 0px", "ids": ["R897-2"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | css:input[type=file] where style:border-top-width = 0px | style:border-top-width of ::file-selector-button | > 0px", "ids": ["R897-2"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $not-in-cell = $judged-apart, figcaption, caption", "ids": ["R932-3"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $not-in-text-cell = $not-in-cell, dt, th", "ids": ["R932-3"]}

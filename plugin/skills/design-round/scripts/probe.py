@@ -148,6 +148,12 @@ READS, one value per element:
                        else 0: role=switch, input[switch], or a checkbox drawn
                        as an empty pill
   switch-track         1 where it is the track of a switch or lies in one, else 0
+  in-part:<name>       1 where it is in that declared part, or is a wrapper whose
+                       text is all the part's, else 0, as where none is declared
+  footer-ground:<name> the ground behind most of the content outside that part
+                       in the footer that holds or comes before the element;
+                       a footer in a sectioning element, list or quotation is
+                       not the page's
   switch:on, switch:off, switch-contrast  the colour of a switch's track in each
                        state, and the on track over its ground in WCAG contrast.
                        The state the page does not show is set for the read and
@@ -286,6 +292,8 @@ NAMED_READS = (
     "switch",
     "underline",
     "column-share",
+    "in-part",
+    "footer-ground",
 )
 CASCADE_READS = ("authored", "resolved")
 KEYWORD_READS = (
@@ -340,7 +348,15 @@ READ_FORMS = (
     + " or one of "
     + ", ".join(KEYWORD_READS)
 )
-COLOUR_READS = ("style", "ground", "backdrop", "decl", "paint", "switch")
+COLOUR_READS = (
+    "style",
+    "ground",
+    "backdrop",
+    "decl",
+    "paint",
+    "switch",
+    "footer-ground",
+)
 NAMES_OF = {
     "paint": ("fill", "edge", "icon", "strongest"),
     "shade": ("least", "most", "chroma", "saturation"),
@@ -733,7 +749,7 @@ ROWS_JS = (
 const keptOf = (els, { all, exposed }, drawn = drawnTest()) =>
   (all ? els : els.filter((el) => unreadOf(el) || ((!exposed || window[exposed].has(el)) && drawn(el))));
 const overImages = new Map(), subjects = new Map();
-const rowsOf = (els, kept, { all, reads, groups, places, lineEm, lineShare }, pooled) => {
+const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShare }, pooled) => {
   const drawn = drawnTest();
   const uid = (el) => {
     if (!el) return null;
@@ -770,6 +786,23 @@ const rowsOf = (els, kept, { all, reads, groups, places, lineEm, lineShare }, po
     return layers.get(el);
   };
   const ground = (el) => (el ? layered(el).colour : [255, 255, 255, 255]);
+  const bare = (node) => node.textContent.replace(/\s+/g, '');
+  const inPart = (el, part) => {
+    if (!part) return false;
+    if (el.closest(part)) return true;
+    const held = [...el.querySelectorAll(part)].filter((p) => !p.parentElement.closest(part));
+    return held.length > 0 && bare(el) === held.map(bare).join('');
+  };
+  const FOOTERS = 'footer:not(:is(article, aside, section, nav, blockquote, figure, li, dialog) footer), [role=contentinfo]';
+  const footerGround = (el, part) => {
+    const footers = [...document.querySelectorAll(FOOTERS)];
+    const footer = footers.find((f) => f !== el && f.contains(el))
+      ?? footers.filter((f) => f.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    if (!footer) return null;
+    const content = [footer, ...footer.querySelectorAll('*')].filter((e) =>
+      !(part && e.closest(part)) && e.getClientRects().length && (ownText(e) || e.matches('img, svg')));
+    return commonest((content.length ? content : [footer]).map(ground));
+  };
   const ROW = 'li, tr, dt, dd, [role=row], [role=listitem], [role=option], [role=treeitem], [role=menuitem]';
   const rectOf = (el) => el.getBoundingClientRect();
   const beside = (a, b) => rectOf(a).top < rectOf(b).bottom && rectOf(b).top < rectOf(a).bottom;
@@ -1181,7 +1214,15 @@ const rowsOf = (els, kept, { all, reads, groups, places, lineEm, lineShare }, po
           topsOf[n].add(t);
           if (!lines.has(t)) lines.set(t, 0);
         }
-        lines.set(tops[0], lines.get(tops[0]) + w[0].length);
+        // a word broken across lines counts on each for the letters it has there
+        if (tops.length === 1) lines.set(tops[0], lines.get(tops[0]) + w[0].length);
+        else for (let i = 0, t = tops[0]; i < w[0].length; i++) {
+          range.setStart(node, w.index + i);
+          range.setEnd(node, w.index + i + 1);
+          const box = [...range.getClientRects()].find((b) => b.width > 0);
+          if (box) t = Math.round(box.top);
+          lines.set(t, (lines.get(t) ?? 0) + 1);
+        }
         for (const t of tops.slice(0, -1)) breaks.add(t);
       }
     }
@@ -1401,6 +1442,11 @@ const rowsOf = (els, kept, { all, reads, groups, places, lineEm, lineShare }, po
       case 'switch-contrast': return switchContrast(target);
       case 'switch-own': return { value: switchOf(target).own };
       case 'switch-track': return { value: inTrack(target) ? 1 : 0 };
+      case 'in-part': return { value: inPart(target, parts[read.name]) ? 1 : 0 };
+      case 'footer-ground': {
+        const c = footerGround(target, parts[read.name]);
+        return c ? { value: shown(c), rgba: c } : { value: null, why: 'no footer holds or comes before it' };
+      }
       case 'webfont': return { value: loadedFaces().some((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs)) ? 1 : 0 };
       case 'synthesised': {
         if (tcs.fontSynthesisWeight === 'none' && tcs.fontSynthesisStyle === 'none') return { value: 0 };
@@ -1844,7 +1890,7 @@ class Rows:
             [
                 {
                     "selector": _selector(self.page, wanted.select, self.parts),
-                    **_read_args(wanted),
+                    **_read_args(wanted, self.parts),
                 }
                 for wanted in asked.values()
             ],
@@ -1930,7 +1976,7 @@ def _spec(read):
     return (read.kind, read.name, read.scope, read.pseudo, read.lens)
 
 
-def _read_args(wanted, *, exposed=None):
+def _read_args(wanted, parts, *, exposed=None):
     return {
         "reads": [
             dict(zip(("kind", "name", "scope", "pseudo", "lens"), s, strict=True))
@@ -1939,6 +1985,7 @@ def _read_args(wanted, *, exposed=None):
         "groups": list(wanted.groups),
         "all": wanted.select.all,
         "exposed": exposed,
+        "parts": parts,
         "places": PLACES,
         "lineEm": LINE_EM,
         "lineShare": LINE_SHARE,
@@ -1997,7 +2044,7 @@ def _read_elements(page, wanted, parts):
     select = wanted.select
     unread = select.source == "role" and not select.all and reveal.any_unread(page)
     located = _locator(page, select, parts, unread=unread)
-    args = _read_args(wanted, exposed=EXPOSED if unread else None)
+    args = _read_args(wanted, parts, exposed=EXPOSED if unread else None)
 
     def read(**asked):
         if unread:

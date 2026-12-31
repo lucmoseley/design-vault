@@ -608,7 +608,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.ground-step
-- applies-when: web-surface; every pair of neighbouring grounds: the page ground, surface levels, a section band, a region
+- applies-when: web-surface; every pair of neighbouring grounds: the page ground, surface levels, a section band, a region; the owner block and its wrapper are vault.footer-ground's
 - question: Does each pair of neighbouring neutral grounds keep the gap vault.colour-distance sets for large greys sharing an edge, and does the whole neutral set span no more than about 1.3:1 from the page ground, deeper levels alternating or reusing tones rather than darkening past it?
 - answered-by: script
 - writes: ground step size

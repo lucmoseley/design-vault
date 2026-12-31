@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 import localhost  # noqa: E402
+import style_cases  # noqa: E402
 from progress_lines import counted, ticks  # noqa: E402
 
 SCRIPT = os.path.join(
@@ -41,6 +42,126 @@ WHOLE = {
 UNMET = {
     "vault.justify-space",
 }
+CASES = style_cases.load()
+OUTCOMES = {"pass", "fail", "no match"}
+# #1037: records short of a passing, a failing or a left-out case; it only shrinks
+SHORT = (
+    "vault.action-colour",
+    "vault.action-on-dark",
+    "vault.alignment-count",
+    "vault.axis-properties",
+    "vault.badge-case",
+    "vault.bar-ground",
+    "vault.body-ink",
+    "vault.body-width-size",
+    "vault.border-image",
+    "vault.border-shadow",
+    "vault.border-style",
+    "vault.border-width",
+    "vault.breakpoint-unit",
+    "vault.button-group-size",
+    "vault.button-size",
+    "vault.calm-colour-share",
+    "vault.caption-colours",
+    "vault.card-treatment",
+    "vault.caret-shape",
+    "vault.code-size",
+    "vault.color-scheme",
+    "vault.colour-pair",
+    "vault.control-font",
+    "vault.dark-ground",
+    "vault.dark-raise",
+    "vault.destructive-fill",
+    "vault.disabled-dim",
+    "vault.edge-alpha",
+    "vault.edge-over-image",
+    "vault.edit-wrap",
+    "vault.emphasis-cue",
+    "vault.emphasis-form",
+    "vault.emphasis-weight",
+    "vault.face-count",
+    "vault.fallback-metrics",
+    "vault.figures",
+    "vault.fluid-type",
+    "vault.font-smoothing",
+    "vault.font-stack",
+    "vault.font-unit",
+    "vault.full-height",
+    "vault.gradient-kind",
+    "vault.gradient-place",
+    "vault.gradient-space",
+    "vault.gradient-text",
+    "vault.heading-fill",
+    "vault.heading-hyphens",
+    "vault.heading-narrow",
+    "vault.heading-rule",
+    "vault.heading-sizes",
+    "vault.heading-space",
+    "vault.hyphen-char",
+    "vault.hyphen-chars",
+    "vault.hyphen-lines",
+    "vault.image-edge",
+    "vault.image-fallback-colour",
+    "vault.image-scaling",
+    "vault.image-wash",
+    "vault.justify-space",
+    "vault.kerning",
+    "vault.key-action",
+    "vault.leading-unitless",
+    "vault.link-red-green",
+    "vault.link-underline-offset",
+    "vault.link-underline-weight",
+    "vault.list-header-fill",
+    "vault.list-marker",
+    "vault.measure-unit",
+    "vault.name-case",
+    "vault.native-accent",
+    "vault.price-ground",
+    "vault.prose-width",
+    "vault.radius-scale",
+    "vault.region-fill",
+    "vault.root-size",
+    "vault.rtl-images",
+    "vault.rtl-sides",
+    "vault.ruby-position",
+    "vault.selection-colour",
+    "vault.shadow-form",
+    "vault.side-accent",
+    "vault.side-indent",
+    "vault.size-ceiling",
+    "vault.size-count",
+    "vault.size-span",
+    "vault.skeleton-colour",
+    "vault.skip-ink",
+    "vault.spacing-step",
+    "vault.spelling-mark",
+    "vault.stacked-row-header",
+    "vault.status-hue",
+    "vault.surface-shadow",
+    "vault.switch-on",
+    "vault.table-align",
+    "vault.table-print-header",
+    "vault.table-text-narrow",
+    "vault.tag-fill",
+    "vault.tag-shape",
+    "vault.text-align",
+    "vault.text-colour-strength",
+    "vault.text-columns",
+    "vault.text-on-dark",
+    "vault.text-steps",
+    "vault.text-stroke",
+    "vault.text-wrap",
+    "vault.textarea-resize",
+    "vault.touch-action",
+    "vault.true-faces",
+    "vault.type-floor",
+    "vault.type-size",
+    "vault.type-tracking",
+    "vault.type-weight",
+    "vault.weight-count",
+    "vault.white-space",
+    "vault.zebra-tint",
+)
 
 
 SCRIPTS = os.path.dirname(SCRIPT)
@@ -1323,7 +1444,7 @@ class RecordsOnAPage(unittest.TestCase):
                 got = self.finding(rid, items, css=css)
                 self.assertEqual(
                     {m["subject"] for m in got["misses"]},
-                    {"li#list", "li#div", "li#inline"},
+                    {"li#list", "li#div > div", "li#inline"},
                 )
 
     def test_a_wrappers_one_line_parts_are_no_narrow_column_874(self):
@@ -1591,9 +1712,9 @@ class RecordsOnAPage(unittest.TestCase):
         held += f'<div role="button" id="own-role">{TALE}<span id="set-role">{TALE}</span></div>'
         css = f"{UNDER_40_A_LINE} #in * {{ line-height: 1.1; text-align: center; white-space: normal }}"
         for rid, own, wrapped in (
-            ("vault.centred-text", prose | captions | cells, captions | cells),
-            ("vault.type-leading", prose | headings | captions | cells, cells),
-            ("vault.hyphens-body", prose, set()),
+            ("vault.centred-text", prose | captions | cells, captions | cells | {"li"}),
+            ("vault.type-leading", prose | headings | captions | cells, cells | {"li"}),
+            ("vault.hyphens-body", prose, {"li"}),
         ):
             with self.subTest(rid):
                 _, got = self.missed(
@@ -2943,6 +3064,44 @@ class RecordsOnAPage(unittest.TestCase):
             <td id="sentence">{SENTENCE}</td></tr></table>""",
         )
         self.assertEqual(got, {"td#amount"})
+
+
+class Cases(RecordsOnAPage):
+    """test/style_cases, one test per record."""
+
+
+# RecordsOnAPage's own tests run once, under its name
+for name in [n for n in dir(RecordsOnAPage) if n.startswith("test_")]:
+    setattr(Cases, name, None)
+
+
+def _run_cases(rid):
+    def test(self):
+        for case in CASES[rid]:
+            run = {k: v for k, v in case.items() if k != "want"}
+            run.setdefault("widths", (320, 1024))
+            with self.subTest(body=case["body"], css=case["css"]):
+                got = self.finding(rid, **run)
+                self.assertEqual(got["answer"], case["want"], got)
+
+    return test
+
+
+for rid in CASES:
+    setattr(Cases, "test_" + re.sub(r"\W", "_", rid), _run_cases(rid))
+
+
+class Guard(unittest.TestCase):
+    def test_every_record_passes_fails_and_leaves_out_a_case_1037(self):
+        short = [
+            rid
+            for rid in table_ids()
+            if not OUTCOMES <= {c["want"] for c in CASES.get(rid, ())}
+        ]
+        self.assertEqual(sorted(short), sorted(SHORT))
+
+    def test_every_case_is_of_a_record_the_table_answers_1037(self):
+        self.assertLessEqual(set(CASES), set(table_ids()))
 
 
 class AcrossPages(unittest.TestCase):

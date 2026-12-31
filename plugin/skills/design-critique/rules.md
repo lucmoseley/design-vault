@@ -24,6 +24,8 @@ A record the vault owns also gives `stage`, `reasons`, `ledger` and `status`, an
 - `ledger`: the coverage ledger row keys it fills, comma-separated, or `none`.
 - `status`: `live`, or `staged` for a record that reaches no agent until the load-change test for its tier passes (#258, the spec's §The load-change test).
 
+A record `check-style.py` answers has a page that passes it, one that fails it and one it leaves out, in `test/style_cases/`, and a case for each limb of its `applies-when`, `question` and `output`, each exception and each accepted alternative included. A record that applies to every page is left out on a page without its subject. A limb no script can judge is named in the record's `inputs` or `output`, so no pass reads as covering it.
+
 A rule checked both by a script or the code and by the look is two questions, each with one answerer. The look half yields to the other half, which links them.
 
 ## How the records are answered

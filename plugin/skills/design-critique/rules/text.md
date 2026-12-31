@@ -1374,7 +1374,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - inputs: the block's alignment (`vault.text-align`), its line length in characters as set (`vault.line-length`), its content language
-- output: justified → `hyphens: auto` (`vault.justify-space`); ragged and under 40 characters → `auto`; ragged and under 50 in a language of long compound words (German and the like) → `auto`; ragged otherwise → leave `manual`; `auto` always with `lang` on the element or an ancestor
+- output: justified → `hyphens: auto` (`vault.justify-space`); ragged and under 40 characters → `auto`; ragged and under 50 in a language of long compound words (one that writes compounds as one word: German, Dutch, Swedish and most other Germanic languages but English, Finnish, Estonian, Hungarian; Stymne et al., Computational Linguistics 39(4), 2013) → `auto`; ragged otherwise → leave `manual`; `auto` always with `lang` on the element or an ancestor
 - target: Leave ragged body text unhyphenated at a normal measure; turn on `hyphens: auto`, with `lang` declared, on any block whose rendered line is under 40 characters, or under 50 in a long-word language. Switch on the block's own width: a container query wherever such blocks sit in containers of different widths, a media query only where the block's width follows the viewport.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#hyphenate-by-measure

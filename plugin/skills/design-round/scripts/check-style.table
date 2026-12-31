@@ -15,6 +15,10 @@ define $controls = css:input, select, textarea, button
 # https://html.spec.whatwg.org/multipage/rendering.html#widgets: non-devolvable, so drawn whatever their border unless appearance is none ruling:R897-2
 define $native-widget = [type=radio], [type=checkbox], [type=range]
 define $restyled-native-widget = css:input:is($native-widget) where style:appearance = none
+# a border or an outline draws an edge, and a field may draw only its underline
+# Chromium keeps an outline's width where its style is none
+define $unoutlined = ^none\b|\s0px$
+define $no-outline = where style:outline-style+outline-width matches $unoutlined where style:border-bottom-width = 0px
 define $not-pill = where style:border-top-left-radius per height < 0.5
 define $gradient = where style:background-image matches gradient\(
 # 0.179 is where white and black text tie, vault.fill-text
@@ -24,7 +28,7 @@ define $on-dark-page = where body ground as luminance < 0.179
 define $on-light-page = where body ground as luminance >= 0.179
 define $over-dark = where backdrop as luminance < 0.179
 define $over-light = where backdrop as luminance >= 0.179
-define $greys = css:body * where switch-track = 0 where style:background-color as alpha = 1 where ground as oklch-c < 0.05
+define $greys = css:body * where switch-track = 0 where in-part:owner-block = 0 where style:background-color as alpha = 1 where ground as oklch-c < 0.05
 define $per-em = style:line-height per style:font-size
 define $wrapped-leading = $per-em | >= 1.3
 define $narrow-leading = $per-em | between 1.3 and 1.6
@@ -44,6 +48,12 @@ define $not-in-cell = $judged-apart, figcaption, caption
 define $not-in-text-cell = $not-in-cell, dt, th
 define $cell = css:dt, td, th, :is(dt, td, th) :not(:is(dt, td, th) :is($not-in-cell), :is(dt, td, th) :is($not-in-cell) *)
 define $text-cell = css:td, td :not(td :is($not-in-text-cell), td :is($not-in-text-cell) *)
+define $item = css:li, li :not(li :is($not-in-cell, dt, table), li :is($not-in-cell, dt, table) *)
+# $prose less its list items, which $item reads on the block that sets their text
+define $own-prose = css:p, dd, blockquote
+# closed compounds, in most Germanic languages but English and in Uralic ones: https://aclanthology.org/J13-4009.pdf
+define $other-tongue = where lang not matches ^(de|nl|af|sv|da|nb|nn|no|is|fi|et|hu)\b
+define $long-word = where lang matches ^(de|nl|af|sv|da|nb|nn|no|is|fi|et|hu)\b
 define $caption = css:figcaption, caption, :is(figcaption, caption) :not(:is(figcaption, caption) :is($judged-apart), :is(figcaption, caption) :is($judged-apart) *)
 # guess, #932
 define $hyphenated-script-word = [^\s\w]*(?:(?![\u0590-\u08ff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af])[^\W\d_]){2,}[^\s\w]*
@@ -113,7 +123,7 @@ vault.ground-step | $greys $on-dark-page $on-dark where page-tint < 0.025 | page
 vault.ground-step | $greys $on-dark-page $on-light | page-contrast | <= 1.3
 vault.ground-step | $greys where fill-distance > 0 | fill-distance | >= 3
 vault.price-ground | css:body * where text matches ^\s*[£$€]\s?\d | ground | = parent ground
-vault.footer-ground | part:owner-block | ground as luminance | < all of (css:footer:not(:is(article, aside, section, nav, blockquote, figure, li, dialog) footer), [role=contentinfo]) ground as luminance
+vault.footer-ground | part:owner-block | ground as luminance | < self footer-ground:owner-block as luminance
 vault.region-fill | css:nav, aside, [role=navigation], [role=complementary] | ground as oklch-c | < 0.05
 vault.bar-ground | css:header, nav, [role=banner], [role=navigation] where ground as oklch-c >= 0.05 | count | <= 1
 vault.bar-ground | part:service-bar | ground as oklch-l | > all of (part:brand-bar) ground as oklch-l
@@ -245,11 +255,16 @@ vault.type-floor | css:small, figcaption, caption | style:font-size times xheigh
 vault.code-size | css:p code, li code, p kbd, p samp | style:font-size times xheight | within 3% of parent style:font-size times parent xheight
 vault.fluid-type | $text where authored:font-size matches vw | authored:font-size | matches ^clamp\(\s*[\d.]+rem\s*,.*vw\b.*,\s*[\d.]+rem\s*\)$
 vault.leading-unitless | $text | authored:line-height | matches ^(|normal|[\d.]+|var\(.+\)|inherit|initial|unset)$
-vault.type-leading | $prose where own-lines >= 2 | $wrapped-leading
-vault.type-leading | $prose where own-lines >= 3 where measure $in-column | $column-leading
-vault.type-leading | $prose where own-lines >= 3 where measure $past-column | $wide-leading
-vault.type-leading | $prose where own-lines >= 3 where measure $under-column | $narrow-leading
-vault.type-leading | $prose $tall-script | $tall-script-leading
+vault.type-leading | $own-prose where own-lines >= 2 | $wrapped-leading
+vault.type-leading | $own-prose where own-lines >= 3 where measure $in-column | $column-leading
+vault.type-leading | $own-prose where own-lines >= 3 where measure $past-column | $wide-leading
+vault.type-leading | $own-prose where own-lines >= 3 where measure $under-column | $narrow-leading
+vault.type-leading | $own-prose $tall-script | $tall-script-leading
+vault.type-leading | $item where passage-lines >= 2 | $wrapped-leading
+vault.type-leading | $item where passage-lines >= 3 where passage-measure $in-column | $column-leading
+vault.type-leading | $item where passage-lines >= 3 where passage-measure $past-column | $wide-leading
+vault.type-leading | $item where passage-lines >= 3 where passage-measure $under-column | $narrow-leading
+vault.type-leading | $item where passage-lines >= 1 $tall-script | $tall-script-leading
 vault.type-leading | $cell where passage-lines >= 2 | $wrapped-leading
 vault.type-leading | $cell where passage-lines >= 3 where passage-measure $in-column | $column-leading
 vault.type-leading | $cell where passage-lines >= 3 where passage-measure $past-column | $wide-leading
@@ -262,7 +277,7 @@ vault.type-leading | $headings where style:font-size >= 48px where style:font-si
 vault.type-leading | $headings where style:font-size >= 72px | $per-em | between 0.9 and 1.05
 vault.type-leading | css:figcaption, caption | $per-em | between 1.3 and $short-copy-top
 vault.type-leading | role:button where lines = 1 | $per-em | between 1.0 and 1.25
-vault.type-leading | css:li, [role=option], [role=menuitem] where own-lines >= 3 | $per-em | >= 1.0
+vault.type-leading | css:[role=option], [role=menuitem] where own-lines >= 3 | $per-em | >= 1.0
 vault.heading-space | css::is(h1, h2, h3, h4, h5, h6):not(:first-child) | style:margin-top per style:margin-bottom | >= 1.5
 
 # Typography: tracking
@@ -280,20 +295,31 @@ vault.type-tracking | $text where style:font-stretch < 100% | style:letter-spaci
 # Text
 vault.text-align | $prose where style:direction = ltr | style:text-align | in start or left or center
 vault.text-align | $prose where style:direction = rtl | style:text-align | in start or right or center
-vault.centred-text | css:p, li, dd where style:text-align = center | own-lines | $centred-lines
+vault.centred-text | css:p, dd where style:text-align = center | own-lines | $centred-lines
+vault.centred-text | $item where style:text-align = center where passage-lines >= 1 | passage-lines | $centred-lines
 vault.centred-text | $cell where style:text-align = center where passage-lines >= 1 | passage-lines | $centred-lines
 vault.centred-text | $caption where style:text-align = center where passage-lines >= 1 | passage-lines | $centred-lines
 vault.centred-text | css:blockquote where style:text-align = center | lines | $centred-lines
 vault.alignment-count | css:p, li, blockquote, dd where own-lines > 3 | distinct style:text-align within css:section, article, aside, main, header, footer, nav, form | <= 1
 vault.justify-space | $prose where style:text-align = justify | style:text-justify | not in inter-character or distribute
 vault.justify-space | $prose where style:text-align = justify | style:letter-spacing | = 0px
-vault.hyphens-body | $prose where style:text-align = justify where own-lines >= 1 | style:hyphens | = auto
-vault.hyphens-body | $prose where style:text-align != justify where own-lines >= 3 where measure $hyphenate-under | style:hyphens | = auto
-vault.hyphens-body | $prose where style:text-align != justify where own-lines >= 3 where measure $unhyphenated-from | style:hyphens | = manual
-vault.hyphens-body | $prose where style:hyphens = auto | lang | present
+vault.hyphens-body | $own-prose where style:text-align = justify where own-lines >= 1 | style:hyphens | = auto
+vault.hyphens-body | $own-prose where style:text-align != justify where own-lines >= 3 where measure $hyphenate-under | style:hyphens | = auto
+vault.hyphens-body | $own-prose where style:text-align != justify where own-lines >= 3 where measure $unhyphenated-from | style:hyphens | = manual
+vault.hyphens-body | $own-prose where style:text-align != justify where own-lines >= 3 where measure between 40 and 49 $other-tongue | style:hyphens | = manual
+vault.hyphens-body | $own-prose where style:text-align != justify where own-lines >= 3 where measure < 50 $long-word | style:hyphens | = auto
+vault.hyphens-body | $own-prose where style:hyphens = auto | lang | present
+vault.hyphens-body | $item where style:text-align = justify where passage-lines >= 1 $hyphenable | style:hyphens | = auto
+vault.hyphens-body | $item where style:text-align != justify where passage-lines >= 3 where passage-measure $hyphenate-under $hyphenable | style:hyphens | = auto
+vault.hyphens-body | $item where style:text-align != justify where passage-lines >= 3 where passage-measure $unhyphenated-from | style:hyphens | = manual
+vault.hyphens-body | $item where style:text-align != justify where passage-lines >= 3 where passage-measure between 40 and 49 $other-tongue | style:hyphens | = manual
+vault.hyphens-body | $item where style:text-align != justify where passage-lines >= 3 where passage-measure < 50 $long-word $hyphenable | style:hyphens | = auto
+vault.hyphens-body | $item where style:hyphens = auto where passage-lines >= 1 | lang | present
 vault.hyphens-body | $text-cell where style:text-align = justify where passage-lines >= 1 $hyphenable | style:hyphens | = auto
 vault.hyphens-body | $text-cell where style:text-align != justify where passage-lines >= 3 where passage-measure $hyphenate-under $hyphenable | style:hyphens | = auto
 vault.hyphens-body | $text-cell where style:text-align != justify where passage-lines >= 3 where passage-measure $unhyphenated-from | style:hyphens | = manual
+vault.hyphens-body | $text-cell where style:text-align != justify where passage-lines >= 3 where passage-measure between 40 and 49 $other-tongue | style:hyphens | = manual
+vault.hyphens-body | $text-cell where style:text-align != justify where passage-lines >= 3 where passage-measure < 50 $long-word $hyphenable | style:hyphens | = auto
 vault.hyphens-body | $text-cell where style:hyphens = auto where passage-lines >= 1 | lang | present
 vault.hyphen-chars | $text where style:hyphens = auto | style:hyphenate-limit-chars | = 5 2 3
 vault.hyphen-lines | $text where style:hyphens = auto | hyphen-run | <= 3
@@ -343,8 +369,8 @@ vault.caret-shape | css:input, textarea, [contenteditable] | style:caret-shape |
 vault.textarea-resize | css:textarea where style:field-sizing != content | style:resize | not in none or horizontal
 vault.touch-action | css:button, [role=button], input, select, textarea | style:touch-action | = manipulation
 vault.touch-action | css:html, body | style:touch-action | not in none or pan-x or pan-y
-vault.forced-colour-edges | css:input:not($native-widget), select, textarea, button where style:box-shadow != none | style:border-top-width | > 0px
-vault.forced-colour-edges | $restyled-native-widget where style:box-shadow != none | style:border-top-width | > 0px
+vault.forced-colour-edges | css:input:not($native-widget), select, textarea, button where style:box-shadow != none $no-outline | style:border-top-width | > 0px
+vault.forced-colour-edges | $restyled-native-widget where style:box-shadow != none $no-outline | style:border-top-width | > 0px
 
 # Surfaces
 vault.border-width | css:hr:first-child, hr:last-child | style:border-top-width | = 1px
@@ -390,10 +416,14 @@ vault.table-text-narrow | css:td, th where style:font-size < 16px | style:font-s
 vault.stacked-row-header | css:tr > :first-child where parent style:display != table-row | tag | = th
 vault.stacked-row-header | css:tr > :first-child where parent style:display != table-row | attr:scope | = row
 vault.tag-shape | part:tag | style:border-top-left-radius per height | >= 0.5
+vault.forced-colour-edges | $controls where style:box-shadow != none where style:outline-style+outline-width not matches $unoutlined | style:outline-style | != none
+vault.forced-colour-edges | $controls where style:box-shadow != none where style:border-bottom-width > 0px | style:border-bottom-style | != none
 
 under forced_colours
-vault.forced-colour-edges | css:input:not($native-widget, [type=file]), select, textarea, button | style:border-top-style | != none
-vault.forced-colour-edges | $restyled-native-widget | style:border-top-style | != none
+vault.forced-colour-edges | $controls where style:outline-style+outline-width not matches $unoutlined | style:outline-style | != none
+vault.forced-colour-edges | $controls where style:border-bottom-width > 0px | style:border-bottom-style | != none
+vault.forced-colour-edges | css:input:not($native-widget, [type=file]), select, textarea, button $no-outline | style:border-top-width | > 0px
+vault.forced-colour-edges | $restyled-native-widget $no-outline | style:border-top-width | > 0px
 vault.forced-colour-edges | css:input[type=file] where style:border-top-width = 0px | style:border-top-width of ::file-selector-button | > 0px
 
 under print
