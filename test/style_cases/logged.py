@@ -1,5 +1,3 @@
-"""#1037: the faults logged against the table."""
-
 from style_cases import case
 
 OWNER = {"parts": {"owner-block": ".owner"}}

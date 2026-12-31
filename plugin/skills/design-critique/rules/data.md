@@ -108,6 +108,8 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: dated 2027-10-16
 - owner: vault
 - stage: treatment
+- inputs: the table's drawn height; the script reads a table over one screen tall as one that can run past a printed page
+- output: the header row in `thead`, displayed as a header group in print
 - target: Put a long data table's header row in `thead`, never as a first `tbody` row.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: table
@@ -208,6 +210,8 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each cell's drawn text and the side it sits at
+- output: a cell or heading off its side → fail; numbers that cannot be totalled are known as phone numbers opening `+` or `0`, dates written with a four-digit year, and UK postcodes; one precision and decimal alignment are not read
 - target: In a table, left-align text cells; right-align numbers a visitor compares or totals, at one precision, in the figures `vault.figures` sets; align phone numbers, postcodes and dates as text; set a dash, N/A or label in a column of numbers as its numbers; give each heading its column's alignment.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: table
@@ -273,6 +277,8 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each body row's first cell at the narrow widths; the script reads its `th` and `scope`, not whether it is set apart as a title or whether the other cells show their column labels
+- output: each stacked row's first cell `th scope="row"`, set apart as the block's title; every other cell labelled with its column
 - target: When a table stacks, make each row's first cell a `th scope="row"` styled as the block's title, and print each other cell's column label before its value from a `data-label`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: table

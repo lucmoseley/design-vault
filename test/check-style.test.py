@@ -37,131 +37,13 @@ WHOLE = {
     "vault.action-colour": "role:button where ",
     "vault.calm-colour-share": "body",
     "vault.text-steps": "ground rgb(250, 250, 250)",
-    "vault.fallback-metrics": "@font-face f-fallback-metrics",
 }
 UNMET = {
+    "vault.gradient-text",
     "vault.justify-space",
 }
 CASES = style_cases.load()
 OUTCOMES = {"pass", "fail", "no match"}
-# #1037: records short of a passing, a failing or a left-out case; it only shrinks
-SHORT = (
-    "vault.action-colour",
-    "vault.action-on-dark",
-    "vault.alignment-count",
-    "vault.axis-properties",
-    "vault.badge-case",
-    "vault.bar-ground",
-    "vault.body-ink",
-    "vault.body-width-size",
-    "vault.border-image",
-    "vault.border-shadow",
-    "vault.border-style",
-    "vault.border-width",
-    "vault.breakpoint-unit",
-    "vault.button-group-size",
-    "vault.button-size",
-    "vault.calm-colour-share",
-    "vault.caption-colours",
-    "vault.card-treatment",
-    "vault.caret-shape",
-    "vault.code-size",
-    "vault.color-scheme",
-    "vault.colour-pair",
-    "vault.control-font",
-    "vault.dark-ground",
-    "vault.dark-raise",
-    "vault.destructive-fill",
-    "vault.disabled-dim",
-    "vault.edge-alpha",
-    "vault.edge-over-image",
-    "vault.edit-wrap",
-    "vault.emphasis-cue",
-    "vault.emphasis-form",
-    "vault.emphasis-weight",
-    "vault.face-count",
-    "vault.fallback-metrics",
-    "vault.figures",
-    "vault.fluid-type",
-    "vault.font-smoothing",
-    "vault.font-stack",
-    "vault.font-unit",
-    "vault.full-height",
-    "vault.gradient-kind",
-    "vault.gradient-place",
-    "vault.gradient-space",
-    "vault.gradient-text",
-    "vault.heading-fill",
-    "vault.heading-hyphens",
-    "vault.heading-narrow",
-    "vault.heading-rule",
-    "vault.heading-sizes",
-    "vault.heading-space",
-    "vault.hyphen-char",
-    "vault.hyphen-chars",
-    "vault.hyphen-lines",
-    "vault.image-edge",
-    "vault.image-fallback-colour",
-    "vault.image-scaling",
-    "vault.image-wash",
-    "vault.justify-space",
-    "vault.kerning",
-    "vault.key-action",
-    "vault.leading-unitless",
-    "vault.link-red-green",
-    "vault.link-underline-offset",
-    "vault.link-underline-weight",
-    "vault.list-header-fill",
-    "vault.list-marker",
-    "vault.measure-unit",
-    "vault.name-case",
-    "vault.native-accent",
-    "vault.price-ground",
-    "vault.prose-width",
-    "vault.radius-scale",
-    "vault.region-fill",
-    "vault.root-size",
-    "vault.rtl-images",
-    "vault.rtl-sides",
-    "vault.ruby-position",
-    "vault.selection-colour",
-    "vault.shadow-form",
-    "vault.side-accent",
-    "vault.side-indent",
-    "vault.size-ceiling",
-    "vault.size-count",
-    "vault.size-span",
-    "vault.skeleton-colour",
-    "vault.skip-ink",
-    "vault.spacing-step",
-    "vault.spelling-mark",
-    "vault.stacked-row-header",
-    "vault.status-hue",
-    "vault.surface-shadow",
-    "vault.switch-on",
-    "vault.table-align",
-    "vault.table-print-header",
-    "vault.table-text-narrow",
-    "vault.tag-fill",
-    "vault.tag-shape",
-    "vault.text-align",
-    "vault.text-colour-strength",
-    "vault.text-columns",
-    "vault.text-on-dark",
-    "vault.text-steps",
-    "vault.text-stroke",
-    "vault.text-wrap",
-    "vault.textarea-resize",
-    "vault.touch-action",
-    "vault.true-faces",
-    "vault.type-floor",
-    "vault.type-size",
-    "vault.type-tracking",
-    "vault.type-weight",
-    "vault.weight-count",
-    "vault.white-space",
-    "vault.zebra-tint",
-)
 
 
 SCRIPTS = os.path.dirname(SCRIPT)
@@ -3067,10 +2949,9 @@ class RecordsOnAPage(unittest.TestCase):
 
 
 class Cases(RecordsOnAPage):
-    """test/style_cases, one test per record."""
+    pass
 
 
-# RecordsOnAPage's own tests run once, under its name
 for name in [n for n in dir(RecordsOnAPage) if n.startswith("test_")]:
     setattr(Cases, name, None)
 
@@ -3098,7 +2979,7 @@ class Guard(unittest.TestCase):
             for rid in table_ids()
             if not OUTCOMES <= {c["want"] for c in CASES.get(rid, ())}
         ]
-        self.assertEqual(sorted(short), sorted(SHORT))
+        self.assertEqual(short, [])
 
     def test_every_case_is_of_a_record_the_table_answers_1037(self):
         self.assertLessEqual(set(CASES), set(table_ids()))

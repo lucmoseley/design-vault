@@ -50,6 +50,8 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 
 ### vault.action-on-dark
 - applies-when: web-surface; every button on a dark or brand-coloured ground: a night section, a dark nav or footer, a brand-colour hero
+- inputs: the ground behind each button, the declared `brand-fill`, the button's fill, edge and label
+- output: the script knows a light brand ground only by its `brand-fill` declaration, takes an underline as the one other cue it reads, and leaves disabled buttons out
 - question: On a dark or brand-coloured ground, does each button take the inverse treatment, a light fill or a light edge and label, its fill or edge at 3:1 against the ground where that is its one cue?
 - answered-by: script
 - writes: button colour on a dark ground
@@ -83,6 +85,8 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 
 ### vault.button-group-size
 - applies-when: web-surface; every group of two or more buttons offered together: a dialog's actions, a form's submit and cancel, a hero's pair, a segmented set
+- inputs: each button's height, corner radii and parent
+- output: the script takes buttons of one parent as a group and leaves a segmented control's unequal corners out; it does not judge links styled as buttons, or a group split across wrappers
 - question: Do the buttons in each group share one height and one corner shape, the preferred choice marked by its emphasis rung rather than by a larger size?
 - answered-by: script
 - writes: button size within a group
@@ -245,6 +249,8 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 
 ### vault.destructive-fill
 - applies-when: web-surface; every button that deletes data or does what a visitor cannot easily undo
+- inputs: the fills of the declared `destructive-action` and `primary-action`
+- output: the script judges only buttons so declared
 - question: Does each destructive button take a fill other than the main action's?
 - answered-by: script
 - writes: destructive action style
@@ -261,6 +267,8 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 
 ### vault.button-size
 - applies-when: web-surface; every button, and every link styled as one
+- inputs: each button's and styled link's height
+- output: the script does not judge a link styled as a button inside navigation or holding a block, or whether each height suits its place
 - question: Do the page's buttons take three heights at most: the compact, the ordinary and one step larger?
 - answered-by: script
 - writes: button size

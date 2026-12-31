@@ -171,6 +171,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.body-ink
 - applies-when: web-surface; body text on a light ground
+- inputs: the ground's lightness, the text's role
+- output: body text on a light ground 7:1 or more; text declared `secondary-text` is left to `vault.text-steps`. The script does not judge the 12:1
 - question: Is body text on a light ground a near-black or dark grey at 7:1 or more against its ground, about 12:1 where the brand allows, rather than a mid grey?
 - answered-by: script
 - writes: body text colour
@@ -186,7 +188,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.text-steps
 - applies-when: web-surface; every ground that holds text
-- question: Does each ground hold at most two readable text colours, primary about 12:1 and secondary 4.5:1 or more, each a solid colour measured on that ground, plus a defined placeholder colour at 4.5:1 and a defined disabled colour, with further rank carried by weight, size and space rather than a third grey?
+- question: Does each ground hold at most two readable text colours, primary about 12:1 and secondary 4.5:1 or more, a status or link hue aside, each a solid colour measured on that ground, plus a defined placeholder colour at 4.5:1 and a defined disabled colour, with further rank carried by weight, size and space rather than a third grey?
 - answered-by: script
 - writes: text colour steps
 - yields-to: level 2
@@ -195,7 +197,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: value
 - inputs: the grounds that hold text, the text's role (primary, secondary, placeholder, disabled)
-- output: per ground, primary about 12:1 and secondary 4.5:1 or more, both solid; placeholder 4.5:1 or more; disabled defined, free of the contrast floor and may be an opacity; a third readable grey is refused, and its rank goes to weight, size or space
+- output: per ground, primary about 12:1 and secondary 4.5:1 or more, both solid; placeholder 4.5:1 or more; disabled defined, free of the contrast floor and may be an opacity; a third readable grey is refused, and its rank goes to weight, size or space. The script counts greys (OKLCH chroma under 0.05), a disabled control and its label left out; it judges neither the 12:1 nor the placeholder and disabled colours
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#two-text-colours-per-ground
 - ledger: COL-18, TYS-27
@@ -212,7 +214,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: value
 - inputs: the ground's colour, the text's role and size
-- output: primary off-white at about 10:1 (never pure #FFF on #000); secondary 7:1 or more under 24 px (18.66 px bold), 4.5:1 at or above; status carried by a border, icon or chip with off-white text
+- output: primary off-white at about 10:1 (never pure #FFF on #000); secondary 7:1 or more under 24 px (18.66 px bold), 4.5:1 at or above; status carried by a border, icon or chip with off-white text. The script judges neither the 10:1 nor that the border, icon or chip is there
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#text-on-a-dark-ground
 - ledger: COL-52
@@ -237,6 +239,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.dark-ground
 - applies-when: web-surface; the base ground of a dark theme or a dark section
+- inputs: the ground's lightness, whether the page holds a video
+- output: the script takes pure black on a page with a video as a media view; it does not tell a slide view
 - question: Is each dark base ground a near-black, OKLCH lightness about 0.18–0.22 (#121212 to #1a1a1a as a pure grey), rather than pure black, save a slide or media view watched in a dim room, which may take black?
 - answered-by: script
 - writes: dark ground lightness
@@ -268,6 +272,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.image-fallback-colour
 - applies-when: web-surface; every element that sets text over a background image
+- inputs: the fallback colour, the text's colour, size and weight
+- output: the text floor of `vault.contrast` on the fallback, the image blocked; the script does not judge an image drawn by a pseudo-element or an `img` behind the text
 - question: Does every element that sets text over a background image also set a background-color beneath the image that holds the text's contrast if the image does not load?
 - answered-by: script
 - writes: fallback colour under a background image
@@ -283,6 +289,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.color-scheme
 - applies-when: web-surface; the page's root and head
+- inputs: the root's color-scheme, the meta tag, the ground under each scheme
+- output: the script takes the schemes a page styles from the ground it draws under each, and reads "before any CSS" as no filled `style` or stylesheet link ahead of the meta
 - question: Does the page declare `color-scheme` on `:root`, naming each scheme it styles (`light`, `dark` or both), with a matching color-scheme meta tag in the head before any CSS?
 - answered-by: script
 - writes: color-scheme
@@ -483,7 +491,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: value
 - inputs: whether text sits on the image; the wash alpha at which the worst image the slot can hold clears the text floor under the text
-- output: no text: any alpha under 0.9; text: that clearing alpha where it is under 0.9; 0.9 or more needed: move the text off the image or set it on a panel per vault.photo-text-fix
+- output: no text: any alpha under 0.9; text: that clearing alpha where it is under 0.9; 0.9 or more needed: move the text off the image or set it on a panel per vault.photo-text-fix. The script judges neither the clearing alpha, a pseudo-element's wash, nor where the text sits
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#washes-over-a-background-image
 - ledger: COL-13
@@ -506,6 +514,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.gradient-place
 - applies-when: web-surface; every gradient, glow or pattern drawn behind content
+- inputs: what each gradient sits behind, the declared hero, each text shadow
+- output: the script reads a part visitors work in by its tag or role and a glow as a blurred shadow with no offset; it does not judge a gradient on a pseudo-element or a sibling laid behind
 - question: Is no gradient drawn behind a form, table, grid, list box or field, no radial gradient behind the hero, and no text given a glow?
 - answered-by: script
 - writes: gradient use
@@ -522,6 +532,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.gradient-text
 - applies-when: web-surface; every heading or run of text filled with a gradient through `background-clip: text`
+- inputs: whether the gradient clips to text; whether the word is declared `brand-fill`
+- output: the script takes a word declared `brand-fill` as the one earned back, and judges neither its weakest stop nor its forced-colours `color`
 - question: Is text given emphasis by weight, size or one solid colour rather than a gradient fill, save a display word in the brand layer that the brief or a direction card earns back, which then clears the text floor at its weakest stop against the ground and keeps a solid `color` under forced colours?
 - answered-by: script
 - writes: gradient text fill
@@ -547,7 +559,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: treatment
 - inputs: the hue difference between the stops; whether the middle must keep its chroma; whether a browser older than Baseline 2024 must see the same blend
-- output: one hue family, or toward white or black: `in oklab`; hues far apart with a vivid middle: `in oklch`, checked for colours no stop names; a spectrum on purpose: `in oklch longer hue`; any `in` gradient: the same gradient declared first without `in`, or with in-between stops computed in Oklab where an older browser must match
+- output: one hue family, or toward white or black: `in oklab`; hues far apart with a vivid middle: `in oklch`, checked for colours no stop names; a spectrum on purpose: `in oklch longer hue`; any `in` gradient: the same gradient declared first without `in`, or with in-between stops computed in Oklab where an older browser must match. The script leaves out stops under ΔE00 2, one token by `vault.colour-distance`, and judges no difference above that, the plain declaration, a spectrum on purpose, or a gradient on a pseudo-element, border or mask
 - target: Write each gradient `in oklab`, or `in oklch` where its hues sit far apart, after a plain fallback declaration.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#how-a-gradient-blends
@@ -571,6 +583,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.gradient-kind
 - applies-when: web-surface; every gradient background
+- inputs: each gradient's kind and what it sits on; the declared `brand-fill`
+- output: the script takes a repeating gradient on a `brand-fill` part as the brand's own; it judges neither a scrim's direction nor whether a radial gradient reads as one light source
 - question: Does each gradient's kind follow its job, linear for a scrim (running toward where the text sits), radial for one light source or depth on a surface, conic for a chart, ring or progress mark, and repeating only for a stripe or pattern the brand owns?
 - answered-by: script
 - writes: gradient kind
@@ -602,6 +616,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.heading-fill
 - applies-when: web-surface; every heading
+- inputs: each heading's background colour, image, size and clip
+- output: the script takes a sized background as a drawn rule and one clipped to text as the text's fill; it does not judge a pseudo-element's fill
 - question: Is every heading drawn with no background fill?
 - answered-by: script
 - writes: heading fill

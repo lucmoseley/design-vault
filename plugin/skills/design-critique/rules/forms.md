@@ -245,6 +245,8 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: each text field's and editable region's `caret-shape`
+- output: the script does not judge whether a surface imitates a terminal or console
 - target: Leave the caret to the browser; set `block` or `underscore` only on a surface that imitates a terminal.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: textbox
@@ -262,6 +264,8 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: each multi-line text box's `resize`, `field-sizing` and declared height
+- output: the script does not judge a box a script grows, or an editable region not declared `aria-multiline`
 - target: Leave a text area resizable, `resize: block` (or `vertical`) where sideways resizing would break the layout.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: textbox
@@ -631,6 +635,8 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 
 ### vault.disabled-dim
 - applies-when: web-surface; every control a visitor cannot use right now, not content shown as unavailable, such as a full hostel's row, which keeps `vault.contrast`
+- inputs: each disabled control's opacity and fill, the live buttons' fills
+- output: the script does not judge an opacity set on an ancestor other than a disabled `fieldset`
 - question: Is each disabled control drawn at full opacity, and each disabled button in a fill unlike every live button's?
 - answered-by: script
 - writes: disabled fill

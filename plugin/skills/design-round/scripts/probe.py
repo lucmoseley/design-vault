@@ -88,6 +88,10 @@ READS, one value per element:
                        text is vertical or turned
   height, screens      its drawn height in px, and in screen heights
   over-image           1 where an image is painted under its centre, else 0
+  image-plate          the highest alpha among its own fill and each ancestor's
+                       that lies over that image; plate-contrast is its text's
+                       WCAG contrast on those fills, the lower of an image all
+                       black and one all white under them
   ground, backdrop     the colour painted behind its text, every ancestor's
                        fill blended down to the white canvas; backdrop is its
                        parent's. ground-set is 1 where any of them is filled
@@ -109,6 +113,8 @@ READS, one value per element:
   accent-contrast      its accent-color over its backdrop, in WCAG contrast
   own-text             1 where it holds text of its own outside a drawing, not
                        only a child's, else 0
+  shadow-stray         1 where an outer box-shadow layer with an offset or a
+                       blur is not offset further down than to a side, else 0
   link-in-text         1 where it is in a link that runs on in a line with other
                        words, outside a nav, else 0
   underline:drawn      1 where a line runs under at least half its letters: an
@@ -148,6 +154,13 @@ READS, one value per element:
                        else 0: role=switch, input[switch], or a checkbox drawn
                        as an empty pill
   switch-track         1 where it is the track of a switch or lies in one, else 0
+  colour-set           1 where its own style, or a rule of a readable style sheet
+                       matching it or an ancestor, sets a text colour, else 0
+  on-background-image  1 where it or an ancestor has a url() background image
+                       with no opaque fill between them, else 0
+  stop-distance        the greatest CIEDE2000 between two colour stops of its
+                       background's gradients, a fully transparent stop left
+                       out; 0 where fewer than two are left
   in-part:<name>       1 where it is in that declared part, or is a wrapper whose
                        text is all the part's, else 0, as where none is declared
   footer-ground:<name> the ground behind most of the content outside that part
@@ -161,11 +174,29 @@ READS, one value per element:
                        the page showing it stands in, else it is not judged
   webfont, synthesised 1 where its first family is a loaded web face, and
                        where that face lacks its weight or style
-  pixels:chroma-share C  the share of its drawn pixels of OKLCH chroma C or more.
+  family               the first family of its font stack, unquoted, lower case
+  swap-face            1 where its first family is a face declared with
+                       font-display swap or fallback, else 0
+  fallback-matched     1 where its fallback takes that face's metrics: it sets
+                       font-size-adjust, or a later family of its stack is a
+                       local() @font-face with size-adjust, else 0; not judged
+                       where none is found and a style sheet cannot be read
+  state-step           the weight of a selected, current or pressed element
+                       less the commonest weight of its peers without the
+                       state, those of its tag or role in its nearest ancestor
+                       holding any, at most three up; absent with no peer
+  space-ratio          the space between it and what is drawn above it over
+                       the space between it and what is drawn below it, its
+                       siblings' boxes and its own padding counted; 100 where
+                       only the space below is none; absent with nothing above
+                       or nothing below in its container
+  pixels:chroma-share C the share of its drawn pixels of OKLCH chroma C or more.
                        A page framed in it, and whatever shows through that
                        page, counts in the total and never as colour, since
                        that page answers to its own brief
   count                one value for the whole selection: how many it holds
+  place                its place among those the line selects, from 1; unlike
+                       count, a selection of none is no finding
   distinct <read> [except V or V…] [within parent|column|ground|css:<sel>]
                        how many different values <read> gives across the
                        selection, exactly, or in each group `within` names:
@@ -316,6 +347,12 @@ KEYWORD_READS = (
     "screens",
     "height",
     "over-image",
+    "image-plate",
+    "plate-contrast",
+    "on-background-image",
+    "colour-set",
+    "place",
+    "stop-distance",
     "ground",
     "backdrop",
     "ground-set",
@@ -328,6 +365,7 @@ KEYWORD_READS = (
     "edge-contrast",
     "accent-contrast",
     "own-text",
+    "shadow-stray",
     "link-in-text",
     "around-contrast",
     "selection-set",
@@ -339,6 +377,11 @@ KEYWORD_READS = (
     "switch-contrast",
     "webfont",
     "synthesised",
+    "family",
+    "swap-face",
+    "fallback-matched",
+    "state-step",
+    "space-ratio",
     "media",
     "selector",
     "image-only",
@@ -873,13 +916,23 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
     return below.some((u) => IMAGE_TAGS.has(u.tagName) || (!u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))
       || (u !== el && u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))) ? 1 : 0;
   };
-  const overImage = (el) => {
+  const plateUnderCentre = (el) => {
+    const stack = document.elementsFromPoint(...centreOf(el));
+    const image = stack.slice(stack.indexOf(el) + 1).find((u) => IMAGE_TAGS.has(u.tagName) || /url\(/.test(getComputedStyle(u).backgroundImage)) ?? null;
+    const fills = [];
+    for (let at = el; at && !at.contains(image); at = at.parentElement) {
+      const fill = rgba(getComputedStyle(at).backgroundColor);
+      if (fill && fill[3] > 0) fills.push(fill);
+    }
+    return fills;
+  };
+  const overImage = (el, read = imageUnderCentre) => {
     const [x, y] = centreOf(el);
-    if (x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight) return imageUnderCentre(el);
+    if (x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight) return read(el);
     const were = [];
     for (let up = el; (up = up.assignedSlot ?? up.parentNode ?? up.host); ) if (up.scrollTo) were.push([up, up.scrollLeft, up.scrollTop]);
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-    try { return imageUnderCentre(el); } finally {
+    try { return read(el); } finally {
       for (const [up, left, top] of were) up.scrollTo({ left, top, behavior: 'instant' });
     }
   };
@@ -1214,7 +1267,6 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
           topsOf[n].add(t);
           if (!lines.has(t)) lines.set(t, 0);
         }
-        // a word broken across lines counts on each for the letters it has there
         if (tops.length === 1) lines.set(tops[0], lines.get(tops[0]) + w[0].length);
         else for (let i = 0, t = tops[0]; i < w[0].length; i++) {
           range.setStart(node, w.index + i);
@@ -1276,8 +1328,67 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
   const loadedFaces = () => [...document.fonts].filter((f) => f.status === 'loaded');
   const family = (cs) => cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
   const covers = (range, want) => {
-    const [lo, hi = lo] = String(range).split(/\s+/).map(parseFloat);
+    const [lo, hi = lo] = String(range).replace(/\bnormal\b/g, '400').replace(/\bbold\b/g, '700').split(/\s+/).map(parseFloat);
     return want >= lo && want <= hi;
+  };
+  const unquoted = (name) => name.trim().replace(/^["']|["']$/g, '');
+  let adjusted = null;
+  const adjustedFaces = () => {
+    if (adjusted) return adjusted;
+    adjusted = { names: new Set(), unread: false };
+    const walk = (rules) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSFontFaceRule && /local\(/i.test(rule.style.getPropertyValue('src')) && rule.style.getPropertyValue('size-adjust')) adjusted.names.add(unquoted(rule.style.getPropertyValue('font-family')));
+        if (rule.styleSheet) read(rule.styleSheet);
+        else if (rule.cssRules) walk(rule.cssRules);
+      }
+    };
+    const read = (sheet) => { try { walk(sheet.cssRules); } catch { adjusted.unread = true; } };
+    for (const sheet of document.styleSheets) read(sheet);
+    return adjusted;
+  };
+  const fallbackMatched = (cs) => {
+    if (cs.fontSizeAdjust !== 'none') return { value: 1 };
+    const { names, unread } = adjustedFaces();
+    if (cs.fontFamily.split(',').slice(1).some((name) => names.has(unquoted(name)))) return { value: 1 };
+    return unread ? { value: null, why: 'a style sheet that may declare the fallback face cannot be read' } : { value: 0 };
+  };
+  const SELECTED = '[aria-selected=true], [aria-current]:not([aria-current=false]), [aria-pressed=true]';
+  const stateStep = (el, cs) => {
+    const role = el.getAttribute('role');
+    const kind = role ? `[role="${CSS.escape(role)}"]` : CSS.escape(el.localName);
+    for (let at = el.parentElement, up = 0; at && up < 3; at = at.parentElement, up++) {
+      const tally = new Map();
+      for (const peer of at.querySelectorAll(kind)) {
+        if (peer.matches(SELECTED) || peer.contains(el) || el.contains(peer)) continue;
+        const weight = parseFloat(getComputedStyle(peer).fontWeight);
+        tally.set(weight, (tally.get(weight) ?? 0) + 1);
+      }
+      if (tally.size) return { value: parseFloat(cs.fontWeight) - [...tally].sort((a, b) => b[1] - a[1])[0][0] };
+    }
+    return { value: null };
+  };
+  const boxBeside = (el, way) => {
+    for (let node = el[way]; node; node = node[way]) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const cs = getComputedStyle(node);
+        if (cs.position === 'absolute' || cs.position === 'fixed' || cs.float !== 'none' || cs.visibility === 'hidden') continue;
+      } else if (node.nodeType !== Node.TEXT_NODE || !/\S/.test(node.data)) continue;
+      const range = document.createRange();
+      range.selectNode(node);
+      const box = range.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0) return box;
+    }
+    return null;
+  };
+  const spaceRatio = (el, cs) => {
+    const own = el.getBoundingClientRect();
+    const before = boxBeside(el, 'previousSibling'), after = boxBeside(el, 'nextSibling');
+    const top = own.top + parseFloat(cs.paddingTop), bottom = own.bottom - parseFloat(cs.paddingBottom);
+    if (!before || !after || before.bottom > own.top + 1 || after.top < own.bottom - 1) return { value: null };
+    const above = top - before.bottom, below = after.top - bottom;
+    if (below < 0.5) return { value: above < 0.5 ? 0 : 100 };
+    return { value: Math.round((above / below) * 1000) / 1000 };
   };
   const texts = new Map(), tallies = new Map();
   const onPage = (node) => {
@@ -1396,6 +1507,37 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
       case 'over-image':
         if (!overImages.has(target)) overImages.set(target, overImage(target));
         return { value: overImages.get(target) };
+      case 'image-plate': return { value: fixed(Math.max(0, ...overImage(target, plateUnderCentre).map((f) => f[3] / 255))) };
+      case 'plate-contrast': {
+        const fills = overImage(target, plateUnderCentre);
+        const plates = [[0, 0, 0, 255], [255, 255, 255, 255]].map((under) => fills.reduceRight((at, fill) => over(fill, at), under));
+        return { pairs: plates.map((plate) => [inkOn(tcs.color, plate), plate]) };
+      }
+      case 'place': return { value: 0 };
+      case 'colour-set': {
+        const sets = (style) => !['', 'inherit', 'unset', 'currentcolor'].includes(style.color.toLowerCase());
+        const ruled = (node, rules) => [...rules].some((r) => {
+          if (r.media && !matchMedia(r.media.mediaText).matches) return false;
+          if (r.selectorText && sets(r.style) && node.matches(r.selectorText)) return true;
+          return ruled(node, r.styleSheet?.cssRules ?? r.cssRules ?? []);
+        });
+        const readable = (sheet) => { try { return sheet.cssRules; } catch { return []; } };
+        for (let node = target; node; node = node.parentElement) {
+          const root = node.getRootNode();
+          const sheets_ = [...(root.styleSheets ?? []), ...(root.adoptedStyleSheets ?? [])];
+          if (sets(node.style) || sheets_.some((s) => !s.disabled && ruled(node, readable(s)))) return { value: 1 };
+        }
+        return { value: 0 };
+      }
+      case 'on-background-image': {
+        for (let at = target; at; at = at.parentElement) {
+          const fill = getComputedStyle(at);
+          if (/url\(/.test(fill.backgroundImage)) return { value: 1 };
+          if (rgba(fill.backgroundColor)?.[3] === 255) break;
+        }
+        return { value: 0 };
+      }
+      case 'stop-distance': return { stops: stopsOf(tcs.backgroundImage).map(rgba).filter((c) => c && c[3] > 0) };
       case 'ground': { const c = ground(target); return { value: shown(c), rgba: c }; }
       case 'backdrop': { const c = ground(target.parentElement); return { value: shown(c), rgba: c }; }
       case 'ground-set': return { value: layered(target).set ? 1 : 0 };
@@ -1420,6 +1562,14 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
         return accent ? { pair: [over(accent, back), back] } : { value: null, why: `not a colour: '${tcs.accentColor}'` };
       }
       case 'own-text': return { value: ownText(target) ? 1 : 0 };
+      case 'shadow-stray': {
+        const layers = tcs.boxShadow.replace(/[a-z-]+\((?:[^()]|\([^()]*\))*\)/gi, '').split(',');
+        const stray = layers.some((layer) => {
+          const [x = 0, y = 0, blur = 0] = (layer.match(/-?[\d.e+-]+px/g) ?? []).map(parseFloat);
+          return !/\binset\b/.test(layer) && (x || y || blur) && y <= Math.abs(x);
+        });
+        return { value: stray ? 1 : 0 };
+      }
       case 'link-in-text': return { value: linkInText(target) ? 1 : 0 };
       case 'underline': return underlineRead(target, read.name);
       case 'around-contrast': return { pair: [inkOn(tcs.color, ground(target)), inkAround(target)] };
@@ -1448,6 +1598,11 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
         return c ? { value: shown(c), rgba: c } : { value: null, why: 'no footer holds or comes before it' };
       }
       case 'webfont': return { value: loadedFaces().some((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs)) ? 1 : 0 };
+      case 'family': return { value: family(tcs).toLowerCase() };
+      case 'swap-face': return { value: [...document.fonts].some((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs) && /^(swap|fallback)$/.test(f.display)) ? 1 : 0 };
+      case 'fallback-matched': return fallbackMatched(tcs);
+      case 'state-step': return stateStep(target, tcs);
+      case 'space-ratio': return spaceRatio(target, tcs);
       case 'synthesised': {
         if (tcs.fontSynthesisWeight === 'none' && tcs.fontSynthesisStyle === 'none') return { value: 0 };
         const faces = loadedFaces().filter((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs));
@@ -2305,6 +2460,10 @@ def judged(rule, rows, refs, memo):
     rows, unread = _parted(_kept(rule.select, rows, memo))
     if rule.read.kind == "count":
         return unread or [_meet(rule.must, rule.select.text, len(rows), {})]
+    if rule.read.kind == "place":
+        return unread + [
+            _meet(rule.must, row["subject"], n, {}) for n, row in enumerate(rows, 1)
+        ]
     if rule.read.distinct:
         groups = collections.defaultdict(list)
         for row, group in _grouped(rule, rows):
@@ -2408,6 +2567,16 @@ def _one(read, row):
         a, b = got["pair"]
         return round(
             colour_space.de2000(colour_space.lab(_hex(a)), colour_space.lab(_hex(b))), 4
+        ), None
+    if read.kind == "stop-distance":
+        labs = [colour_space.lab(_hex(c)) for c in got["stops"]]
+        return round(
+            max((colour_space.de2000(a, b) for a in labs for b in labs), default=0), 4
+        ), None
+    if read.kind == "plate-contrast":
+        return round(
+            min(colour_space.contrast(_hex(a), _hex(b)) for a, b in got["pairs"]),
+            PLACES,
         ), None
     if read.kind == "edge-contrast":
         return round(

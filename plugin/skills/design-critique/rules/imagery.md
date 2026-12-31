@@ -494,6 +494,8 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: in the right-to-left render, the `transform`, `rotate` and `scale` of each `img`, `picture`, `video`, named `svg` outside a link or button, and the element directly holding one, declared icons aside
+- output: mirrored → fail; an `svg` with no name, which may be an icon, art set as a CSS background, and whether an image whose content follows reading direction was drawn again, are not read
 - target: Never mirror a photograph or illustration for right-to-left; make a new version of one whose content follows reading direction.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: image
@@ -655,6 +657,8 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: whether an image is painted under the control's or chip's centre, the fills between the two, its text colour; an icon outside a control is told from a drawing by eye and not judged, nor is an icon-only control's mark against its fill
+- output: a fill between the control or chip and the image, on which its text holds 3:1 with the image all black and all white
 - target: Put a control or chip that sits on a photo on its own solid or near-solid plate, not on a hairline or shadow.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#edges-and-text-over-images
@@ -687,6 +691,8 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: each declared image's outline and the ground behind it
+- output: the script judges the images the parts declaration names, not whether an image's edge can match its ground, and reads the colour's lightness against the ground, not its match to the text colour
 - target: Give photos, avatars and thumbnails a 1 px inset hairline of the text colour at about 10% alpha, flipped per theme, drawn with an outline so forced colours keeps it.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: image

@@ -26,7 +26,7 @@
   "test/check-render.test.py": 22,
   "test/check-seams.test.py": 94,
   "test/check-state.test.py": 397,
-  "test/check-style.test.py": 302,
+  "test/check-style.test.py": 710,
   "test/check-text.test.py": 28,
   "test/child.test.py": 11,
   "test/colour-space.test.py": 0,

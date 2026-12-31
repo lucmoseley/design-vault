@@ -73,6 +73,8 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: dated 2027-12-01
 - owner: vault
 - stage: value
+- inputs: each padding, margin and gap the page's CSS sets; the script holds each to the step, not to the project's own scale, and leaves an `auto` margin out
+- output: a multiple of 4 px over 8 px, of 2 px up to it
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#the-spacing-scale
 - ledger: LAY-1, OTH-11

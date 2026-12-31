@@ -468,6 +468,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: each `textarea` and contenteditable region's `spellcheck`, its own or an ancestor's, and its face; each declared misspelling's `text-decoration-line`
+- output: spellcheck off on one not set in a monospace face, which marks a code field → fail; an `input` is not read, since markup does not tell prose from a code or a name
 - target: Leave `spellcheck` at its default on prose fields, set `spellcheck="false"` on code, username and identifier fields, and draw a custom checker's marks with `spelling-error` and `grammar-error`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: textbox
@@ -485,6 +487,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: each `lang`, `dir` and CSS `direction` as loaded; in the right-to-left render, each block's `text-align` and each element whose left and right margin, padding or border differ
+- output: a right-to-left `lang` reading left to right, another `lang` reading right to left, `direction` set in CSS without `dir`, or a physical side or alignment → fail; left-to-right text with no `lang` of its own is not told apart
 - target: Put `dir` on `html` (and `dir="auto"` on user text), and write every inline side as a logical property: `text-align: start`, `margin-inline-start`, `padding-inline-end`, `border-inline-start`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#right-to-left-mirroring
@@ -563,6 +567,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: the computed `ruby-position` of each `ruby` and `rt`
+- output: `over` → pass; `under` → fail, one the brief asks for included, since the script reads no such ask: the reader sets it aside; an annotation built without `ruby` is not read
 - target: Mark annotations with `ruby` and `rt` and leave `ruby-position` at its default.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#ruby-annotations
@@ -941,6 +947,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: emphasis form
 - yields-to: none
+- inputs: emphasis marked `em`, `strong`, `i`, `b` or `u` outside a heading; a script reads no emphasis a class gives another element
+- output: emphasis with no underline, and bold or italic alone
 - source: Butterick, Practical Typography, "Bold or italic": "think of them as mutually exclusive", "use bold and italic as little as possible", sans italics "just have a gentle slant that doesn't stand out", underlined bold "terrible"; USWDS Typography, "Avoid long sections of italic or bold text" (as read Oct 2026); GOV.UK font override classes, "Use bold text sparingly"; MDN, Accessibility: CSS and JavaScript, bold and italic "very recognizable"; strength: expert craft range and design-system guidance
 - era: timeless
 - owner: vault
@@ -991,6 +999,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each `ul` item's marker type, image and content, its first characters, and an `svg` that opens it
+- output: a geometric marker, or `none` with any `svg` `aria-hidden` → pass; emoji, another marker type or a marker image → fail; whether an icon repeats its item's meaning, and an icon set as an `img`, are not read
 - target: Mark a bulleted list with a plain geometric marker; use icons in its place only where each repeats its item, `aria-hidden`; never emoji.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#list-markers
@@ -1214,6 +1224,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each block's and table text cell's computed `text-align` and `direction`
+- output: justified → fail, a block the project's rules file names included, since no script reads that file: the reader sets it aside; running text in an element other than a paragraph, list item, quotation, definition, figure caption or table cell is not read
 - target: Set running text flush left (flush right in a right-to-left language) and ragged at the other edge; justify only a block the project's rules file names.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#ragged-not-justified
@@ -1262,6 +1274,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each text block's computed `text-align`, `direction` and line count
+- output: one side among a section's blocks, a centred block of three lines or fewer aside; a component is read only where it is a `section`, `article`, `aside`, `main`, `header`, `footer`, `nav` or `form`, so a card built of plain `div`s is read as part of what holds it
 - target: Pick one alignment for a section's or component's text, left by default, and keep it.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#one-alignment-a-section
@@ -1294,6 +1308,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each paragraph's computed side padding and margin, its fill and side border, and whether it sits in a `blockquote`, `aside` or `role="note"`
+- output: a side indent → fail, `auto` margins that centre a capped paragraph aside; set apart are those three and, for padding, a paragraph with its own fill or side rule; whether a set-apart block's lines hold the length is `vault.line-length`'s
 - target: Set the measure on the column, not by indenting paragraphs; indent only block quotations and similar set-apart blocks, and keep their lines in range.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#margins-set-the-measure
@@ -1357,6 +1373,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: the declared name's `text-transform` and `font-variant-caps`, and each input whose `autocomplete` ends in `name`, `username` aside: its `text-transform`, `autocapitalize` and `pattern`
+- output: a case change or an upper-case-only field → fail; a script that recases the name, and a name field with no such `autocomplete`, are not read
 - target: Show every name exactly as its owner typed it; put no case transform on a name, even where its row or heading is styled in capitals.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#names-as-typed
@@ -1407,6 +1425,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
+- inputs: the rendered lines of each block set to `hyphens: auto`
+- output: four hyphenated lines in a row → fail; the `hyphenate-limit-lines` declarations are not read, since the measuring browser takes neither
 - target: Beside `hyphens: auto`, set `hyphenate-limit-lines: 3` and `-webkit-hyphenate-limit-lines: 3`; where a render still shows four hyphenated lines in a row, widen the column.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#hyphenation-limits
@@ -1439,6 +1459,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: the computed `hyphens` of each `h1` to `h6` and each `role="heading"` element
+- output: `manual` or `none`; a title or display line marked as neither is not read
 - target: Set `hyphens: manual` on headings, overriding any page-wide `auto`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#headings-are-not-hyphenated
@@ -1456,7 +1478,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - inputs: the text's role (heading, title, caption, block quotation, pull quote, paragraph, list item, editable region), its rendered line count, whether it sits left-aligned in a bordered or shaded box of fixed width
-- output: heading, title, caption or quotation of six lines or fewer → `balance`, except left-aligned in a bordered or shaded fixed-width box → `pretty`; paragraph or list item of running text → `pretty`; text over six lines in a balanced role → `pretty`; editable region → `vault.edit-wrap`; never set on `*`
+- output: heading, title, caption or quotation of six lines or fewer → `balance`, except left-aligned in a bordered or shaded fixed-width box → `pretty`; paragraph or list item of running text → `pretty`; text over six lines in a balanced role → `pretty`; editable region → `vault.edit-wrap`; never set on `*`. The script reads no box or fixed width, so it accepts `pretty` on any heading, caption or quotation not centred; it reads no `*` rule and no `<br>` placed to even a heading, which the reader judges
 - target: Give headings, captions and pull quotes `text-wrap: balance` and paragraphs and list items `text-wrap: pretty`, by element, never on `*`; use `pretty` for a left-aligned heading inside a bordered card; never even out a heading with `<br>`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#balance-headings-pretty-paragraphs
