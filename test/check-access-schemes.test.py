@@ -125,7 +125,9 @@ def setUpModule():
                 "document.querySelector('main').prepend(document.createElement('hr'));</script>"
                 + "".join(
                     f'<section class="{kind}"><div><div>'
-                    + panel("More", '<div><div><div class="card">Tint</div></div></div>')
+                    + panel(
+                        "More", '<div><div><div class="card">Tint</div></div></div>'
+                    )
                     + "</div></div></section>"
                     for kind in ("lost", "kept")
                 ),
@@ -311,9 +313,12 @@ class Panels(unittest.TestCase):
             browser = p.chromium.launch()
             page = browser.new_page()
             page.set_content(
-                plants("-out") + f"<details open><summary>More</summary>{plants('-in')}</details>"
+                plants("-out")
+                + f"<details open><summary>More</summary>{plants('-in')}</details>"
             )
-            page.evaluate("() => { window.__scope = [document.querySelector('details')]; }")
+            page.evaluate(
+                "() => { window.__scope = [document.querySelector('details')]; }"
+            )
             reader = schemes.Schemes(browser, at, 390, read=None, scripts=())
             found = {
                 "containers": [c["subject"] for c in reader._containers(page, None)],
@@ -342,10 +347,14 @@ class Panels(unittest.TestCase):
         self.assertEqual(answers[PALETTE]["unmeasured"], [], said)
 
     def test_a_panel_part_must_rise_where_the_page_answers_more_contrast(self):
-        self.assertEqual(set(faults("panel-rise", MORE)), {"dim"}, DONE["panel-rise"][1])
+        self.assertEqual(
+            set(faults("panel-rise", MORE)), {"dim"}, DONE["panel-rise"][1]
+        )
 
     def test_a_panel_that_turns_over_in_dark_fails(self):
-        self.assertIn("turned", faults("panel-turned", PALETTE), DONE["panel-turned"][1])
+        self.assertIn(
+            "turned", faults("panel-turned", PALETTE), DONE["panel-turned"][1]
+        )
 
     def test_dark_values_inside_the_panels_pass(self):
         code, said, _ = DONE["held"]
@@ -353,7 +362,9 @@ class Panels(unittest.TestCase):
 
     def test_the_only_lower_rung_part_in_a_panel_must_still_rise(self):
         self.assertIn(
-            "p#dim", faults("panel-rung", MORE)["the light theme"], DONE["panel-rung"][1]
+            "p#dim",
+            faults("panel-rung", MORE)["the light theme"],
+            DONE["panel-rung"][1],
         )
 
     def test_a_panel_lost_in_one_state_is_unmeasured_under_every_question(self):

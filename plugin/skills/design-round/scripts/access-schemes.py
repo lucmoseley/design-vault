@@ -266,10 +266,13 @@ const panelKey = (d) => {
 };
 """
 
-NAME_PANELS_JS = PANELS_JS + "() => document.querySelectorAll('details').forEach(panelKey)"
+NAME_PANELS_JS = (
+    PANELS_JS + "() => document.querySelectorAll('details').forEach(panelKey)"
+)
 
 ONE_PANEL_JS = (
-    PANELS_JS + "([opened, i]) => { window.__scope = [opened[i]]; return panelKey(opened[i]); }"
+    PANELS_JS
+    + "([opened, i]) => { window.__scope = [opened[i]]; return panelKey(opened[i]); }"
 )
 
 GROUNDS = (
@@ -830,7 +833,12 @@ class Schemes:
             light = self.each(page, read_light)
         was = light[0]
         themes = [
-            ("light", {"scheme": "light"}, signature, {k: v.read for k, v in was.items()})
+            (
+                "light",
+                {"scheme": "light"},
+                signature,
+                {k: v.read for k, v in was.items()},
+            )
         ]
         with self.loaded(scheme="dark") as page:
             dark_signature = contrasts.signature(page)
