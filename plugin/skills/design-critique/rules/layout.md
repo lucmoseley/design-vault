@@ -323,7 +323,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: whole-page
 - writes: row value alignment
 - yields-to: level 2
-- source: Flutter `ListTileTitleAlignment.threeLine`, trailing marks centred unless the tile has three lines; Apple Human Interface Guidelines, Layout, "People assume that aligned items are related to each other"; W3C CSS Inline Layout 3 on matching alphabetic baselines; the founder's correction of 22 Dec 2026 (#991); strength: design-system guidance
+- source: Flutter `ListTileTitleAlignment.threeLine`, trailing marks centred unless the tile has three lines; Apple Human Interface Guidelines, Layout, "People assume that aligned items are related to each other"; W3C CSS Inline Layout 3 on matching alphabetic baselines; the founder's question of 22 Dec 2026 (#991); strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment

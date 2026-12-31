@@ -132,4 +132,5 @@ Record: `vault.table-width`.
 Record: `vault.row-value-alignment`.
 
 - **Why.** Aligned items read as related (Apple, Layout), so a value about the whole row sits with the arrow, and a value about one line sits on that line's baseline.
-- **Clash.** Flutter centres these marks in a two-line row and Primer's ActionList sets them at the top; the house centres them up to two lines.
+- **Trade-off.** Two alignments in one list is less uniform than one, and telling which line a value belongs to takes judgement.
+- **Clash.** Primer's ActionList sets these marks at the top; the house, like Flutter's ListTile, centres them up to two lines.

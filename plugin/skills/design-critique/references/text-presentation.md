@@ -157,8 +157,9 @@ Record: `vault.list-marker`.
 
 Record: `vault.tag-emphasis`.
 
-- **Why.** A tag is secondary information, and size, colour, weight and an enclosing box each pull the eye, so holding the text size alone lets a heavy filled pill lead the row (NN/g 2021).
+- **Why.** A tag is secondary to the content it labels (Coloplast, Tag). Size, colour, weight and an enclosing box each pull the eye (NN/g 2021), so holding the text size alone lets a heavy filled pill lead the row.
 - **Trade-off.** A quiet tag is easier to miss; where visitors scan the list for the status, it may stand out by colour or fill.
+- **Clash.** `vault.tag-fill` and `vault.badge-colour` give an unread count or a "new" label a bold fill or accent; this record yields to them.
 
 ## Interaction
 

@@ -636,13 +636,13 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - question: Does every tag or pill look secondary to the name beside it, its text no larger than the name's and its box, fill and weight never making it the first thing seen in the row, a status that visitors scan the list to find alone standing out, by colour or fill?
 - answered-by: whole-page
 - writes: tag emphasis
-- yields-to: level 2
+- yields-to: vault.tag-fill, vault.badge-colour, level 2
 - source: NN/g, Gordon, "Visual Hierarchy in UX: Definition" (2021), "Bigger elements stand out more"; Coloplast design system, Tag, usage and guidelines, tags "visually secondary to headings and primary content"; the founder's correction of 22 Dec 2026 (#991); strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
 - parts: tag
-- target: Set a tag beside a name so it reads second: text no larger than the name's, and a box, fill and weight quieter than the name, unless visitors scan the list for that status.
+- target: Set a tag beside a name so it reads second: text no larger than the name's, and a box, fill and weight quieter than the name, except that a status visitors scan the list for may stand out by colour or fill alone.
 - reasons: design-critique/references/text-presentation.md#a-tag-beside-a-name
 - ledger: none
 - status: live
