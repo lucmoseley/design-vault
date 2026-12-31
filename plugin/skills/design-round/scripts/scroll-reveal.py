@@ -457,5 +457,10 @@ def settle_revealed(page):
     return max(looping, through(page))
 
 
+def load_revealed(page, url, width, heights, **view):
+    looping = conditions.load_drawn(page, url, width, heights, **view)
+    return max(looping, through(page))
+
+
 def unread_reasons(page):
     return [f"{label}: {why}" for label, why in unread_texts(page)]

@@ -829,9 +829,8 @@ def text_faults(base, got, *, grow=None):
     return out
 
 
-def load_read(page, url, at, width, **view):
-    looping = conditions.load_drawn(page, url, width, at.heights, **view)
-    looping = max(looping, reveal.through(page))
+def load_noted(page, url, at, width, **view):
+    looping = reveal.load_revealed(page, url, width, at.heights, **view)
     note_unread(page, at, width)
     return looping
 
@@ -860,7 +859,7 @@ def measure(page, cta, focal=()):
 
 
 def spaced_at(page, at, width, base):
-    load_read(page, at.url, at, width)
+    load_noted(page, at.url, at, width)
     page.evaluate(SPACING_JS, at.modes["spacing"].value)
     conditions.settle(page)
     return text_faults(base, measure(page, None))
@@ -872,7 +871,7 @@ def zoomed_at(page_as, at, width, base):
     if not view:
         return None
     page = page_as({**conditions.device(width), "device_scale_factor": factor})
-    load_read(page, at.url, at, width, view=view)
+    load_noted(page, at.url, at, width, view=view)
     got = measure(page, None)
     got["sizes"] = [[i, s, px * factor] for i, s, px in got["sizes"]]
     return text_faults(base, got, grow=factor)
@@ -1066,7 +1065,7 @@ def read_records(viewer, page, width, rec):
             zoom = viewer.page_as(
                 {**conditions.device(width), "device_scale_factor": v["zoom"]}
             )
-            load_read(
+            load_noted(
                 zoom,
                 at.url,
                 at,
@@ -1101,7 +1100,7 @@ def read_records(viewer, page, width, rec):
             ],
         )
     if "safe-bottom" in checks and rec.phone(width):
-        load_read(viewer.safe, at.url, at, width)
+        load_noted(viewer.safe, at.url, at, width)
         got = viewer.safe.evaluate(
             rec.inset, [checks["safe-bottom"].value["inset"], records.EDGE]
         )
@@ -1151,7 +1150,7 @@ def records_after(browser, at, rec, page_as, *, tick):
         tabbed = narrow(rec.phone_under, "tabs-narrow")
         for n, w in enumerate(tabbed, 1):
             page = page_as(conditions.device(w))
-            load_read(page, at.url, at, w)
+            load_noted(page, at.url, at, w)
             panels = page.evaluate(records.TABS_JS, None)
             if panels:
                 rec.seen.add("tabs-narrow")
@@ -1174,7 +1173,7 @@ def records_after(browser, at, rec, page_as, *, tick):
         popped = narrow(under, "popover-sheet")
         for n, w in enumerate(popped, 1):
             page = page_as(conditions.device(w))
-            load_read(page, at.url, at, w)
+            load_noted(page, at.url, at, w)
             faults = []
             for ov in overlay.find(page):
                 if ov.kind not in ("popover", "menu") or ov.trigger is None:
@@ -1205,7 +1204,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
     checks = rec.checks
 
     def load_view(page, view):
-        load_read(page, at.url, at, view[0], view=view)
+        load_noted(page, at.url, at, view[0], view=view)
 
     def short():
         page = page_as(conditions.PHONE)
@@ -1271,7 +1270,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
         read = []
         for width in (desk, phone):
             page = page_as(conditions.device(width))
-            load_read(page, at.url, at, width)
+            load_noted(page, at.url, at, width)
             args = {**record_args(at, width, rec), "lines": {"large-spaces": v}}
             read.append(page.evaluate(rec.read, args)["notes"]["spaces"])
         faults, seen = spacing.space_faults(*read, v, edge=records.EDGE)
@@ -1305,7 +1304,7 @@ def translations(at, rec, page_as):
     low, high = at.span
     widths = [w for w in SHOT_WIDTHS if low <= w <= high] or [low]
     first = page_as(conditions.device(widths[0]))
-    load_read(first, at.url, at, widths[0])
+    load_noted(first, at.url, at, widths[0])
     served = first.evaluate(spacing.LANGUAGES_JS)
     if not served["others"]:
         return {}, False
@@ -1320,7 +1319,7 @@ def translations(at, rec, page_as):
         for width in widths:
             page = page_as(conditions.device(width))
             try:
-                load_read(page, page_in["url"], at, width)
+                load_noted(page, page_in["url"], at, width)
             except PlaywrightError as exc:
                 if "net::ERR_" not in str(exc):
                     raise
@@ -1386,7 +1385,7 @@ class Viewer:
     def page_raised(self, width, sizes):
         page = self.page_as(conditions.device(width), sizes)
         if self.loaded_width.get(page) != width:
-            load_read(page, self.at.url, self.at, width)
+            load_noted(page, self.at.url, self.at, width)
             self.loaded_width[page] = width
         return page
 
@@ -1399,12 +1398,12 @@ class Viewer:
 
 def at_width(viewer, at, width, rec):
     page = viewer.page_at(width)
-    looping = load_read(page, at.url, at, width)
+    looping = load_noted(page, at.url, at, width)
     base = measure(page, at.cta, at.focal)
     faults = [unplaced(f) for f in base["faults"] if "place" not in f or f["reflow"]]
     if conditions.is_phone(width):
         mobile = viewer.page_as(conditions.MOBILE)
-        load_read(mobile, at.url, at, width)
+        load_noted(mobile, at.url, at, width)
         faults = faults + viewport_faults(width, mobile.evaluate(VIEWPORT_JS))
     part = rec.fresh() if rec else None
     icons = (
@@ -1485,7 +1484,7 @@ def run(at, when):
         )
         for n, width in enumerate(shooting, 1):
             page = viewer.page_at(width)
-            load_read(page, at.url, at, width)
+            load_noted(page, at.url, at, width)
             path = os.path.join(at.out, f"layout-{width}-{conditions.stamp(when)}.png")
             page_shot.save(page, path)
             shots.append(path)
@@ -1636,7 +1635,7 @@ def record_report(at, runs, verdicts):
     modes = {**at.checks, **{n: at.modes[n] for n in at.unmet}}
     for record, verdict in verdicts.items():
         mine = [name for name, m in modes.items() if m.id == record]
-        why = [at.unmet[n] for n in mine if n in at.unmet]
+        why = [at.unmet[n] for n in mine if n in at.unmet] or ["text not judged"]
         lines.append(
             f"{record}: {verdict}{f' ({why[0]})' if verdict == 'not judged' else ''}"
         )
@@ -1839,6 +1838,11 @@ def main(argv):
             by_mode[r["kind"]].append(r)
         named = {**at.checks, **{n: at.modes[n] for n in at.unmet}}
         record_answers = records.answers(named, by_mode, rec.seen, at.unmet)
+        if at.unread:
+            record_answers = {
+                record: "not judged" if verdict == "pass" else verdict
+                for record, verdict in record_answers.items()
+            }
     widths = [w for w, _ in found]
     answers_file.write(
         json_path,
