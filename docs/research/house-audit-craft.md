@@ -147,7 +147,7 @@ Key to dispositions:
 ### 1.12 `vault.drafts-kept`: every earlier round keeps its tag, and a kept draft renders the same frames
 
 - **Where:** `gate.md:112-120`; `check-frames.py hash`.
-- **Ruling:** his words: "I'm not willing to discard any right now" (mmm-infra#9). The tag procedure (mmm-infra#16) and the frame hashes (mmm-infra#28 (C), 65 %) are agents' recommendations, accepted.
+- **Ruling:** the rule and its tag procedure (mmm-infra#16 Q3 (C)) and the frame hashes (mmm-infra#28 Q2 (A)) are agents' recommendations, accepted.
 - **Disposition: NOT A DESIGN CLAIM.** It is a process and regression rule, not a claim about how a design looks. Its one number, "the same frames" (hash equality), is an equality oracle. The measurement that would change it: the false-failure rate of `hash --check` across Chromium upgrades on real kept drafts (`--check` already names a browser change).
 - **Confidence:** high (0.85).
 
