@@ -2443,7 +2443,7 @@ class Refusals(unittest.TestCase):
             ("A | css:p | distinct count | = 1", "distinct wants"),
             (
                 "A | css:p | attr:href as alpha | = 1",
-                "only style, ground, backdrop, decl, paint, switch take as",
+                "only style, ground, backdrop, decl, paint, switch, footer-ground take as",
             ),
             ("A | css:p | switch-own as hex | = 1", "take as"),
             ("A | css:p | switch:contrast | > 1", "switch: reads on, off"),

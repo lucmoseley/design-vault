@@ -1,3 +1,4 @@
+# #1037
 from style_cases import case
 
 OWNER = {"parts": {"owner-block": ".owner"}}
@@ -34,6 +35,11 @@ BAND = '<section style="background: #eee">Sea side</section>'
 
 CASES = {
     "vault.ground-step": [
+        case(
+            "fail",
+            '<footer style="background: #1a1a1a; color: #eee">Rooms</footer>',
+            "body { background: #fff }",
+        ),
         case("pass", BAND + DARK_OWNER, OWNER_CSS, **OWNER),
         case(
             "pass",
@@ -47,6 +53,16 @@ CASES = {
         case("no match", "<p>Rooms by the sea.</p>"),
     ],
     "vault.footer-ground": [
+        case(
+            "fail",
+            '<footer style="background: #1a1a1a"><div style="background: #fff">'
+            '<a href="/a">Rooms</a> <a href="/b">Food</a></div>'
+            '<div class="owner" style="background: #1a1a1a; color: #eee">'
+            "Run by Acme Ltd</div></footer>",
+            "body { background: #fff } footer > div:first-child { height: 20px } "
+            "footer { padding: 60px 0 }",
+            **OWNER,
+        ),
         case("fail", HELD, **OWNER),
         case("pass", CARD, "body { background: #fff }", **OWNER),
         case("no match", "<footer><a href='/a'>Rooms</a></footer>", **OWNER),

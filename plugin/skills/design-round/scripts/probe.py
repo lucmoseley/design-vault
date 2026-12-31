@@ -577,7 +577,7 @@ def _filter(text):
         except TableError as exc:
             expected(exc, "the next split is tried")
             continue
-        if read.distinct or read.kind == "count":
+        if read.distinct or read.kind in ("count", "place"):
             raise TableError("a where reads each element, not distinct or count")
         if must.ref and must.ref.select:
             raise TableError("a where compares within its element, not all of")
@@ -842,9 +842,11 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
     const footer = footers.find((f) => f !== el && f.contains(el))
       ?? footers.filter((f) => f.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
     if (!footer) return null;
-    const content = [footer, ...footer.querySelectorAll('*')].filter((e) =>
-      !(part && e.closest(part)) && e.getClientRects().length && (ownText(e) || e.matches('img, svg')));
-    return commonest((content.length ? content : [footer]).map(ground));
+    const area = (e) => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+    // guess, #1037
+    const covers = [...footer.querySelectorAll('*')].filter((e) => !(part && e.closest(part))
+      && rgba(getComputedStyle(e).backgroundColor)?.[3] === 255 && area(e) > area(footer) / 2);
+    return ground(covers.at(-1) ?? footer);
   };
   const ROW = 'li, tr, dt, dd, [role=row], [role=listitem], [role=option], [role=treeitem], [role=menuitem]';
   const rectOf = (el) => el.getBoundingClientRect();
@@ -1357,6 +1359,7 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
   const stateStep = (el, cs) => {
     const role = el.getAttribute('role');
     const kind = role ? `[role="${CSS.escape(role)}"]` : CSS.escape(el.localName);
+    // guess, #1037
     for (let at = el.parentElement, up = 0; at && up < 3; at = at.parentElement, up++) {
       const tally = new Map();
       for (const peer of at.querySelectorAll(kind)) {
@@ -1387,6 +1390,7 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
     const top = own.top + parseFloat(cs.paddingTop), bottom = own.bottom - parseFloat(cs.paddingBottom);
     if (!before || !after || before.bottom > own.top + 1 || after.top < own.bottom - 1) return { value: null };
     const above = top - before.bottom, below = after.top - bottom;
+    // guess, #1037
     if (below < 0.5) return { value: above < 0.5 ? 0 : 100 };
     return { value: Math.round((above / below) * 1000) / 1000 };
   };
@@ -1521,13 +1525,14 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
           if (r.selectorText && sets(r.style) && node.matches(r.selectorText)) return true;
           return ruled(node, r.styleSheet?.cssRules ?? r.cssRules ?? []);
         });
-        const readable = (sheet) => { try { return sheet.cssRules; } catch { return []; } };
+        let unread = false;
+        const readable = (sheet) => { try { return sheet.cssRules; } catch { unread = true; return []; } };
         for (let node = target; node; node = node.parentElement) {
           const root = node.getRootNode();
           const sheets_ = [...(root.styleSheets ?? []), ...(root.adoptedStyleSheets ?? [])];
           if (sets(node.style) || sheets_.some((s) => !s.disabled && ruled(node, readable(s)))) return { value: 1 };
         }
-        return { value: 0 };
+        return unread ? { value: null, why: 'a style sheet cannot be read' } : { value: 0 };
       }
       case 'on-background-image': {
         for (let at = target; at; at = at.parentElement) {

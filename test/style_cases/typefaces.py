@@ -412,6 +412,9 @@ CASES = {
         case("no match", f"<h2>Rooms</h2>{P}"),
     ],
     "vault.type-tracking": [
+        tracked("pass", "p", "letter-spacing: 0", "私は毎朝NHKのニュースを見ます"),
+        tracked("pass", "p", "letter-spacing: 0", "Бесплатный WIFI и USB в номерах"),
+        tracked("no match", "td", "letter-spacing: 0", "10 GB"),
         tracked("pass", "p", "letter-spacing: 0"),
         tracked("fail", "p", "letter-spacing: 0.02em"),
         tracked("pass", "p", "text-transform: uppercase; letter-spacing: 0.08em"),

@@ -363,7 +363,7 @@ vault.heading-space | $headings where space-ratio present | space-ratio | >= 1.5
 # Typography: tracking
 vault.type-tracking | $text where style:text-transform = uppercase | style:letter-spacing | between 0.05em and 0.10em
 # words typed in capitals, one of them two letters or more
-define $typed-caps = ^(?=.*[A-Z]{2})[^a-z]*$
+define $typed-caps = ^(?=.*[A-ZÀ-ÖØ-Þ]{2})(?=(?:[^A-Z]*[A-Z]){3})(?:[A-ZÀ-ÖØ-Þ]|[^\w]|[\d_])*$
 define $set-small = where style:text-transform != uppercase where text not matches $typed-caps
 vault.type-tracking | css:abbr, p, li, dt, dd, td, th, span, strong, a, button, label, small, h1, h2, h3, h4, h5, h6 where text matches $typed-caps | style:letter-spacing | between 0.05em and 0.10em
 vault.type-tracking | $text where style:font-variant-caps matches small-caps | style:letter-spacing | between 0.05em and 0.10em
@@ -432,8 +432,8 @@ vault.text-wrap | css:h1, h2, h3, h4, h5, h6, [role=heading], figcaption, captio
 vault.text-wrap | css:p:not(blockquote p, figcaption p, [contenteditable] *), li:not(nav *, blockquote li, figcaption li, [contenteditable] *), li:not(nav *) div:not(:has(div, p), [contenteditable], [contenteditable] *) | style:text-wrap-style | = pretty
 define $editable = [contenteditable]:not([contenteditable=false i])
 vault.edit-wrap | css:textarea, $editable, $editable :is(p, li, div, h1, h2, h3, h4, h5, h6, blockquote) | style:text-wrap-style | in stable or auto
-vault.text-columns | css:body * where style:column-count != auto where letters > 12 | screens | <= 1
-vault.text-columns | css:body * where style:column-width != auto where letters > 12 | screens | <= 1
+vault.text-columns | css:body * where style:column-count != auto $running-text | screens | <= 1
+vault.text-columns | css:body * where style:column-width != auto $running-text | screens | <= 1
 vault.text-columns | $headings where parent style:column-count != auto | style:column-span | = all
 vault.text-columns | $headings where parent style:column-width != auto | style:column-span | = all
 # a quotation or a note is set apart, and so is a paragraph with its own fill or side rule
@@ -444,12 +444,12 @@ vault.side-indent | $indentable $unset-apart | style:padding-right | = 0px
 # auto margins centre a block that its own maximum width narrows
 vault.side-indent | $indentable where authored:margin-left not matches auto where authored:margin-inline-start not matches auto | style:margin-left | = 0px
 vault.side-indent | $indentable where authored:margin-right not matches auto where authored:margin-inline-end not matches auto | style:margin-right | = 0px
-define $text-column = css:p, article, main, section, div where own-text = 1 where letters > 12
+define $text-column = css:p, article, main, section, div where own-text = 1 $running-text
 # 100% caps no line
 vault.measure-unit | css:p, article, main, section where authored:max-width matches . | resolved:max-width | matches ^(none|100%)$|(rem|em|ex|ch)\b
 vault.measure-unit | css:p, article, main, section where authored:max-inline-size matches . | resolved:max-inline-size | matches ^(none|100%)$|(rem|em|ex|ch)\b
-vault.measure-unit | css:div where own-text = 1 where letters > 12 where authored:max-width matches . | resolved:max-width | matches ^(none|100%)$|(rem|em|ex|ch)\b
-vault.measure-unit | css:div where own-text = 1 where letters > 12 where authored:max-inline-size matches . | resolved:max-inline-size | matches ^(none|100%)$|(rem|em|ex|ch)\b
+vault.measure-unit | css:div where own-text = 1 $running-text where authored:max-width matches . | resolved:max-width | matches ^(none|100%)$|(rem|em|ex|ch)\b
+vault.measure-unit | css:div where own-text = 1 $running-text where authored:max-inline-size matches . | resolved:max-inline-size | matches ^(none|100%)$|(rem|em|ex|ch)\b
 # a fixed width with no cap beside it
 vault.measure-unit | $text-column where authored:max-width matches ^$ where authored:max-inline-size matches ^$ where authored:width matches . | resolved:width | not matches \d(px|pt)\b
 vault.table-align | css:td where drawn-text matches $number where style:direction = ltr | text-edge | = right
@@ -458,7 +458,7 @@ vault.table-align | $worded | text-side | = start
 # phone numbers, dates and postcodes cannot be totalled
 vault.table-align | css:td where drawn-text matches ^(\+|0)\d[\d ()-]{5,}\d$|^\d{4}-\d{2}-\d{2}$|^\d{1,2}[ /.](\d{1,2}|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*)[ /.]\d{4}$|^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$ | text-side | = start
 vault.table-align | css:th, td where drawn-text matches . | distinct text-edge within column | <= 1
-define $emoji = [\U0001F300-\U0001FAFF☀-➿]
+define $emoji = (?:[\U0001F300-\U0001FAFF⌚⌛⏩-⏳☔☕⚡⛔✅✊✋✨❌❎❓-❕❗➕-➗➰➿]|[☀-➿]\uFE0F)
 vault.list-marker | css:ul > li | style:list-style-type | matches ^(disc|circle|square|none|"[•–—·] ?")$
 vault.list-marker | css:ul > li | style:content of ::marker | not matches $emoji
 vault.list-marker | css:ul > li | style:content of ::before | not matches ^"$emoji
@@ -478,7 +478,9 @@ define $prose-field = textarea, [contenteditable]:not([contenteditable=false i])
 define $unchecked = textarea[spellcheck=false i], [contenteditable][spellcheck=false i]:not([contenteditable=false i]), [spellcheck=false i] :is($prose-field):not([spellcheck=true i], [spellcheck=""])
 vault.spelling-mark | css:$prose-field | tag | present
 # a code field is set in a monospace face
-vault.spelling-mark | css:$unchecked where authored:font-family not matches monospace | tag | absent
+vault.spelling-mark | css:$unchecked where style:font-family not matches monospace | tag | absent
+# a textarea the page sets no face on is monospace by the browser, and no code field
+vault.spelling-mark | css:$unchecked where style:font-family matches monospace where authored:font-family not matches . | tag | absent
 vault.spelling-mark | part:misspelling | style:text-decoration-line | in spelling-error or grammar-error
 define $any-underlined = css:body * where own-text = 1 where style:text-decoration-line matches underline
 vault.skip-ink | $any-underlined | style:text-decoration-skip-ink | != none

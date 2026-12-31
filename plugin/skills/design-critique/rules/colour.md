@@ -583,7 +583,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.gradient-kind
 - applies-when: web-surface; every gradient background
-- inputs: each gradient's kind and what it sits on; the declared `brand-fill`
+- inputs: each gradient's kind and what it sits on; the declared `brand-fill` and `chart`; a `progress`, `meter` or `img` role; a round box
 - output: the script takes a repeating gradient on a `brand-fill` part as the brand's own; it judges neither a scrim's direction nor whether a radial gradient reads as one light source
 - question: Does each gradient's kind follow its job, linear for a scrim (running toward where the text sits), radial for one light source or depth on a surface, conic for a chart, ring or progress mark, and repeating only for a stripe or pattern the brand owns?
 - answered-by: script

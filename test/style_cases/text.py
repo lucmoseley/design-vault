@@ -271,6 +271,8 @@ CASES = {
         case("no match", P),
     ],
     "vault.list-marker": [
+        case("pass", listed("list-style: none"), 'li::before { content: "✓ " }'),
+        case("pass", listed("", "★★★★★ Lovely stay")),
         case("pass", listed("")),
         case("pass", listed("list-style-type: square")),
         case("pass", listed("list-style-type: '–'")),
@@ -362,6 +364,16 @@ CASES = {
         ),
     ],
     "vault.spelling-mark": [
+        case(
+            "pass",
+            '<textarea spellcheck="false"></textarea>',
+            "textarea { --m: Menlo, monospace; font-family: var(--m) }",
+        ),
+        case(
+            "pass",
+            '<div style="font-family: monospace">'
+            '<textarea spellcheck="false" style="font: inherit"></textarea></div>',
+        ),
         case("pass", "<textarea></textarea>"),
         case("pass", '<textarea spellcheck="true"></textarea>'),
         case("pass", "<div contenteditable>Sea</div>"),

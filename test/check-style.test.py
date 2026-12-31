@@ -282,7 +282,7 @@ HELD_IN = {
 }
 
 
-class RecordsOnAPage(unittest.TestCase):
+class OnAPage(unittest.TestCase):
     def setUp(self):
         self.folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
 
@@ -321,6 +321,8 @@ class RecordsOnAPage(unittest.TestCase):
         (found,) = style.for_every([rid], style.merged(ran))
         return found
 
+
+class RecordsOnAPage(OnAPage):
     def answers(self, rid, cases):
         for (css, body), answer in cases.items():
             with self.subTest(css=css, body=body):
@@ -2948,12 +2950,8 @@ class RecordsOnAPage(unittest.TestCase):
         self.assertEqual(got, {"td#amount"})
 
 
-class Cases(RecordsOnAPage):
+class Cases(OnAPage):
     pass
-
-
-for name in [n for n in dir(RecordsOnAPage) if n.startswith("test_")]:
-    setattr(Cases, name, None)
 
 
 def _run_cases(rid):
