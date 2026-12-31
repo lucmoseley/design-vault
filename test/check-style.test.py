@@ -3292,13 +3292,12 @@ class Records(unittest.TestCase):
     def test_type_size_output_rounds_each_table_threshold_up(self):
         """#514."""
         output = read_records()["vault.type-size"]["output"]
-        with open(TABLE, encoding="utf8") as fh:
-            rules = [
-                r
-                for b in style.parse(fh.read())
-                for r in b.rules
-                if r.id == "vault.type-size" and r.must.op == ">="
-            ]
+        rules = [
+            r
+            for b in table_blocks()
+            for r in b.rules
+            if r.id == "vault.type-size" and r.must.op == ">="
+        ]
         thresholds = collections.defaultdict(dict)
         for r in rules:
             _, selection, read, _ = r.line.split(" | ")
