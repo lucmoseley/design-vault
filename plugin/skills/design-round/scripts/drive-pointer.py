@@ -207,8 +207,7 @@ SETTLE_JS = r"""async ([quiet, cap, least]) => {
 }"""
 
 
-# Not page.clock, which fakes the requestAnimationFrame that settle waits on:
-# https://playwright.dev/python/docs/clock
+# #1069
 HOLD_JS = """() => {
   window.__dpHold?.();
   for (const a of document.getAnimations()) if (a.timeline instanceof DocumentTimeline) a.pause();
