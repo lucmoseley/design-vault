@@ -1506,16 +1506,14 @@ SELECTIONS_JS = (
   const drawn = drawnTest();
   const kept = wants.map((want, n) => keptOf(found[n], want, drawn));
   const readers = wants.map((want, n) => readerOf(found[n], kept[n], want));
-  const readLater = wants.map(() => new Set());
-  const later = (want, n) => { readLater[want].add(kept[want][n]); return kept[want][n]; };
+  const swapped = (want) => kept[want].some((el) => !el.isConnected);
   if (held) window[held] = {
     read: (asks) => {
       const { cells, pooled } = pool();
-      for (const { want, at } of asks) for (const n of at) later(want, n);
-      return answered(cells, { values: asks.map(({ want, reads, at }) => readers[want].read(reads, at, pooled)) });
+      return answered(cells, { values: asks.map(({ want, reads, at }) => (swapped(want) ? null : readers[want].read(reads, at, pooled))) });
     },
-    elements: (at) => at.map(([want, n]) => later(want, n)),
-    swapped: () => wants.map((_, want) => want).filter((want) => [...readLater[want]].some((el) => !el.isConnected)),
+    elements: (at) => at.map(([want, n]) => kept[want][n]),
+    swapped: () => wants.map((_, want) => want).filter(swapped),
   };
   const { cells, pooled } = pool();
   return answered(cells, { got: readers.map((reader, n) => ({ rows: reader.rows(pooled), values: reader.read(wants[n].reads, null, pooled) })) });
@@ -1890,14 +1888,17 @@ class Rows:
                 )
             keys = list(asked)
             for n in swapped:
-                del self.got[keys[n]]
-                self.filtered.pop(keys[n], None)
+                self._forget(keys[n])
+
+    def _forget(self, key):
+        self.got.pop(key, None)
+        self.filtered.pop(key, None)
 
     def _read_on(self, asked, step):
         asks, into, cascaded = [], [], []
         for n, (key, wanted) in enumerate(asked.items()):
             for before, specs in wanted.steps.items():
-                if len(before) != step:
+                if len(before) != step or key not in self.got:
                     continue
                 left = _passing(before, self.got[key], self.memo(wanted.select))
                 lacking = collections.defaultdict(list)
@@ -1911,12 +1912,15 @@ class Rows:
                         lacking[tuple(r["at"] for r in rows)].append(spec)
                 for at, some in lacking.items():
                     asks.append({"want": n, "at": at, "reads": _reads(some)})
-                    into.append((self.got[key], some))
+                    into.append((key, self.got[key], some))
         if asks:
             got = json.loads(self.page.evaluate(f"(asks) => {HELD}.read(asks)", asks))
-            for ask, (rows, specs), values in zip(
+            for ask, (key, rows, specs), values in zip(
                 asks, into, got["values"], strict=True
             ):
+                if values is None:
+                    self._forget(key)
+                    continue
                 for at, own in zip(
                     ask["at"], _celled(values, got["cells"]), strict=True
                 ):
@@ -2238,7 +2242,7 @@ def _authored(page, names):
             _cascades.move_to_end(got["key"])
             while len(_cascades) > CASCADES_KEPT:
                 _cascades.popitem(last=False)
-    missing = {}
+    missing, unshared = {}, {}
     for n, (key, ask) in enumerate(zip(got["keys"], got["asks"], strict=True)):
         if set(names) <= known.get(key, {}).keys():
             continue
@@ -2262,17 +2266,24 @@ def _authored(page, names):
                 for p in items
                 if p["name"].isdigit()
             }
-            for n in missing.values():
+            read = {}
+            for key, n in missing.items():
                 node = devtools.send("DOM.requestNode", {"objectId": handles[n]})
                 matched = devtools.send(
                     "CSS.getMatchedStylesForNode", {"nodeId": node["nodeId"]}
                 )
-                known.setdefault(got["keys"][n], {}).update(
-                    {name: _winning(matched, name) for name in names}
-                )
+                read[key] = {name: _winning(matched, name) for name in names}
+            connected = page.evaluate(
+                f"() => window.{STASH}.map((el) => el.isConnected)"
+            )
+            for key, values in read.items():
+                if connected[missing[key]]:
+                    known.setdefault(key, {}).update(values)
+                else:
+                    unshared[key] = values
         finally:
             devtools.detach()
-    return [known[key] for key in got["keys"]]
+    return [unshared.get(key) or known[key] for key in got["keys"]]
 
 
 def _texts(texts):
