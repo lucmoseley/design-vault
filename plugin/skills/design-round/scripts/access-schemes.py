@@ -258,9 +258,9 @@ OPTED_OUT_JS = r"""
 PANELS_JS = r"""
 const panelKey = (d) => {
   if (!d.__panel) {
-    const nameOf = (e) => `<details> with ${label(e.querySelector(':scope > summary') || e)}`;
-    const name = nameOf(d), alike = [...document.querySelectorAll('details')].filter((e) => nameOf(e) === name);
-    d.__panel = [`${name} ${alike.indexOf(d)}`, name];
+    const titleOf = (e) => e.querySelector(':scope > summary')?.textContent.trim() ?? '';
+    const title = titleOf(d), alike = [...document.querySelectorAll('details')].filter((e) => titleOf(e) === title);
+    d.__panel = [`${title} ${alike.indexOf(d)}`, `<details> with ${label(d.querySelector(':scope > summary') || d)}`];
   }
   return d.__panel;
 };
@@ -270,10 +270,7 @@ NAME_PANELS_JS = (
     PANELS_JS + "() => document.querySelectorAll('details').forEach(panelKey)"
 )
 
-ONE_PANEL_JS = (
-    PANELS_JS
-    + "([opened, i]) => { window.__scope = [opened[i]]; return panelKey(opened[i]); }"
-)
+PANEL_KEY_JS = PANELS_JS + "(d) => panelKey(d)"
 
 GROUNDS = (
     "Canvas",
@@ -748,6 +745,7 @@ def icon_pairs(marks, light, dark):
 
 Read = collections.namedtuple("Read", "got phased readings")
 Light = collections.namedtuple("Light", "read inverted containers marks normal")
+Side = collections.namedtuple("Side", "state reads names")
 Dark = collections.namedtuple("Dark", "turned read marks containers")
 
 
@@ -780,7 +778,7 @@ class Schemes:
                 judged.unmeasured.extend(unread)
             yield page
 
-    def each(self, page, read):
+    def read_page_and_panels(self, page, read):
         shut = details.has_shut(page)
         if shut:
             page.evaluate(prelude.labelled_js(NAME_PANELS_JS))
@@ -792,9 +790,8 @@ class Schemes:
             opened = page.evaluate_handle("() => window.__scope")
             out = []
             for i in range(page.evaluate("(opened) => opened.length", opened)):
-                key, name = page.evaluate(
-                    prelude.labelled_js(ONE_PANEL_JS), [opened, i]
-                )
+                panel = details.narrow_scope(page, opened, i)
+                key, name = panel.evaluate(prelude.labelled_js(PANEL_KEY_JS))
                 names[key] = name
                 out.append((key, read(page, key)))
             return out
@@ -805,17 +802,15 @@ class Schemes:
             judged.unmeasured.extend(unread)
         return found, names
 
-    def _paired(self, light, other, state):
-        (mine, names), (theirs, their_names) = light, other
-        for key in [*mine, *theirs]:
-            if (key in mine) == (key in theirs):
+    def _paired(self, base, other):
+        names = base.names | other.names
+        for key in [*base.reads, *other.reads]:
+            if (key in base.reads) == (key in other.reads):
                 continue
-            here, there = ("the light theme", state)
-            if key in theirs:
-                here, there = there, here
+            here, there = (base, other) if key in base.reads else (other, base)
             for judged in self.out.values():
                 judged.unmeasured.append(
-                    f"{(names | their_names)[key]} was read in {here} and not in {there}, so what it holds was not "
+                    f"{names[key]} was read in {here.state} and not in {there.state}, so what it holds was not "
                     "compared"
                 )
 
@@ -823,21 +818,21 @@ class Schemes:
         def read_light(page, _key):
             return Light(
                 self.read(page),
-                self._inverted(page),
-                self._containers(page, None),
+                self.inverted(page),
+                self.containers(page, None),
                 *self.marks(page),
             )
 
         with self.loaded(scheme="light") as page:
             signature = contrasts.signature(page)
-            light = self.each(page, read_light)
-        was = light[0]
+            was, names = self.read_page_and_panels(page, read_light)
+        light = Side("the light theme", was, names)
         themes = [
             (
                 "light",
                 {"scheme": "light"},
                 signature,
-                {k: v.read for k, v in was.items()},
+                light._replace(reads={k: v.read for k, v in was.items()}),
             )
         ]
         with self.loaded(scheme="dark") as page:
@@ -848,7 +843,7 @@ class Schemes:
                 before = was.get(key)
                 turned = [
                     s
-                    for s in self._inverted(page)
+                    for s in self.inverted(page)
                     if before and s not in before.inverted
                 ]
                 read = self.read(page) if changed else None
@@ -858,25 +853,25 @@ class Schemes:
                     turned,
                     read,
                     marks_seen(page, before.marks),
-                    self._containers(page, [c["place"] for c in before.containers]),
+                    self.containers(page, [c["place"] for c in before.containers]),
                 )
 
-            dark = self.each(page, read_dark)
-        self._paired(light, dark, "the dark theme")
-        turned = dict.fromkeys(s for d in dark[0].values() for s in d.turned)
+            dark = Side("the dark theme", *self.read_page_and_panels(page, read_dark))
+        self._paired(light, dark)
+        turned = dict.fromkeys(s for d in dark.reads.values() for s in d.turned)
         if changed:
             themes.append(
                 (
                     "dark",
                     {"scheme": "dark"},
                     dark_signature,
-                    {k: v.read for k, v in dark[0].items()},
+                    dark._replace(reads={k: v.read for k, v in dark.reads.items()}),
                 )
             )
-            if not turned:
-                for key, before in was.items():
-                    if key in dark[0]:
-                        self._palette(before, dark[0][key])
+            for key, before in was.items():
+                now = dark.reads.get(key)
+                if now and not (dark.reads[None].turned or now.turned):
+                    self._palette(before, now)
         elif not turned:
             self.out[PALETTE].notes.append(
                 "the page draws the same colours in a dark scheme, so it ships no dark theme"
@@ -889,17 +884,17 @@ class Schemes:
             for s in turned
         )
         for name, options, plain, normally in themes:
-            self._more(name, options, plain, (normally, light[1]))
+            self._more(name, options, plain, normally)
         for name in conditions.SCHEMES:
             self._forced(name, light)
         for judged in self.out.values():
             judged.unmeasured[:] = dict.fromkeys(judged.unmeasured)
         return self.out, self.looping
 
-    def _inverted(self, page):
+    def inverted(self, page):
         return page.evaluate(prelude.labelled_js(INVERTED_JS), INVERT_SHARE)
 
-    def _containers(self, page, places):
+    def containers(self, page, places):
         return page.evaluate(
             prelude.labelled_js(CONTAINERS_JS), [places, self.fixed, self.brand]
         )
@@ -974,7 +969,7 @@ class Schemes:
 
     def _more(self, name, options, plain, normally):
         out, table = self.out[MORE], self.at.table
-        reads, names = normally
+        reads = normally.reads
         low = {
             key: found
             for key, r in reads.items()
@@ -995,18 +990,19 @@ class Schemes:
                     }
                 )
                 return
-            more = self.each(
-                page,
-                lambda page, key: self.read(page).readings if key in low else None,
+            more = Side(
+                f"the {name} theme under prefers-contrast: more",
+                *self.read_page_and_panels(
+                    page,
+                    lambda page, key: self.read(page).readings if key in low else None,
+                ),
             )
-        self._paired(
-            (reads, names), more, f"the {name} theme under prefers-contrast: more"
-        )
+        self._paired(normally, more)
         for key in low:
-            if key not in more[0]:
+            if key not in more.reads:
                 continue
             faults, unmeasured = raised_faults(
-                name, reads[key].readings, more[0][key], table
+                name, reads[key].readings, more.reads[key], table
             )
             out.faults.extend(faults)
             out.unmeasured.extend(unmeasured)
@@ -1016,7 +1012,7 @@ class Schemes:
         declared = all(self._declared(p) for p in OPT_OUTS)
 
         def read(page, key):
-            before = light[0].get(key)
+            before = light.reads.get(key)
             if before:
                 self._add(
                     FORCED,
@@ -1035,5 +1031,8 @@ class Schemes:
                 self._add(FORCED, opt_out_judged(found, declared))
 
         with self.loaded(scheme=name, forced_colours=True) as page:
-            forced = self.each(page, read)
-        self._paired(light, forced, f"forced colours with a {name} contrast theme")
+            forced = Side(
+                f"forced colours with a {name} contrast theme",
+                *self.read_page_and_panels(page, read),
+            )
+        self._paired(light, forced)

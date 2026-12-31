@@ -257,8 +257,8 @@ Each closed <details> whose <summary> a person could click is then opened, on
 a load of its own, one nested in another after it, a `name` group one member at
 a time, and menus whose panels cross one at a time. Only what it holds is
 judged there, so what an open panel covers or pushes down is not failed for
-that. vault.pause, vault.menu-focus, what vault.carousel-focus and
-vault.focus-visible find by driving, read the closed page. One
+that. vault.pause, vault.menu-focus and what vault.carousel-focus and
+vault.focus-visible find by driving read the closed page. One
 the page replaces or keeps changing as it opens cannot be measured.
 
 The walked questions read the page's own Tab stops, not those inside a frame,
@@ -285,7 +285,8 @@ others; one read in one and not in another cannot be measured:
   than it in dark, and hold its hue. The declared brand-fill, and a box that
   sets a light color-scheme of its own, are listed as exempt. A
   filter: invert() on the root, the body or a box over INVERT_SHARE of the
-  page, in dark alone, fails, and nothing else is read;
+  page, in dark alone, fails, and nothing else of the page, or of the
+  <details> that holds it, is read;
 - vault.more-contrast: in each theme the page ships, each text, icon, edge,
   state and chart mark vault.contrast-ladder reads on its role's lower rung
   must read higher once more contrast is asked for;

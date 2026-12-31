@@ -160,16 +160,17 @@ RESTORE_JS = "(state) => {" + STATE_JS + "return putBack(state, null); }"
 HAS_SHUT_JS = "() => !!document.querySelector('details:not([open])')"
 SCOPE_JS = r"""
 (opened) => {
-  window.__scope = opened;
+  window.__scope = window.__held = opened;
   if (!window.__holdsOpen) new MutationObserver((changes) => {
     if (document.activeElement && document.activeElement !== document.body) return;
-    for (const { target } of changes) if (!target.open && window.__scope?.includes(target)) target.open = true;
+    for (const { target } of changes) if (!target.open && window.__held?.includes(target)) target.open = true;
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] });
   window.__holdsOpen = true;
   return opened.length > 0;
 }
 """
-UNSCOPE_JS = "() => { delete window.__scope; }"
+UNSCOPE_JS = "() => { delete window.__scope; delete window.__held; }"
+NARROW_JS = "([opened, i]) => { window.__scope = [opened[i]]; return opened[i]; }"
 
 
 def has_shut(page):
@@ -216,6 +217,10 @@ def read_each_opened(page, read):
     if _any(moved):
         overlay.settle(page, moved)
     return readings, unread
+
+
+def narrow_scope(page, opened, i):
+    return page.evaluate_handle(NARROW_JS, [opened, i])
 
 
 def read_each_scoped(page, read):
