@@ -2410,6 +2410,7 @@ class Screenshots(unittest.TestCase):
                 "focal",
                 "answers",
                 "ranges",
+                "text_not_judged",
                 "screenshots",
                 "widths",
                 "records",

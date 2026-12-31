@@ -58,6 +58,7 @@ class RevealedText(unittest.TestCase):  # #1034
     def test_access_lists_what_hides_again(self):
         out = self.access(6, WHILE_SEEN)
         self.assertRegex(out, r"cannot measure, .*p#late.*not judged")
+        self.assertNotRegex(out, r"vault\.target-size.*: PASS")
 
     def test_pointer_and_schemes_list_what_hides_again(self):
         for flag, answers in (

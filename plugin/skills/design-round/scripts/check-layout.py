@@ -60,8 +60,8 @@ content-visibility: visible, and stays so for the records read from the
 same load.
 
 The first five answer vault.reflow, the cta check vault.layout and the
-focal check vault.focal-crop: the report gives each question pass or fail,
-with its faults under it, vault.layout not checked with no --cta,
+focal check vault.focal-crop: the report gives each question pass, fail or,
+where text was not judged and none failed, "cannot measure", with its faults under it, vault.layout not checked with no --cta,
 vault.focal-crop not checked with no --focal or "cannot measure" where an art
 was not measured and none failed, and layout.json's "answers" the same, null
 for not checked.
@@ -129,7 +129,7 @@ how many loop.
 scroll-reveal.py scrolls a page that watches its scrolling once through
 after each load. Text it could not judge is listed as text not judged, in the
 report and layout.json's "text_not_judged", and every question that would
-have passed answers "cannot measure".
+have passed answers "cannot measure", a record "not judged".
 
 It writes full-page screenshots at 320, 390, 768, 1024, 1536, 1920 and 2560 px
 and at each end of the device range, those in the swept span, to DIR/layout-<width>-<run time>.png, and DIR/layout.json,

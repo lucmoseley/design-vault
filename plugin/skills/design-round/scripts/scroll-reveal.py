@@ -88,6 +88,7 @@ WATCH_JS = r"""
   const { setTimeout: once, setInterval: repeat, requestAnimationFrame: next, fetch: ask } = window;
   held.wait = (ms) => new Promise((done) => once(done, ms));
   held.frame = () => new Promise((done) => next(done));
+  const clockNow = performance.now.bind(performance);
   let turn = null;
   const ofTheScroll = () => held.passing && !turn?.idle;
   const readsPlace = () => { if (turn) turn.read = true; };
@@ -98,7 +99,7 @@ WATCH_JS = r"""
   const { getBoundingClientRect } = Element.prototype;
   Element.prototype.getBoundingClientRect = function () { readsPlace(); return getBoundingClientRect.call(this); };
   const dueIn = (ms) => {
-    if (ms <= hiddenWaitMost) held.due = Math.max(held.due, performance.now() + ms);
+    if (ms <= hiddenWaitMost) held.due = Math.max(held.due, clockNow() + ms);
     else held.outlasting = true;
   };
   const polls = (period) => {
@@ -108,7 +109,7 @@ WATCH_JS = r"""
     else held.outlasting = true;
   };
   const timed = (run, period, isPoll) => {
-    if (!held.passing) held.firstRuns.push(performance.now() + period);
+    if (!held.passing) held.firstRuns.push(clockNow() + period);
     if (typeof run !== 'function') return run;
     const idle = !ofTheScroll();
     return function (...given) {

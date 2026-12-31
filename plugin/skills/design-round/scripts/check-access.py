@@ -1864,7 +1864,8 @@ def viewport_answers(browser, at, name, width):
         merge(measured, driven)
     answered, judge_readings = judge(got, shots, measured, at.table)
     readings = judge_readings + contrast_readings
-    answered["vault.contrast"].unmeasured.extend(unread)
+    for judged in answered.values():
+        judged.unmeasured.extend(unread)
     if shut:
         opened, unopened = opened_states(
             browser, at, width, functools.partial(read_opened, at=at, rings=rings)

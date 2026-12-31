@@ -42,6 +42,7 @@ def layout_args(url, checks, parts=None):
         brief={},
         cta=None,
         focal=(),
+        unread={},
         heights=conditions.HEIGHTS,
         devices=(conditions.LOW, conditions.HIGH),
         timeout=layout.runner.LOAD_TIMEOUT_MS,
