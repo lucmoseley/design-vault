@@ -63,7 +63,7 @@ Researched: 2026-11-13
 - With script off (`java_script_enabled=False`), `page.evaluate` still runs and CSS animations still play, but a frame callback or timer it awaits never fires, so the call hangs: poll from Playwright's side (measured, #945).
 - Research: #462.
 
-- A check that blames an input for a change is run beside the page's own changes: a page of correct controls with one late arrival and one repeated swap takes the answers it takes still. Watch the page with no input, repeat the input on a fresh page, and report only what comes again and the page does not do itself. A repeat clears a one-off arrival; a 1.5 s watch and two repeats cleared a swap every 0.7 s (measured, #1067) [unverified].
+- A check that blames an input for a change is run beside the page's own changes: a page of correct controls with one late arrival and one repeated swap takes the answers it takes still. Watch the page with no input, repeat the input on a fresh page, and report only what comes again and the page does not do itself (measured, #1067) [unverified].
 - A media element's `play` and `pause` events tell that a key turned it, where its `paused` read after a wait does not: a short sound can end first (measured, #1067) [unverified].
 - Playwright's `clock.run_for` runs each frame's timers side by side, so a page can leave before a frame's earlier timer fires; stop the clock short of the leave (measured, #1067) [standard or field body, for the tool's own behaviour].
 - Research: #1067.
