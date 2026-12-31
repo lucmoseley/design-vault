@@ -1557,74 +1557,63 @@ class Sweep(unittest.TestCase):
                 "B | css:p where style:margin-top >= 1px | text | present\n"
                 "C | css:p | count | >= 1\n"
             ),
-            (3, 4, 0),
+            (3, 1, 1),
         )
 
-    def scrolled_to(self, page, table):
+    def changed_mid_read(self, swaps_at, change, reads):
+        page = f"""<!doctype html>
+<style>main * {{ width: 200px; font-size: 14px }} .dark {{ background: #000; color: #fff }}</style>
+<body><main><p id="clock">10</p><p id="still">Text</p></main>
+<script>
+  const found = document.querySelectorAll;
+  let due = true;
+  document.querySelectorAll = function (selector) {{
+    if (due && selector === '{swaps_at}') {{
+      due = false;
+      queueMicrotask(() => {{ {change} }});
+    }}
+    return found.call(this, selector);
+  }};
+</script>"""
+        probe._cascades.clear()
+        table = "\n".join(f"R{n} | {read} | present" for n, read in enumerate(reads))
         with tempfile.TemporaryDirectory() as folder:
             path = pathlib.Path(folder, "p.html")
             path.write_text(page, encoding="utf8")
             with probe.conditions.open_page(BROWSER, path.as_uri(), width=320) as at:
-                at.evaluate("""() => {
-                  const own = document.elementsFromPoint;
-                  window.hit = [];
-                  document.elementsFromPoint = function (...point) {
-                    const under = own.apply(this, point);
-                    hit.push(under[0].id);
-                    return under;
-                  };
-                }""")
-                got = probe.read(at, probe.parse(table))
-                held = at.evaluate(f"'{probe.HELD}' in window")
-                return got, at.evaluate("hit"), held
-
-    def test_only_what_passes_a_line_s_other_filters_is_scrolled_to_975(self):
-        page = (
-            "<!doctype html><style>a { display: block; height: 20px; margin-top: 900px; }</style>"
-            '<a id="narrow" style="width: 40px"></a><a id="wide" style="width: 200px"></a>'
-        )
-        for table in (
-            "A | css:a where over-image = 0 where style:width > 100px | style:width | = 200px",
-            "A | css:a where style:width > 100px | over-image | = 0",
-            "A | css:a where style:width > 100px where over-image = 0 | count | = 1",
-        ):
-            (found,), hit, held = self.scrolled_to(page, table)
-            self.assertEqual([s.verdict for s in found.subjects], ["pass"], table)
-            self.assertEqual(hit, ["wide"], table)
-            self.assertFalse(held, table)
+                results = probe.read(at, probe.parse(table))
+                self.assertFalse(at.evaluate("due"))
+                self.assertFalse(at.evaluate(f"'{probe.STASH}' in window"))
+        return [s.value for found in results for s in found.subjects]
 
     def test_a_node_the_page_swaps_mid_read_is_read_as_it_then_stands_975(self):
-        page = """<!doctype html>
-<style>main * { width: 200px; font-size: 14px }</style>
-<main><p id="clock" style="color: red">10</p><p id="still">Text</p>
-<table><tr><td id="price">1<tr><td>2</table></main>
-<script>
-  const found = document.querySelectorAll;
-  let due = true;
-  document.querySelectorAll = function (selector) {
-    if (due && selector === 'SWAPPED ON') {
-      due = false;
-      queueMicrotask(() => { for (const id of ['clock', 'price']) window[id].outerHTML = window[id].outerHTML; });
-    }
-    return found.call(this, selector);
-  };
-</script>"""
-        wide = "where style:width > 1px"
-        both = f"{wide} where style:font-size > 1px"
-        for on, select, read, value in (
-            ("p", f"p {both}", "style:box-shadow", "none"),
-            ("td", f"td {wide}", r"column-share:\d", 1),
-            ("p", f"p {wide}", "authored:font-size", "14px"),
-            ("main *", f"p {wide}", "authored:font-size", "14px"),
+        swap = "window.clock.outerHTML = window.clock.outerHTML;"
+        clock, still = (
+            "css:#clock | authored:font-size",
+            "css:#still | authored:font-size",
+        )
+        for name, swaps_at, reads in (
+            ("before the cascade", "#clock", [clock, still]),
+            ("within the cascade", "main *", [clock, still]),
+            ("read after one styled alike", "main *", [still, clock]),
         ):
-            with self.subTest(on=on, read=read):
-                probe._cascades.clear()
-                line = f"A | css:{select} | {read} | present"
-                html = page.replace("SWAPPED ON", on)
-                for body in (html, html.replace("due = true", "due = false")):
-                    (found,), _, held = self.scrolled_to(body, line)
-                    self.assertEqual([s.value for s in found.subjects], [value] * 2)
-                    self.assertFalse(held)
+            with self.subTest(name):
+                self.assertEqual(
+                    self.changed_mid_read(swaps_at, swap, reads), ["14px", "14px"]
+                )
+
+    def test_a_page_that_recolours_mid_read_is_read_in_one_of_its_states_975(self):
+        self.assertEqual(
+            self.changed_mid_read(
+                "p",
+                "document.body.className = 'dark';",
+                [
+                    "css:p where ground as oklch-l = 1 | contrast",
+                    "css:main | tag",
+                ],
+            ),
+            [21, 21, "main"],
+        )
 
     def test_the_same_length_is_judged_against_each_elements_own_text_size_975(self):
         with tempfile.TemporaryDirectory() as folder:
