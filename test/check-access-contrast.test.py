@@ -938,12 +938,30 @@ class ChartMarks(unittest.TestCase):  # #505
             self.assertAlmostEqual(self.ratios[subject], 12.63, places=2)
 
 
-class ScrolledCharts(unittest.TestCase):
+class ScrolledCharts(unittest.TestCase):  # #1061
     @classmethod
     def setUpClass(cls):
-        out, readings = measured(
-            "contrast-tier01-scrolled.html", {"chart": "figure"}, {"carousel"}
-        )
+        from playwright.sync_api import sync_playwright
+
+        url = pathlib.Path(FIXTURES, "contrast-tier01-scrolled.html").resolve().as_uri()
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto(url)
+                out, readings = contrasts.measure(
+                    page,
+                    TABLE,
+                    parts={"chart": "figure"},
+                    absent={"carousel"},
+                    texts=None,
+                    fresh=None,
+                )
+                cls.scrolled = page.evaluate(
+                    "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft)"
+                )
+            finally:
+                browser.close()
         found = out["vault.chart-contrast"]
         cls.faults = sorted(f["subject"] for f in found.faults)
         cls.read = sorted(r.subject for r in readings if r.role == "chart mark")
@@ -951,8 +969,15 @@ class ScrolledCharts(unittest.TestCase):
 
     def test_marks_off_to_the_side_of_a_scrolling_box_are_scrolled_in_and_read(self):
         self.assertEqual(self.unmeasured, [])
-        self.assertEqual(self.faults, ["rect#last", "rect#pale"])
-        self.assertEqual(self.read, ["rect#dark", "rect#first", "rect#middle"])
+        self.assertEqual(
+            self.faults, ["rect#behind", "rect#last", "rect#near", "rect#pale"]
+        )
+        self.assertEqual(
+            self.read, ["rect#dark", "rect#first", "rect#middle", "rect#still"]
+        )
+
+    def test_each_box_is_scrolled_back(self):
+        self.assertEqual(self.scrolled, [0, 0, 0, 0])
 
 
 class MovingCharts(unittest.TestCase):  # #848
