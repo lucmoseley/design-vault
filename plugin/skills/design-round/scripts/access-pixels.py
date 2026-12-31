@@ -268,8 +268,6 @@ def _judged(seen, behind, text, floors):
 
 
 def covered_reading(drawn, lifted, text, floors):
-    """The reading of a text some box lies over, from its shot and layer as drawn and
-    again with that box lifted off, or None where lifting it changes no glyph."""
     *rgb, alpha = text["color"]
     washed_any = shows = False
     seen, behind = [], []
