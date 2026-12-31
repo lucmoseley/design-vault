@@ -996,7 +996,7 @@ def carousel_check(open_page, at, values, phone):
 
 def _unblocked_ms(ticks, ms):
     best, start, end = 0, ticks[0], ticks[0] + ms
-    for before, tick in zip(ticks, ticks[1:]):
+    for before, tick in itertools.pairwise(ticks):
         if tick - before > BLOCK_GAP_MS:
             start = tick
         best = max(best, min(tick, end) - start)
