@@ -1636,6 +1636,21 @@ def blocking_from_screen(n):
     )
 
 
+class Rest(unittest.TestCase):
+    def test_a_slow_tail_is_watched_to_its_end_1047(self):
+        creep = (
+            "() => { const t0 = performance.now(), box = document.querySelector('p');"
+            " const tick = (now) => { const x = Math.min(60, (now - t0) * 0.06);"
+            " box.style.marginLeft = `${x}px`; if (x < 60) requestAnimationFrame(tick); };"
+            " requestAnimationFrame(tick); }"
+        )
+        with flow.runner.chromium() as browser:
+            page = browser.new_page()
+            page.set_content("<body style='margin:0'><p>tail</p>")
+            page.evaluate(creep)
+            self.assertAlmostEqual(flow._rest(page, "p", "left")[-1], 60, delta=0.5)
+
+
 class Filmed(unittest.TestCase):
     def test_a_filmed_record_is_kept_from_the_ones_run_side_by_side_901(self):
         checks = [flow.motion_base_check, flow.flash_check, flow.drag_check]
