@@ -1009,7 +1009,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - status: live
 
 ### vault.text-tracks
-- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane; a row in a sideways scroller, CSS multi-column text and a subgrid's tracks and a pseudo-element placed absolutely are not read
+- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane; a row in a sideways scroller, CSS multi-column text, a subgrid's tracks, and an icon drawn by a CSS pseudo-element (unless it sits in a line of the text or is a character on an empty element) are not read
 - question: In each row of text columns, is the gap from the last thing drawn in one column (text, icon, picture or box) to the first in the next no wider than the page's side margin, and is each column's track no wider than its measure plus its indent?
 - answered-by: script
 - writes: text column track width

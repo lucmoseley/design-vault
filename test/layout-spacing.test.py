@@ -1145,8 +1145,9 @@ class TextTracks(Spacing):
 
     def test_a_lists_indent_counts_in_the_gap_and_the_margin(self):
         indent = "ul{padding-left:20px}"
-        self.verdict("pass", css=self.FULL.format(32) + indent)
-        self.verdict("fail", css=self.FULL.format(30) + indent)
+        body = self.PAIR.replace("<h2>Rules</h2>", "")
+        self.verdict("pass", body, self.FULL.format(32) + indent)
+        self.verdict("fail", body, self.FULL.format(30) + indent)
 
     def test_padding_inside_a_text_blocks_end_is_part_of_the_gap(self):
         css = self.FULL.format(40)
@@ -1157,7 +1158,7 @@ class TextTracks(Spacing):
         (fault,) = self.verdict("fail", css=self.CAPPED)
         self.assertEqual(
             fault[2],
-            "sets their text 106 px apart, against a 190 px side margin, "
+            "sets their content 106 px apart, against a 190 px side margin, "
             "with 74 px of the track of div.cols > section:nth-of-type(1) unused",
         )
 
@@ -1248,6 +1249,57 @@ class TextTracks(Spacing):
         ends = f'<div class="note"><p>{self.PROSE}</p>{icon}</div>'
         pair = (ends if last else self.COLUMN) + (opens if first else self.COLUMN)
         return f'<div class="cols"{' dir="rtl"' if rtl else ""}>{pair}</div>'
+
+    def assert_wide(self, left, css="", icon=""):
+        note = f'<div class="note">{icon}<p>{self.PROSE}</p></div>'
+        body = f'<div class="cols">{left}{note}</div>'
+        css = self.NOTE_CSS.replace("gap:32px", "gap:60px") + css
+        (fault,) = self.verdict("fail", body, css)
+        self.assertIn("60 px apart, over the 32 px side margin", fault[2])
+
+    def test_what_is_clipped_or_off_screen_leaves_the_gutter_wide_1062(self):
+        prose = f"<p>{self.PROSE}</p>"
+        chips = "<div class=chips>" + "<b>Deadlift</b>" * 12 + "</div>"
+        chip_css = (
+            ".chips{{display:flex;gap:8px;overflow-x:{}}}"
+            ".chips b{{flex:none;width:90px;background:#ddd}}"
+        )
+        for how, extra, css in (
+            ("scrolled", chips, chip_css.format("auto")),
+            ("cut off", chips, chip_css.format("hidden")),
+            (
+                "parked off screen",
+                "<input class=trap>",
+                ".trap{position:absolute;left:-9999px}",
+            ),
+        ):
+            with self.subTest(how):
+                self.assert_wide(f"<div style='min-width:0'>{prose}{extra}</div>", css)
+
+    def test_an_icon_opening_the_row_ends_the_side_margin_1062(self):
+        opens = f'<div class="note">{self.ICON}<p>{self.PROSE}</p></div>'
+        for how in ("", ' dir="rtl"'):
+            with self.subTest(how):
+                body = f'<div class="cols"{how}>{opens}{self.COLUMN}</div>'
+                self.assert_gutter(body, self.NOTE_CSS)
+
+    def test_a_character_that_is_a_letter_or_digit_ends_the_gap_1062(self):
+        for how, icon in (("a letter symbol", "&#8505;"), ("a step number", "1")):
+            with self.subTest(how):
+                icon = f'<span class="ico">{icon}</span>'
+                self.assert_gutter(self.noted(icon, first=True), self.NOTE_CSS)
+
+    def test_an_icon_in_a_columns_end_padding_hides_no_unused_track_1062(self):
+        css = (
+            ".cols{display:grid;grid-template-columns:420px 420px;column-gap:32px;"
+            "padding:0 204px}.note{position:relative;max-width:400px;padding-right:28px}"
+            ".ico{position:absolute;top:0;right:0;width:20px;height:20px}"
+        )
+        note = f'<div class="note"><p>{self.PROSE}</p>{self.ICON}</div>'
+        (fault,) = self.verdict(
+            "fail", f'<div class="cols">{note}{self.COLUMN}</div>', css
+        )
+        self.assertIn("20 px of the track of div.cols > div.note unused", fault[2])
 
     def assert_gutter(self, body, css):
         self.verdict("pass", body, css)
