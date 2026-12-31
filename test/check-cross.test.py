@@ -45,7 +45,6 @@ def devices():
     return found
 
 
-# cross.device starts its own Playwright, which an open browser refuses.
 def opening():
     devices()
     return runner.chromium()
