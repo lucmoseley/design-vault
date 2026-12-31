@@ -169,8 +169,8 @@ class Due(unittest.TestCase):
         refused, call = self.filed()
         args = call["args"]
         self.assertEqual(args, [*refused["args"], "--distinct-from", "944,943"])
-        self.assertNotIn("--parent", args)
-        self.assertIn("--standalone", args)
+        self.assertEqual(args[args.index("--standalone") + 1], regression.STANDALONE)
+        self.assertTrue(regression.STANDALONE)
         self.assertIn("\nKeys: critics\n", call["body"])
         self.assertNotIn("urgent", args)
         self.assertIn("(G)", call["body"])
