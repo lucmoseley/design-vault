@@ -124,15 +124,15 @@ KEYS = {
     "vault.focus-visible": "#focus-visible",
 }
 SCRATCH = tempfile.TemporaryDirectory()
-REFUSED = ("covered", "resting-faint")
-DONE = child.Fetched(lambda name: check(name))
+REFUSED = {"covered": "refused-covered", "resting-faint": "refused-resting-faint"}
+DONE = child.Fetched(lambda name: check(name), RUNS)
 READS = []
 
 
 def setUpModule():
     siblings.load(SCRIPTS, "check-access.py")
-    for name in REFUSED:
-        PAGES[f"refused-{name}"] = refused_styles.refusing(
+    for name, refused in REFUSED.items():
+        PAGES[refused] = refused_styles.refusing(
             os.path.join(FIXTURES, f"{name}.html"), SCRATCH.name
         )
     wall, prelude.CLOCK = prelude.CLOCK, page_clock.PageClock()
@@ -2040,100 +2040,110 @@ class Questions(unittest.TestCase):
     def test_each_further_branch_of_315s_questions_is_named(self):
         for name, qid, subject, said in (
             (
-                "more",
+                "keyboard-tier01-more",
                 "vault.skip-link",
                 "a#skip-elsewhere",
                 "links to #nowhere, which is not the main content",
             ),
             (
-                "more",
+                "keyboard-tier01-more",
                 "vault.visual-order",
                 "div#grid-order > a:nth-of-type(2)",
                 "moved by grid placement on div#grid-order",
             ),
             (
-                "more",
+                "keyboard-tier01-more",
                 "vault.roving-focus",
                 "div#roving-arrows",
                 "keeps focus on div#roving-arrows > button:nth-of-type(1) when ArrowRight is pressed",
             ),
             (
-                "more",
+                "keyboard-tier01-more",
                 "vault.roving-focus",
                 "div#roving-entry",
                 "not its selected item div#roving-entry > span:nth-of-type(2)",
             ),
             (
-                "more",
+                "keyboard-tier01-more",
                 "vault.menu-focus",
                 'button#menu-escape "Actions"',
                 "Escape leaves focus on the page, not the button that opened it",
             ),
             (
-                "more",
+                "keyboard-tier01-more",
                 "vault.menu-focus",
                 'button#menu-escape "Actions"',
                 "Tab leaves it open",
             ),
             (
-                "more",
+                "keyboard-tier01-more",
                 "vault.menu-focus",
                 'button#menu-escape "Actions"',
                 "opening it by Up Arrow leaves focus on ul#actions > li:nth-of-type(1), not its last item",
             ),
-            ("more", "vault.ring-outline", "a#ring-border", "by its border alone"),
             (
-                "more",
+                "keyboard-tier01-more",
+                "vault.ring-outline",
+                "a#ring-border",
+                "by its border alone",
+            ),
+            (
+                "keyboard-tier01-more",
                 "vault.focus-colour-kept",
                 "a#ring-second",
                 "draws its focus ring in #1f6feb, a second focus colour beside #b3261e",
             ),
             (
-                "more",
+                "keyboard-tier01-more",
                 "vault.focus-visible",
                 "button#ring-removed",
                 "takes the browser's focus ring off",
             ),
             (
-                "more",
+                "keyboard-tier01-more",
                 "vault.focus-visible",
                 "input#field-plain",
                 "shows no focus when clicked into",
             ),
             (
-                "skip",
+                "keyboard-tier01-skip",
                 "vault.skip-link",
                 "a#skip-hidden",
                 "is not shown whole in the window when it takes focus",
             ),
-            ("skip", "vault.visual-order", "a#skip-hidden", 'has tabindex="1"'),
             (
-                "spin",
+                "keyboard-tier01-skip",
+                "vault.visual-order",
+                "a#skip-hidden",
+                'has tabindex="1"',
+            ),
+            (
+                "keyboard-tier01-spin",
                 "vault.carousel-focus",
                 "div#spin-on",
                 "puts div#spin-on > button.next:nth-of-type(1) before its rotation control",
             ),
             (
-                "spin",
+                "keyboard-tier01-spin",
                 "vault.carousel-focus",
                 "div#spin-on",
                 "keeps rotating while focus is inside it",
             ),
             (
-                "spin",
+                "keyboard-tier01-spin",
                 "vault.carousel-focus",
                 "div#spin-on",
                 "keeps rotating while the pointer is over it",
             ),
             (
-                "spin",
+                "keyboard-tier01-spin",
                 "vault.carousel-focus",
                 "div#spin-on",
                 "moves focus away from div#spin-on > button.next:nth-of-type(1) when it is pressed",  # #851
             ),
         ):
             with self.subTest(name, qid=qid, said=said):
-                faults = self.faults(f"keyboard-tier01-{name}", qid)
+                faults = self.faults(name, qid)
                 self.assertIn(subject, faults)
                 self.assertIn(said, faults[subject])
 
@@ -2310,9 +2320,9 @@ class Questions(unittest.TestCase):
         self.assertEqual(DONE["strokes"][3]["answers"]["vault.contrast"]["notes"], [])
 
     def test_a_page_that_refuses_added_styles_gets_the_same_answers_939(self):
-        for name in REFUSED:
+        for name, refused in REFUSED.items():
             with self.subTest(name):
-                code, stdout, stderr, found = DONE[f"refused-{name}"]
+                code, stdout, stderr, found = DONE[refused]
                 self.assertEqual(code, DONE[name][0], stdout + stderr)
                 self.assertEqual(found["answers"], DONE[name][3]["answers"])
 

@@ -1708,14 +1708,21 @@ class Records(unittest.TestCase):
                 self.assertEqual(self.width_faults(run, "fail"), faults)
 
     def test_like_items_that_fill_the_width_pass_with_their_line_length_774(self):
-        for name in ("columns", "index", "pane", "gutters"):
-            for role in ("reading", "default"):
-                run = f"fill-{name}-{role}"
-                with self.subTest(run):
-                    self.assertEqual(self.width_faults(run, "pass"), [])
-                    self.assertEqual(
-                        DONE[run][3]["records"]["answers"]["vault.line-length"], "pass"
-                    )
+        for run in (
+            "fill-columns-reading",
+            "fill-columns-default",
+            "fill-index-reading",
+            "fill-index-default",
+            "fill-pane-reading",
+            "fill-pane-default",
+            "fill-gutters-reading",
+            "fill-gutters-default",
+        ):
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, "pass"), [])
+                self.assertEqual(
+                    DONE[run][3]["records"]["answers"]["vault.line-length"], "pass"
+                )
 
     def test_controls_and_boxed_items_count_toward_the_filled_width_774(self):
         for run in ("fill-settings-default", "fill-questions-default"):

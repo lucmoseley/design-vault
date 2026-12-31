@@ -549,18 +549,22 @@ SELECTED = []
 
 
 class Fetched(dict):
-    def __init__(self, fetch):
+    def __init__(self, fetch, known=None):
         super().__init__()
-        self.fetch = fetch
+        self.fetch, self.known = fetch, known
 
     def __missing__(self, key):
+        if self.known is not None and key not in self.known:
+            raise KeyError(key)
+        if SELECTED:
+            print(f"test/child.py: {key} launched late", file=sys.stderr)
         self[key] = self.fetch(key)
         return self[key]
 
 
 def held_by(obj):
     if isinstance(obj, dict):
-        return () if isinstance(obj, Fetched) else (*obj, *obj.values())
+        return (*obj, *obj.values())
     if isinstance(obj, (tuple, list, set, frozenset)):
         return obj
     if isinstance(obj, types.CodeType):
@@ -568,11 +572,11 @@ def held_by(obj):
     return ()
 
 
-def reached(cases, skip):
+def reached(selected, skip):
     seen, strings = {}, set()
     todo = [
         (getattr(type(case), name), type(case))
-        for case in cases
+        for case in selected
         for name in (case._testMethodName, "setUp", "setUpClass")
     ]
     while todo:
