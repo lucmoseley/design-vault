@@ -54,7 +54,7 @@ import siblings  # noqa: E402
 style = siblings.load(SCRIPTS, "check-style.py")
 runner = siblings.load(SCRIPTS, "runner.py")
 conditions = siblings.load(SCRIPTS, "conditions.py")
-BROWSER = None
+browser = child.per_process(runner.chromium)
 
 
 def check(page, out):
@@ -73,11 +73,6 @@ def check(page, out):
         ],
         timeout=RUN_TIMEOUT_S,
     )
-
-
-def setUpModule():
-    global BROWSER
-    BROWSER = unittest.enterModuleContext(runner.chromium())
 
 
 @functools.cache
@@ -309,7 +304,7 @@ class OnAPage(unittest.TestCase):
             if headers is None or b.header in headers
         ]
         ran, _ = style.run(
-            BROWSER,
+            browser(),
             page.as_uri(),
             [b for b in blocks if b.rules],
             widths=list(widths),
@@ -2558,7 +2553,7 @@ class RecordsOnAPage(OnAPage):
         )
         css = "input { appearance: none; width: 44px; height: 24px; background: #555 }"
         rules = style.probe.parse("A | all css:[role=switch] | switch:on | present")
-        page = BROWSER.new_page()
+        page = browser().new_page()
         self.addCleanup(page.close)
         page.set_content(paged(body, css))
         state = "[document.body.innerHTML, document.querySelector('input').checked, document.adoptedStyleSheets.length]"
@@ -3054,7 +3049,7 @@ class AcrossPages(unittest.TestCase):
             )
             with localhost.served(HangsUp, folder) as url:
                 found, _ = style.run(
-                    BROWSER,
+                    browser(),
                     f"{url}/index.html",
                     blocks,
                     widths=[],
@@ -3083,13 +3078,13 @@ class AcrossPages(unittest.TestCase):
             )
             with localhost.served(directory=folder) as url:
                 pages, unread = style.cross.crawl(
-                    BROWSER,
+                    browser(),
                     f"{url}/index.html",
                     read=style.cross.body_sizes,
                     timeout=runner.LOAD_TIMEOUT_MS,
                 )
                 found, _ = style.run(
-                    BROWSER,
+                    browser(),
                     f"{url}/index.html",
                     blocks,
                     widths=[],
@@ -3122,7 +3117,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                 encoding="utf8",
             )
             found, _ = style.run(
-                BROWSER,
+                browser(),
                 page.as_uri(),
                 blocks,
                 widths=[320],
@@ -3193,7 +3188,7 @@ class ScrollReveals(unittest.TestCase):  # #929
             ):
                 with self.subTest(table):
                     found, _ = style.run(
-                        BROWSER,
+                        browser(),
                         home.as_uri(),
                         style.parse(table),
                         widths=[320],
@@ -3224,7 +3219,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                 pathlib.Path(folder, f"{name}.html").write_text(paged(body), "utf8")
             home = pathlib.Path(folder, "index.html").as_uri()
             ((_, (f,)),), _ = style.run(
-                BROWSER,
+                browser(),
                 home,
                 style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
                 widths=[320],
@@ -3251,7 +3246,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                     "utf8",
                 )
                 ((_, (f,)),), _ = style.run(
-                    BROWSER,
+                    browser(),
                     home.as_uri(),
                     style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
                     widths=[320],
@@ -3482,4 +3477,4 @@ class Table(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

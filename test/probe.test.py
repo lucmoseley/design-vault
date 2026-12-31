@@ -64,17 +64,7 @@ probe = siblings.load(SCRIPTS, "probe.py")
 runner = siblings.load(SCRIPTS, "runner.py")
 conditions = siblings.load(SCRIPTS, "conditions.py")
 page_reading = siblings.load(SCRIPTS, "page-reading.py")
-STACK = contextlib.ExitStack()
-BROWSER = None
-
-
-def setUpModule():
-    global BROWSER
-    BROWSER = STACK.enter_context(runner.chromium())
-
-
-def tearDownModule():
-    STACK.close()
+browser = child.per_process(runner.chromium)
 
 
 RUN_TIMEOUT_S = 120  # guess, #300
@@ -98,7 +88,7 @@ def declaring(out):
 
 
 def values(url, table, parts=None):
-    page = BROWSER.new_page()
+    page = browser().new_page()
     try:
         page.goto(url)
         conditions.settle(page)
@@ -343,7 +333,7 @@ class Reads(unittest.TestCase):
         )
 
     def test_an_authored_read_leaves_the_page_as_it_found_it(self):
-        page = BROWSER.new_page()
+        page = browser().new_page()
         try:
             page.goto(CASCADE)
             probe.read(page, probe.parse("A | css:p | authored:color | = x"))
@@ -865,7 +855,7 @@ class Sweep(unittest.TestCase):
                 encoding="utf8",
             )
             swept, _ = probe.sweep(
-                BROWSER,
+                browser(),
                 page.as_uri(),
                 probe.parse("print-width | css:p | style:width | = 50px"),
                 widths=[600, 1200, 1400],
@@ -884,7 +874,7 @@ class Sweep(unittest.TestCase):
                 encoding="utf8",
             )
             with conditions.open_page(
-                BROWSER,
+                browser(),
                 page.as_uri(),
                 width=600,
                 timeout=runner.LOAD_TIMEOUT_MS,
@@ -900,7 +890,7 @@ class Sweep(unittest.TestCase):
         )
         ticked = []
         dark, _ = probe.sweep(
-            BROWSER,
+            browser(),
             CONDITIONS,
             rules,
             widths=[320, 1024],
@@ -908,7 +898,9 @@ class Sweep(unittest.TestCase):
             tick=lambda **units: ticked.append(units),
         )
         self.assertEqual(ticked, [{"width": (1, 2)}, {"width": (2, 2)}])
-        light, _ = probe.sweep(BROWSER, CONDITIONS, rules, widths=[320], scheme="light")
+        light, _ = probe.sweep(
+            browser(), CONDITIONS, rules, widths=[320], scheme="light"
+        )
 
         def verdict(swept, i):
             return [r.subjects[0].verdict for r in swept[i][1]]
@@ -925,7 +917,7 @@ class Sweep(unittest.TestCase):
             calls.append(name) or winning(matched, name)
         )
         try:
-            swept, _ = probe.sweep(BROWSER, url, probe.parse(table), widths=widths)
+            swept, _ = probe.sweep(browser(), url, probe.parse(table), widths=widths)
         finally:
             probe._winning = winning
         return [
@@ -1077,9 +1069,9 @@ class Sweep(unittest.TestCase):
     def test_two_browsers_give_each_width_in_the_order_asked_833(self):
         rules = probe.parse("A | css:p | authored:color | present")
         widths = [320, 700, 320, 700, 320]
-        one, _ = probe.sweep(BROWSER, SCRIPTED, rules, widths=widths)
+        one, _ = probe.sweep(browser(), SCRIPTED, rules, widths=widths)
         roomy.browsers(self)
-        two, _ = probe.sweep(BROWSER, SCRIPTED, rules, widths=widths, jobs=2)
+        two, _ = probe.sweep(browser(), SCRIPTED, rules, widths=widths, jobs=2)
         self.assertEqual([w for w, _ in two], widths)
         self.assertEqual(
             [[s.value for s in r.subjects] for _, (r,) in two],
@@ -1097,7 +1089,7 @@ class Sweep(unittest.TestCase):
             )
 
         swept, _ = probe.sweep_all(
-            BROWSER,
+            browser(),
             SCRIPTED,
             [
                 probe.Sweep([1300, 1400, 1500], {"scheme": "light"}, answer),
@@ -1173,7 +1165,7 @@ class Sweep(unittest.TestCase):
         self.assertEqual(calls, once)
 
     def test_an_authored_read_leaves_the_page_s_own_sheets_as_they_were_924(self):
-        with probe.conditions.open_page(BROWSER, CONTAINER, width=700) as page:
+        with probe.conditions.open_page(browser(), CONTAINER, width=700) as page:
             page.evaluate(
                 "() => { window.own = new CSSStyleSheet(); document.adoptedStyleSheets = [window.own]; }"
             )
@@ -1412,7 +1404,7 @@ class Sweep(unittest.TestCase):
                 "<footer><a>Five</a></footer>",
                 encoding="utf8",
             )
-            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+            with probe.conditions.open_page(browser(), page.as_uri(), width=320) as at:
                 over, first = probe.read(
                     at,
                     probe.parse(
@@ -1433,7 +1425,7 @@ class Sweep(unittest.TestCase):
                 "<!doctype html><p>Two <a>rooms</a> and <a>beds</a></p>",
                 encoding="utf8",
             )
-            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+            with probe.conditions.open_page(browser(), page.as_uri(), width=320) as at:
                 at.evaluate("""() => {
                   const own = { hit: document.elementsFromPoint, matches: Element.prototype.matches };
                   window.asked = { hits: 0, clips: 0 };
@@ -1463,7 +1455,7 @@ class Sweep(unittest.TestCase):
                 + "".join(f'<div style="background: {c}"></div>' for c in colours),
                 encoding="utf8",
             )
-            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+            with probe.conditions.open_page(browser(), page.as_uri(), width=320) as at:
                 banded = functools.partial(probe.page_shot.tiles, tile_pixels=320 * 70)
                 with unittest.mock.patch.object(probe.page_shot, "tiles", banded):
                     seen, counts = probe._shot(at, whole.values())
@@ -1487,7 +1479,7 @@ class Sweep(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             page = pathlib.Path(folder, "p.html")
             page.write_text(f"<!doctype html>{body}", encoding="utf8")
-            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+            with probe.conditions.open_page(browser(), page.as_uri(), width=320) as at:
                 (got,) = probe.read(at, probe.parse("A | css:.at | over-image | = 1"))
                 scrolled = at.evaluate("() => [scrollX, scrollY]")
         self.assertEqual(scrolled, [0, 0])
@@ -1529,7 +1521,7 @@ class Sweep(unittest.TestCase):
                 "<a>One</a><a>Two</a><a>Three</a></div>",
                 encoding="utf8",
             )
-            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+            with probe.conditions.open_page(browser(), page.as_uri(), width=320) as at:
                 probe.read(at, probe.parse("A | css:a | over-image | = 0"))
                 scrolled = at.evaluate(
                     "() => document.querySelector('#host').shadowRoot.firstChild.scrollLeft"
@@ -1537,7 +1529,7 @@ class Sweep(unittest.TestCase):
         self.assertEqual(scrolled, 0)
 
     def calls(self, table):
-        page = BROWSER.new_page()
+        page = browser().new_page()
         self.addCleanup(page.close)
         page.goto(CASCADE)
         rules = probe.parse(table)
@@ -1581,7 +1573,7 @@ class Sweep(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = pathlib.Path(folder, "p.html")
             path.write_text(page, encoding="utf8")
-            with probe.conditions.open_page(BROWSER, path.as_uri(), width=320) as at:
+            with probe.conditions.open_page(browser(), path.as_uri(), width=320) as at:
                 at.evaluate(f"() => {{ {before} }}")
                 results = probe.read(at, probe.parse(table))
                 self.assertFalse(at.evaluate("due"))
@@ -1619,7 +1611,7 @@ class Sweep(unittest.TestCase):
                 "<!doctype html><style>p { font-size: 14px }</style><p>Text</p>",
                 encoding="utf8",
             )
-            with probe.conditions.open_page(BROWSER, path.as_uri(), width=320) as at:
+            with probe.conditions.open_page(browser(), path.as_uri(), width=320) as at:
                 opened = at.context.new_cdp_session
                 swaps = ["document.body.innerHTML += ''"]
 
@@ -1778,7 +1770,7 @@ class Sweep(unittest.TestCase):
 
     def test_it_reads_once_entrance_animations_finish(self):
         rules = probe.parse("GROW | css:#grow | style:font-size | = 20px")
-        swept, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024])
+        swept, _ = probe.sweep(browser(), CASCADE, rules, widths=[1024])
         self.assertEqual(swept[0][1][0].subjects[0].value, "20px")
 
 
@@ -1810,7 +1802,7 @@ class ScrollReveals(unittest.TestCase):  # #929
             page = pathlib.Path(folder, "p.html")
             page.write_text(html, encoding="utf8")
             swept, _ = probe.sweep(
-                BROWSER, page.as_uri(), probe.parse(table), widths=[320, 1200]
+                browser(), page.as_uri(), probe.parse(table), widths=[320, 1200]
             )
         return [
             {s.subject.split(" ")[-1].split(":")[0]: s for s in first.subjects}
@@ -2001,7 +1993,9 @@ class ScrollReveals(unittest.TestCase):  # #929
                 " }).observe(document.querySelector('section'))",
             )
             with self.subTest(name), localhost.served(Slow) as url:
-                swept, _ = probe.sweep(BROWSER, url, probe.parse(EVERY_P), widths=[320])
+                swept, _ = probe.sweep(
+                    browser(), url, probe.parse(EVERY_P), widths=[320]
+                )
                 ((_, (first,)),) = swept
                 self.assertEqual(
                     [(s.subject.split(" ")[-1], s.verdict) for s in first.subjects],
@@ -2300,7 +2294,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                     "() => [scrollY, document.querySelector('#panel').scrollTop]"
                 )
                 for _, at, _ in probe.pages(
-                    BROWSER,
+                    browser(),
                     page.as_uri(),
                     widths=[320],
                     heights=conditions.HEIGHTS,
@@ -2344,7 +2338,7 @@ class ScrollReveals(unittest.TestCase):  # #929
     def test_a_page_opened_unwatched_is_refused(self):
         with (
             conditions.open_page(
-                BROWSER, CASCADE, width=320, timeout=runner.LOAD_TIMEOUT_MS
+                browser(), CASCADE, width=320, timeout=runner.LOAD_TIMEOUT_MS
             ) as page,
             self.assertRaisesRegex(probe.reveal.UnwatchedError, "WATCH_JS") as refused,
         ):
@@ -2367,7 +2361,7 @@ class Memory(unittest.TestCase):
     def test_a_sweep_keeps_no_page_it_has_reloaded_833(self):
         kept = []
         for _, page, _ in probe.pages(
-            BROWSER,
+            browser(),
             CASCADE,
             widths=range(1000, 1060, 10),
             heights=probe.conditions.HEIGHTS,
@@ -2380,7 +2374,7 @@ class Memory(unittest.TestCase):
 
     def test_a_page_reloaded_uncollected_is_kept_833(self):
         with probe.conditions.open_page(
-            BROWSER, CASCADE, width=1000, timeout=runner.LOAD_TIMEOUT_MS
+            browser(), CASCADE, width=1000, timeout=runner.LOAD_TIMEOUT_MS
         ) as page:
             devtools = page.context.new_cdp_session(page)
             kept = []
@@ -2398,7 +2392,7 @@ class Findings(unittest.TestCase):
             "F | css:#ua | style:margin-top | >= 20px\n"
             "P | css:#ua | style:margin-top | >= 4px\n"
         )
-        swept, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024])
+        swept, _ = probe.sweep(browser(), CASCADE, rules, widths=[1024])
         found = probe.findings(rules, swept)
         self.assertEqual(
             [
@@ -2414,7 +2408,7 @@ class Findings(unittest.TestCase):
             "F | css:p | style:margin-top | >= 20px\n"
             "N | css:#none-such | style:color | present\n"
         )
-        whole, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024])
+        whole, _ = probe.sweep(browser(), CASCADE, rules, widths=[1024])
         lean = [(width, probe.unpassed(got)) for width, got in whole]
         self.assertEqual(probe.findings(rules, lean), probe.findings(rules, whole))
         (_, (passed, failed, none)), (_, (all_passed, all_failed, _)) = (
@@ -2764,4 +2758,4 @@ class Grammar(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

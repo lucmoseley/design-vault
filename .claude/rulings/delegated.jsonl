@@ -200,3 +200,4 @@
 {"id":"R1061-1","issue":1061,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1061#issuecomment-8259864070","governs":[]}
 {"id":"R1047-1","issue":1047,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1047#issuecomment-8260824220","governs":["test/fixtures/flow/tier01-clean.html"]}
 {"id":"R1044-1","issue":1044,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1044#issuecomment-8260957600","governs":[]}
+{"id":"R1048-1","issue":1048,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1048#issuecomment-8261459874","governs":[]}

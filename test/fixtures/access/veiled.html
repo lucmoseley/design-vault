@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>veiled</title>
+<!-- vault.contrast only. Each line has its own wash. The .9 veils fail at the colour the screenshot shows, whether a
+     box, a ::after, or a box below the fold; the opaque one cannot be measured. A light wash, a transparent
+     link stretched over its card, thin text near the floor, and emoji under nothing that paints or under a bar a
+     scroll clears pass. -->
+<style>
+  body { margin: 0; font: 20px/2 sans-serif; color: #222; background: #fff }
+  section { position: relative; margin: 8px 16px }
+  p { margin: 0 }
+  .veil { position: absolute; inset: 0; pointer-events: none }
+  .nine { background: #ffe; opacity: .9 }
+  .full { background: #ffe }
+  .light { background: rgba(255, 255, 255, .1) }
+  .pseudo::after { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 238, .9) }
+  .card a { color: #222 }
+  .card a::after { content: ""; position: absolute; inset: 0 }
+  .stretched::after { content: ""; position: absolute; inset: 0 }
+  main { display: flow-root; height: 3000px }
+  .barred { position: absolute; top: calc(100vh - 44px); left: 16px }
+  .bar { position: fixed; bottom: 0; left: 0; right: 0; height: 96px; background: #0a3542 }
+  .thin { font: 300 12px/2 sans-serif; color: #767676 }
+  .low { position: absolute; top: 2400px; left: 16px; right: 16px }
+</style>
+<main>
+  <section><p class="boxed">Washed by a box</p><div class="veil nine"></div></section>
+  <section class="pseudo"><p class="generated">Washed by a pseudo-element</p></section>
+  <section><p class="opaque">Hidden whole</p><div class="veil full"></div></section>
+  <section><p class="washed">Lightly washed</p><div class="veil light"></div></section>
+  <section class="card"><p><a href="#a">A card's one link</a></p></section>
+  <section><p class="thin">&ldquo;Thin&rdquo; &rarr; text near the floor</p></section>
+  <section class="stretched"><p class="emoji">&#127881;</p></section>
+  <p class="barred">&#127881;</p>
+  <section class="low"><p class="below">Washed below the fold</p><div class="veil nine"></div></section>
+</main>
+<div class="bar"></div>
+</html>

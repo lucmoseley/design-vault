@@ -1,4 +1,3 @@
-import contextlib
 import os
 import pathlib
 import sys
@@ -18,18 +17,8 @@ layout = siblings.load(SCRIPTS, "check-layout.py")
 loads = layout.loads
 conditions = layout.conditions
 MODES = layout.parse_table(pathlib.Path(layout.TABLE).read_text())
-OPEN = contextlib.ExitStack()
-BROWSER = None
+browser = child.per_process(layout.runner.chromium)
 FILL = "<p>Quiet rooms a short walk from the harbour.</p>" * 40
-
-
-def setUpModule():
-    global BROWSER
-    BROWSER = OPEN.enter_context(layout.runner.chromium())
-
-
-def tearDownModule():
-    OPEN.close()
 
 
 def layout_args(url, checks, parts=None):
@@ -66,12 +55,12 @@ class Case(unittest.TestCase):
                 parts,
             )
             rec = layout.Records(at)
-            viewer = layout.Viewer(BROWSER, at, rec)
+            viewer = layout.Viewer(browser(), at, rec)
             self.addCleanup(lambda: [p.context.close() for p in viewer.pages.values()])
             for width in widths:
                 rec.take(layout.at_width(viewer, at, width, rec)[4])
             layout.records_after(
-                BROWSER, at, rec, viewer.page_as, tick=lambda **_: None
+                browser(), at, rec, viewer.page_as, tick=lambda **_: None
             )
         self.unmet = rec.unmet
         self.seen = self.MODE in rec.seen
@@ -118,7 +107,7 @@ class WorkDone(unittest.TestCase):  # #833
         page.write_text(f'<!doctype html><html lang="en"><title>Page</title>{body}')
         at = layout_args(page.as_uri(), {name: MODES[name] for name in modes or MODES})
         rec = layout.Records(at)
-        viewer = layout.Viewer(BROWSER, at, rec)
+        viewer = layout.Viewer(browser(), at, rec)
         self.addCleanup(lambda: [p.context.close() for p in viewer.pages.values()])
         return viewer, at, rec
 
@@ -648,4 +637,4 @@ class RtlLayout(Case):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)
