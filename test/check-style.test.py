@@ -56,7 +56,6 @@ runner = siblings.load(SCRIPTS, "runner.py")
 conditions = siblings.load(SCRIPTS, "conditions.py")
 RAN = {}
 KEYS = {}
-WORK = []
 BROWSER = None
 
 
@@ -79,28 +78,8 @@ def check(page, out):
 
 
 def setUpModule():
-    work = tempfile.mkdtemp(prefix="check-style-")
-    WORK.append(work)
-    pages = {"fault": FAULT, "clean": CLEAN}
-    with concurrent.futures.ThreadPoolExecutor(len(pages)) as pool:
-        done = {
-            name: pool.submit(check, page, os.path.join(work, name))
-            for name, page in pages.items()
-        }
-    for name, job in done.items():
-        proc = job.result()
-        found = os.path.join(work, name, "style.json")
-        with open(found, encoding="utf8") as fh:
-            got = json.load(fh)
-        RAN[name] = (proc, got["findings"])
-        KEYS[name] = list(got)
     global BROWSER
     BROWSER = unittest.enterModuleContext(runner.chromium())
-
-
-def tearDownModule():
-    for work in WORK:
-        shutil.rmtree(work, ignore_errors=True)
 
 
 @functools.cache
@@ -135,6 +114,24 @@ def table_ids(*, sized=True):
 
 
 class Pages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        work = tempfile.mkdtemp(prefix="check-style-")
+        cls.addClassCleanup(shutil.rmtree, work, ignore_errors=True)
+        pages = {"fault": FAULT, "clean": CLEAN}
+        with concurrent.futures.ThreadPoolExecutor(len(pages)) as pool:
+            done = {
+                name: pool.submit(check, page, os.path.join(work, name))
+                for name, page in pages.items()
+            }
+        for name, job in done.items():
+            proc = job.result()
+            found = os.path.join(work, name, "style.json")
+            with open(found, encoding="utf8") as fh:
+                got = json.load(fh)
+            RAN[name] = (proc, got["findings"])
+            KEYS[name] = list(got)
+
     def test_the_answers_file_keeps_its_keys_in_order(self):
         self.assertEqual(
             KEYS["fault"],
