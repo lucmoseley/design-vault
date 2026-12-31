@@ -126,7 +126,7 @@ function eventOf(line) {
 }
 
 function runChild(cwd, model, prompt, timeout, more = []) {
-  // CLAUDE_CODE_EFFORT_LEVEL outranks --effort (#1024)
+  // #1024
   const env = { ...process.env };
   delete env.CLAUDE_CODE_EFFORT_LEVEL;
   const child = spawnSync(claudeBin(), [...CONFINED, ...more, "--model", model], { cwd, env, input: prompt, encoding: "utf8", timeout, maxBuffer: TRANSCRIPT_BYTES });

@@ -46,7 +46,7 @@ WORK = pathlib.Path(
 MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 CONFINED = json.loads((VAULT / "confined-child.json").read_text())
 EFFORT = CONFINED[CONFINED.index("--effort") + 1]
-# #1024: 1,345 stored results, the longest run 104 s, the 95th percentile near 60 s
+# measured, #1024: 1,345 stored results, longest run 104 s, 95th percentile near 60 s
 TIMEOUT = 10 * 60
 # #238
 FIXROOT = WORK / "chain-work"
@@ -339,7 +339,7 @@ def is_stored(folder, model):
 
 
 def child_env():
-    # CLAUDE_CODE_EFFORT_LEVEL outranks --effort (#1024)
+    # #1024
     return {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_EFFORT_LEVEL"}
 
 
@@ -889,7 +889,7 @@ def round_folder(run, load, n, group, *, critic):
     folder = WORK / f"rounds/r{run}/{load}/p{n}/{'-'.join(group)}/{critic}"
     gate = folder / "gate"
     last = gate / "plain-round.json"
-    # gate-critics.py reuses the answer files it finds, whatever model wrote them
+    # #1024
     if last.exists() and json.loads(last.read_text())["model"] != MODEL:
         shutil.rmtree(folder)
     gate.mkdir(parents=True, exist_ok=True)
