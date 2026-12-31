@@ -161,8 +161,9 @@ are written onto it as attributes, for attr: lines to read:
                          control, label or list item, a glyph of an icon font
                          or a masked element of an icon class, at most 48 px,
                          no logo, many-coloured flag, avatar or chart legend key
-                         (an svg with no viewBox or <use>, in no control, its
-                         parent or grandparent holding another)
+                         (an svg at most 48 px with no viewBox or <use>, in no
+                         control, its parent or grandparent, short of the body,
+                         holding another)
   data-vault-label-share, data-vault-line-share  on an interface icon in no
                          tile with a label beside it: its size over the
                          label's text size, and over its line height; neither

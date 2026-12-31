@@ -640,6 +640,18 @@ class ControlPadding(Spacing):
         css = "div{position:relative;width:200px}svg{position:absolute;left:12px;top:8px}input{border:1px solid #777;padding:8px 12px 8px 40px;width:100%}"
         self.assert_answer("pass", "control-padding", body, css)
 
+    def test_drawings_that_look_like_legend_keys_still_pad_1055(self):
+        badge = f"<span class=badge>{self.ICON.format(8)}<b>New</b></span>"
+        css = ".badge{display:inline-flex;align-items:center;background:#dde;padding:2px 8px;gap:6px}"
+        self.assert_answer(
+            "pass", "control-padding", f"<main>{badge} {badge}</main>", css
+        )
+        field = f"<div>{self.ICON.format(16)}<input aria-label=Find></div>"
+        css = "div{position:relative;width:200px}svg{position:absolute;left:12px;top:8px}input{border:1px solid #777;padding:8px 12px 8px 40px;width:100%}"
+        self.assert_answer(
+            "pass", "control-padding", f"<main><form>{field * 2}</form></main>", css
+        )
+
     def test_a_table_cell_keeps_its_sides_and_ends(self):
         body = "<main><table id=t><tr><td>Bench</td><td>80</td></tr><tr><td>Row</td><td>60</td></tr></table></main>"
         css = "table{{border-collapse:collapse}}tr{{border-bottom:1px solid #777}}td{{padding:{}}}"

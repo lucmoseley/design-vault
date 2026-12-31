@@ -285,7 +285,7 @@ READ_JS = r"""
   const icons = on('control-padding') ? iconHelpers({ logo: parts.logo, clips: layout.clips, ...args.icons }) : null;
   if (icons) {
     const v = lines['control-padding'];
-    const drawnIcons = icons.interfaceIcons().filter(drawn);
+    const drawnIcons = icons.smallDrawings().filter(drawn);
     const judge = (el, what, spaces, ranges) => {
       seen.add('control-padding');
       const bad = Object.entries(spaces).filter(([side, n]) => outside(n, ...ranges[side]));
