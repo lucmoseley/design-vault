@@ -1,7 +1,4 @@
 # shellcheck shell=bash
-# The round guards' one tail, sourced. guard_decide <guard> <PreToolUse|Stop> <noun> <payload> runs <guard>.mts from this
-# directory with the payload on stdin and prints any reason it gives as the event's refusal. With no node or jq it says
-# the noun goes unchecked and allows; a failed .mts returns 1.
 
 guard_decide() {
   local guard="$1" event="$2" noun="$3" payload="$4" shape tool why
