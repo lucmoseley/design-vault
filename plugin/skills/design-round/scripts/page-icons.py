@@ -97,7 +97,14 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
   });
   const pictures = drawings.filter((el) => el.tagName !== 'IMG');
   const colours = (svg) => new Set(shapesOf(svg).flatMap(({ get }) => [get('fill'), get('stroke')]).filter((v) => v !== 'none'));
+  const sample = (el) => isSvg(el) && !el.hasAttribute('viewBox') && !el.querySelector('use') && !el.closest(CONTROL);
+  const legendKey = (el) => {
+    if (!sample(el)) return false;
+    const row = el.parentElement.parentElement || el.parentElement;
+    return drawings.some((other) => other !== el && sample(other) && row.contains(other));
+  };
   const interfaceIcons = () => drawings.filter((el) => {
+    if (legendKey(el)) return false;
     const name = nameOf(el);
     if ((logo && el.closest(logo)) || NOT_OF_THE_SET.test(name)) return false;
     if (FLAG.test(name) && (el.tagName === 'IMG' || (isSvg(el) && colours(el).size > 1))) return false;
