@@ -46,7 +46,7 @@ def devices():
 
 
 def opening():
-    devices()
+    devices()  # #1051
     return runner.chromium()
 
 
@@ -112,6 +112,7 @@ def faults(site):
 
 
 class TheFixtures(unittest.TestCase):
+    # #1051
     @classmethod
     def setUpClass(cls):
         cls.addClassCleanup(SITES.clear)
