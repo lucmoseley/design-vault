@@ -4,8 +4,8 @@
 #   UserPromptSubmit: reads a `/command` at the start of `.prompt`.
 #   SessionStart, matcher compact: clears `.session_id`'s pointer marker; where the session had invoked design-round,
 #   says to read its SKILL.md again, and nothing otherwise.
-#   Prints `{hookSpecificOutput: {hookEventName, additionalContext}}`: for a rendering skill once per `.session_id`,
-#   and once more after each compaction; nothing otherwise. Exits 0 on every path, 1 on an unset variable.
+#   Every print is `{hookSpecificOutput: {hookEventName, additionalContext}}`; a rendering skill gets one per
+#   `.session_id`, and one more after each compaction. Exits 0 on every path, 1 on an unset variable.
 
 # workflow-core#1315
 set -uo pipefail

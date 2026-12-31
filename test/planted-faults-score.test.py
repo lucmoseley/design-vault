@@ -184,5 +184,44 @@ class LoneCritics(unittest.TestCase):
             self.score.scored_runs("1d")
 
 
+# #1024
+class Reuse(unittest.TestCase):
+    def setUp(self):
+        self.work = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.work)
+        sys.path.insert(0, os.path.dirname(SCORE))
+        self.addCleanup(sys.path.remove, os.path.dirname(SCORE))
+        spec = importlib.util.spec_from_file_location("score_reuse", SCORE)
+        self.score = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(os.environ, {"KIT_WORK": str(self.work)}):
+            spec.loader.exec_module(self.score)
+
+    def test_a_scorer_folder_refuses_findings_worded_anew(self):
+        folder = self.work / "judge"
+        folder.mkdir()
+        found = {"src": "C1#0", "where": "w", "fault": "a", "who_objects": "v"}
+        ids, shown = self.score.blind([dict(found)], "s")
+        (folder / "findings.json").write_text(json.dumps(shown))
+        self.score.ids_file(folder).write_text(json.dumps({"findings": ids}))
+        self.score.same_findings(folder, [found])
+        with self.assertRaisesRegex(self.score.NotReadyError, "other findings"):
+            self.score.same_findings(folder, [{**found, "fault": "b"}])
+
+    def test_a_page_with_no_findings_starts_no_judge_on_a_second_run(self):
+        jset = ("orig", self.work / "packet", ["C1"])
+        packet = self.work / "packet"
+        (packet / "shots").mkdir(parents=True)
+        (packet / "brief.md").write_text("b")
+        (packet / "parts.txt").write_text("p")
+        refuse = AssertionError("a judge was started")
+        with (
+            mock.patch.object(self.score, "gather", return_value=[]),
+            mock.patch.object(self.score.runner.subprocess, "run", side_effect=refuse),
+            mock.patch.object(self.score.runner, "claude_bin", return_value="claude"),
+        ):
+            for _ in (1, 2):
+                self.assertTrue(self.score._judge_job("r2-v7g", 1, jset, 1))
+
+
 if __name__ == "__main__":
     sys.exit(unittest.main())
