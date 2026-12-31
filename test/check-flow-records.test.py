@@ -952,7 +952,7 @@ def started(name):
 DONE = child.Fetched(lambda name: started(name).result())
 
 
-def setUpModule():
+def start_runs():
     longest = ("fault", "clean", PAUSE_RUN)
     rest = [n for n in runs() if n not in longest]
     for name in child.wanted((*longest, *rest)):
@@ -967,6 +967,10 @@ def tearDownModule():
 
 
 class Pages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        start_runs()
+
     def test_the_fault_page_names_every_plant(self):
         code, got, out = DONE["fault"]
         self.assertEqual(code, 1, out)
@@ -1493,6 +1497,10 @@ class Pages(unittest.TestCase):
 
 
 class Pause(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        start_runs()
+
     TRIED = "changes what it shows more than 5 s after the page's load, and none of the 1 control(s) named for pausing it stops it, clicked; no carousel was declared, so whether the change shows cannot be told"
 
     def read(self, name):
