@@ -1,6 +1,6 @@
 ---
 name: design-critique
-description: The portable design critique for any project's candidate — a page, a component, an artwork or a screenshot — and for a client asset (a photo, logo, live page or text) judged in place, for the question the client asked. Wraps `impeccable critique` where design mode is on, and adds Gestalt by name, conversion and trust, SEO, and a standard for whether anything should change. Carries no hard bans; a project's own gate does. Use for the fresh critic in a design round, whenever UI work is reviewed, or whenever a client asks what we think of something they already have.
+description: The portable design critique for any project's candidate — a page, a component, an artwork or a screenshot — and for a client asset (a photo, logo, live page or text) judged in place, for the question the client asked. Wraps `impeccable critique` where design mode is on, and adds Gestalt by name, conversion and trust, SEO, and a standard for whether anything should change. Holds one gate, the craft gate, which binds every project; a project's own hard bans stay in that project's gate. Use for the fresh critic in a design round, whenever UI work is reviewed, or whenever a client asks what we think of something they already have.
 ---
 
 # design-critique

@@ -28,7 +28,7 @@ Key to dispositions:
 - design-vault#78, 13 Oct 2026: "the founder accepted Q5 (A)", which was whether to ship a width-sweep script.
 - design-vault#132, 14 Oct 2026: "The founder accepted every recommendation … Q1 (A), Q2 (A), Q3 (B)". Q1 (A) made fall.js end a settle "at the moment it looks still", which is check-flow's 1 % still share (STILL_FRACTION).
 
-**P4. Finding on the labels.** `vault.layout` cites "the founder, lucmoseley/mmm-infra#9" as its source. #9 holds no layout ruling (P1). Its real source is the #78 retro finding plus WCAG (see item 1.11). The other ten questions cite #9 correctly for the rule's spirit, but not for any number.
+**P4. Finding on the labels.** `vault.layout` cites "the founder, lucmoseley/mmm-infra#9" as its source. #9 holds no layout ruling (P1). Its real source is the #78 retro finding plus WCAG (see item 1.11). `vault.drafts-kept` cites no #9 ruling (item 1.12). The other nine questions cite #9 correctly for the rule's spirit, but not for any number.
 
 ## Part 1. The craft questions
 
@@ -147,7 +147,7 @@ Key to dispositions:
 ### 1.12 `vault.drafts-kept`: every earlier round keeps its tag, and a kept draft renders the same frames
 
 - **Where:** `gate.md:112-120`; `check-frames.py hash`.
-- **Ruling:** his words: "I'm not willing to discard any right now" (mmm-infra#9). The tag procedure (mmm-infra#16) and the frame hashes (mmm-infra#28 (C), 65 %) are agents' recommendations, accepted.
+- **Ruling:** the rule and its tag procedure (mmm-infra#16 Q3 (C)) and the frame hashes (mmm-infra#28 Q2 (A), its item (C), 65 %) are agents' recommendations, accepted.
 - **Disposition: NOT A DESIGN CLAIM.** It is a process and regression rule, not a claim about how a design looks. Its one number, "the same frames" (hash equality), is an equality oracle. The measurement that would change it: the false-failure rate of `hash --check` across Chromium upgrades on real kept drafts (`--check` already names a browser change).
 - **Confidence:** high (0.85).
 
