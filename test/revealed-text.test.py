@@ -7,7 +7,7 @@ import unittest
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
-import child
+import child  # noqa: E402
 
 SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
 
