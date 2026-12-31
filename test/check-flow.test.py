@@ -2446,4 +2446,4 @@ class Naming(unittest.TestCase):  # #631
 
 if __name__ == "__main__":
     # measured, #1038: peaks at 1.4 GiB, against 0.9 GiB on 4 workers
-    child.main(workers=8)
+    child.main(workers=8)  # ruling:R1038-2
