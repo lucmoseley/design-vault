@@ -848,6 +848,7 @@ class DatedPages(unittest.TestCase):
       document.cookie = `gone=1; expires=${ends(-1)}; path=/`;
       return document.cookie;
     }"""
+    TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
     CLOCK_AGE_MS = 200  # guess, #928
     WORKER_JS = """() => new Promise((told) => {
       const code = new Blob(['postMessage(new Date().getFullYear())']);
@@ -925,7 +926,7 @@ class DatedPages(unittest.TestCase):
 
         def days(browser, share, step):
             with contextlib.closing(runner.new_context(browser, **FORCED)) as context:
-                seen = context.new_page().evaluate(runner.TODAY_JS)
+                seen = context.new_page().evaluate(self.TODAY_JS)
             return [(runner.day_shown(browser), datetime.date(*seen)) for _ in share]
 
         with runner.chromium(date=self.DAY) as browser:
@@ -952,10 +953,15 @@ class DatedPages(unittest.TestCase):
                     self.assertEqual(sheets.as_loaded(opened, [href]), {href: None})
 
     def test_an_undated_page_is_on_today_928(self):
-        with runner.chromium() as browser:
+        with (
+            runner.chromium() as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
             before = datetime.datetime.now().astimezone().date()
+            seen = datetime.date(*context.new_page().evaluate(self.TODAY_JS))
             shown = runner.day_shown(browser)
             after = datetime.datetime.now().astimezone().date()
+            self.assertIn(seen, (before, after))
             self.assertIn(shown, (before, after))
 
 

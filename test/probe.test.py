@@ -306,12 +306,15 @@ class Reads(unittest.TestCase):
         self.assertEqual(authored["p#var-short"][0], "var(--gap) 0")
 
     def test_a_shorthand_reads_as_the_sheet_sets_it_whatever_else_is_read_975(self):
-        line = "A | css:#var-short | authored:margin | present\n"
-        beside = "B | css:#var-short, p | authored:margin-top | present\n"
+        line = "A | css:#var-short, #long-after | authored:margin | present\n"
+        beside = "B | css:p | authored:margin-top | present\n"
         for table in (line, line + beside):
             self.assertEqual(
-                values(CASCADE, table)[0]["p#var-short"],
-                ("var(--gap) 0", "pass"),
+                values(CASCADE, table)[0],
+                {
+                    "p#var-short": ("var(--gap) 0", "pass"),
+                    "p#long-after": ("var(--gap) 0", "pass"),
+                },
                 table,
             )
 
@@ -1589,6 +1592,31 @@ class Sweep(unittest.TestCase):
             self.assertEqual([s.verdict for s in found.subjects], ["pass"], table)
             self.assertEqual(hit, ["wide"], table)
             self.assertFalse(held, table)
+
+    def test_a_node_the_page_swaps_between_reads_is_read_as_it_then_stands_975(self):
+        page = (
+            "<!doctype html><style>p { width: 200px; color: var(--ink) }</style>"
+            '<p id="clock">10</p><p id="still">Text</p>'
+        )
+        read_on = probe.Rows._read_on
+
+        def swapped_first(rows, asked, step):
+            rows.page.evaluate("clock.outerHTML = clock.outerHTML")
+            read_on(rows, asked, step)
+
+        for read, value in (
+            ("style:box-shadow", "none"),
+            ("authored:color", "var(--ink)"),
+        ):
+            with unittest.mock.patch.object(probe.Rows, "_read_on", swapped_first):
+                (found,), _, held = self.scrolled_to(
+                    page, f"A | css:p where style:width > 100px | {read} | present"
+                )
+            self.assertEqual(
+                {s.subject: s.value for s in found.subjects},
+                {"p#clock": value, "p#still": value},
+            )
+            self.assertFalse(held, read)
 
     def test_the_same_length_is_judged_against_each_elements_own_text_size_975(self):
         with tempfile.TemporaryDirectory() as folder:

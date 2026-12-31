@@ -1425,6 +1425,20 @@ class Pages(unittest.TestCase):
                 )
                 self.assertEqual(code, answer, out + err)
 
+    def test_1004_a_background_hover_moves_only_where_it_sets_a_position(self):
+        for hover, answer in (
+            ("background: #dbeafe", 0),
+            ("background-position: 10px 0", 1),
+            ("background: url(a.png) 10px 0", 1),
+        ):
+            with self.subTest(hover):
+                code, out, err = self.run_page(
+                    "motion-base",
+                    "<style>p { background: url(a.png); transition: all 200ms; }"
+                    f" p:hover {{ {hover}; }}</style><p>On</p>",
+                )
+                self.assertEqual(code, answer, out + err)
+
     def test_a_flicker_of_any_size_fails_and_a_low_swing_a_slow_one_or_sliding_text_does_not_945(
         self,
     ):

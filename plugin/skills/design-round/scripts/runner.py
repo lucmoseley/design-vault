@@ -293,7 +293,6 @@ SHIFT_DATE_JS = r"""(() => {
   clock.plainDateISO = (zone) => clock.zonedDateTimeISO(zone).toPlainDate();
   clock.plainTimeISO = (zone) => clock.zonedDateTimeISO(zone).toPlainTime();
 })()"""
-TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
 
 
 class Launch:
@@ -388,11 +387,7 @@ def start_time(browser):
 
 
 def day_shown(browser):
-    context = new_context(browser)
-    try:
-        return datetime.date(*context.new_page().evaluate(TODAY_JS))
-    finally:
-        context.close()
+    return date_of(LAUNCHES.get(browser)) or datetime.datetime.now().astimezone().date()
 
 
 @contextlib.contextmanager

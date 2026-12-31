@@ -16,6 +16,7 @@
   #imp { color: rgb(1, 1, 1); }
   #plain-short { padding: 4px 8px; }
   #var-short { margin: var(--gap) 0; }
+  #long-after { margin: var(--gap) 0; margin-top: 3px; }
   .parent { color: rgb(200, 0, 0); }
   @keyframes grow { from { font-size: 10px; } to { font-size: 20px; } }
   #grow { animation: grow 10s forwards; }
@@ -29,6 +30,7 @@
   <p id="imp" class="imp">An important class over a plain id</p>
   <p id="plain-short">A longhand from a plain shorthand</p>
   <p id="var-short">A longhand from a var() shorthand</p>
+  <p id="long-after">A var() shorthand with one longhand set after it</p>
   <div class="parent"><p id="inherits">Only inherits its colour</p></div>
   <p id="ua" tabindex="3">Only the browser's default margin</p>
   <p id="grow">Grows as it enters</p>

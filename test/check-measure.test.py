@@ -422,6 +422,7 @@ SHUT_ITSELF_JS = (
 )
 GROW_S = 60  # guess: past the 3 s a settle waits, #870
 ADDED = 24  # guess, #870
+LINE_READS_MOST = 330  # measured 319, #975
 
 
 def details(inner, *, summary="<summary>More</summary>", attrs=""):
@@ -546,7 +547,7 @@ class DetailsCounted(unittest.TestCase):
             f'<p style="font: 20px monospace; width: 60ch">{words}</p>'
         )
         self.assertEqual(len(lines), 17)
-        self.assertLess(measured, len(words) / 2)
+        self.assertLess(measured, LINE_READS_MOST)
 
     def test_what_a_closed_details_holds_is_counted_once_870(self):
         self.assertEqual(self.full_lines(IN_RANGE), FULL_LINES)

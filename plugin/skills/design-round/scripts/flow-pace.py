@@ -1,4 +1,5 @@
 import bisect
+import functools
 import itertools
 import json
 import math
@@ -235,14 +236,17 @@ def steps_in(r, changes, times, *, s, e):
     top = max(r[s : e + 1])
     k = STEP_SIDE_FRAMES
     mids = [(a + b) / 2 for a, b in itertools.pairwise(times)]
+    onward = functools.cache(lambda j: same_way(changes[j], changes[j + 1]))
 
     def step_at(i, n):
-        if i + n + k - 1 > e or not all(
-            same_way(changes[j], changes[j + 1]) for j in range(i - k, i + n + k - 1)
-        ):
+        if i + n + k - 1 > e:
             return None
         before, after = r[i - k : i], r[i + n : i + n + k]
         last, first = before[-1], after[0]
+        if max(last, first) < STEP_RATIO * min(last, first) or not all(
+            map(onward, range(i - k, i + n + k - 1))
+        ):
+            return None
         ahead = line_at(mids[i - k : i], before, mids[i + n])
         back = line_at(mids[i + n : i + n + k], after, mids[i - 1])
         if ahead <= 0 or back <= 0:
@@ -252,7 +256,6 @@ def steps_in(r, changes, times, *, s, e):
         if (
             max(slow) > STEP_HOLD * min(slow)
             or max(fast) > STEP_FAST_HOLD * min(fast)
-            or max(last, first) < STEP_RATIO * min(last, first)
             or not (min(gains) >= STEP_RATIO or max(gains) <= 1 / STEP_RATIO)
             or max(fast) < STEP_FLOOR * top
             or not all(max(slow) < v < min(fast) for v in r[i : i + n])
