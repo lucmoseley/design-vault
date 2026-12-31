@@ -9,5 +9,5 @@ set -uo pipefail
 payload="$(cat)"
 [[ "$payload" == *gh* && "$payload" == *comment* ]] || exit 0
 # shellcheck source=plugin/hooks/guard-decision.sh
-. "${BASH_SOURCE[0]%/*}/guard-decision.sh"
+. "${BASH_SOURCE[0]%"${BASH_SOURCE[0]##*/}"}./guard-decision.sh"
 guard_decide round-record-guard PreToolUse "this comment" "$payload"

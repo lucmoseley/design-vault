@@ -15,7 +15,6 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `data/vault-data.js` | library: a static data table derived from `data/gallery.json` and `data/styles.json` by `node bundle.js`, so a fault in it is fixed in `bundle.js` (#32) |
 | `plugin/review-page/review.js` | library: the shared review page's logic: checking the data file and the feedback boxes (#120) |
 | `plugin/hooks/round-record.mts` | library: what the two round-record hooks share (#986) |
-| `plugin/hooks/guard-decision.sh` | library: the tail the round guards share, from the node and jq check to the refusal's JSON (#1027) |
 | `git-read.js` | library: git run for the programs that judge a commit from the index or HEAD, under one read cap (#141) |
 | `repo-markdown.js` | library: the one parser of a project's `<path> in <owner>/<repo>` file reference, for validate.js and ledger-upkeep.js (#569) |
 | `log-gate.js` | library: what the round, corrections, plain-critic and calibration logs' gates share, reading a log from git and their command line; the row reader, round-tag patterns, shape checks and strict flag parser the calibration scripts and critic examples use (#166, #168, #556) |
@@ -73,6 +72,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/higgsfield-client.js` | library, risk path: higgsfield.js's command line, settings and render client, split out so its tests call what the program calls (#187) |
 | `plugin/skills/design-round/scripts/higgsfield-api.js` | library, risk path: the one request that carries the Higgsfield key, refused off api.higgsfield.ai, and its retry, for higgsfield-client.js (#588) |
 | `plugin/skills/design-round/scripts/gate-form.js` | library: the gate question form gate.js reads and checks, and the asset vocabulary corrections-log.js and critic-examples.js share with it (#187) |
+| `plugin/skills/design-round/scripts/pid-alive.mts` | library, risk path: whether a pid is alive, the core's `pidAlive` held in the plugin, which ships without the core, for higgsfield-client.js, plugin-deps.js and ingest.js (#1028) |
 | `plugin/skills/design-round/scripts/change-kinds.js` | library: sorts a page's changes since a commit into the kinds of change each finish check reads, for gate.js's re-check list (#837) |
 | `plugin/skills/design-round/scripts/check-flow.py` | program: measures whether a candidate's motion keeps one pace or jolts between long pauses (#60) |
 | `plugin/skills/design-round/scripts/flow-pace.py` | library: the pace maths check-flow.py reports — its samples, morphs, pauses, jolts, jumps and speed steps, and when a page's status has settled — split out so its tests call what the program calls, with the thresholds it shares with fall-motion.js read from `flow-pace.json` (#556) |
@@ -111,7 +111,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `critic_round.py` | library: a round's file, its images and its children's folders, for `plain-critic.py` and `gate-critics.py` (#962) |
 | `confined-child.json` | data: the flags every confined child runs under, for `calibration-critic.js` and `runner.py` (#962) |
 
-**Risk paths.** `plugin/skills/design-round/scripts/higgsfield.js` and `plugin/skills/design-round/scripts/higgsfield-client.js`, the client it runs, with `plugin/skills/design-round/scripts/higgsfield-api.js`, the client's keyed request, spend money: they call Higgsfield's pay-per-request API under `HIGGSFIELD_ROUND_CEILING_USD` and hold `HIGGSFIELD_API_KEY`.
+**Risk paths.** `plugin/skills/design-round/scripts/higgsfield.js` and `plugin/skills/design-round/scripts/higgsfield-client.js`, the client it runs, with `plugin/skills/design-round/scripts/higgsfield-api.js`, the client's keyed request, spend money: they call Higgsfield's pay-per-request API under `HIGGSFIELD_ROUND_CEILING_USD` and hold `HIGGSFIELD_API_KEY`. `plugin/skills/design-round/scripts/pid-alive.mts` guards that spend: the client's round lock asks it whether the holder still runs.
 
 ## Local rules
 

@@ -58,3 +58,17 @@ test("a missing node or jq is named, and the call goes unchecked (#1027)", (t) =
     assert.equal(done.stderr, `stub-guard: no ${missing} on PATH, so this call goes unchecked\n`);
   }
 });
+
+test("each round guard finds the shared file when run by its bare name (#1027)", (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "round-bare-home-"));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const owed = path.join(home, ".claude", "design-round-owed");
+  fs.mkdirSync(owed, { recursive: true });
+  fs.writeFileSync(path.join(owed, "s1.jsonl"), "");
+  const input = JSON.stringify({ session_id: "s1", cwd: home, tool_input: { command: "git commit -m x && gh issue comment 1 --body hi" } });
+  for (const guard of ["round-record-guard.sh", "round-commit-guard.sh", "round-end-guard.sh"]) {
+    const done = spawnSync("/bin/bash", [guard], { cwd: path.dirname(SHARED), input, encoding: "utf8", env: { ...process.env, HOME: home } });
+    assert.equal(done.status, 0, `${guard}: ${done.stderr}`);
+    assert.doesNotMatch(done.stderr, /guard-decision|command not found/, guard);
+  }
+});

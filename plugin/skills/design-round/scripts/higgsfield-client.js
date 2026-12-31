@@ -5,6 +5,7 @@ const os = require("os");
 const path = require("path");
 const { inspect } = require("util");
 const { API, QUOTED_BODY_CHARS, RETRY_DEADLINE_MS, RefusalError, isTransient, withRetry } = require("./higgsfield-api.js");
+const { pidAlive } = require("./pid-alive.mts");
 
 const LEDGER = "higgsfield-spend.jsonl";
 const LOCK = "higgsfield.lock";
@@ -165,15 +166,6 @@ function readFolderId(dir) {
 
 const asList = (value) => (value == null ? [] : Array.isArray(value) ? value : [value]);
 
-function isHolderAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === "EPERM";
-  }
-}
-
 // #583
 function readMadeId(dir) {
   const { dev, ino, birthtimeNs } = fs.statSync(dir, { bigint: true });
@@ -250,7 +242,7 @@ function lock(roundDir) {
   if (!Number.isInteger(holder?.pid)) {
     throw new Error(`${round} holds a lock that cannot be read, ${file}, so nothing was submitted; delete it once no higgsfield.js run is working on the round`);
   }
-  if (isHolderAlive(holder.pid)) {
+  if (pidAlive(holder.pid)) {
     throw new Error(`${round} is held by another higgsfield.js run (process ${holder.pid}, since ${holder.at}), so nothing was submitted; rerun once it ends, or delete ${file} if process ${holder.pid} is no higgsfield.js run`);
   }
   throw new Error(

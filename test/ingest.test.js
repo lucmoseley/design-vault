@@ -9,7 +9,7 @@ const { runInProcess } = require("./core-run-in-process.js");
 
 const ROOT = path.join(__dirname, "..");
 const VALIDATOR_FILES = require("./validator-files.js");
-const PROGRAMS = ["ingest.js", "bundle.js", "rule-triggers.json", ...VALIDATOR_FILES];
+const PROGRAMS = ["ingest.js", "bundle.js", "plugin/skills/design-round/scripts/pid-alive.mts", "rule-triggers.json", ...VALIDATOR_FILES];
 const SHOTS = path.join(__dirname, "fixtures", "ingest");
 const CLAUDE = path.join(__dirname, "claude-fake.js");
 const FIXTURES = path.join(__dirname, "fixtures", "validate");
@@ -26,7 +26,7 @@ after(() => {
 function makeVault(edit) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ingest-")));
   scratch.push(dir);
-  for (const name of PROGRAMS) fs.copyFileSync(path.join(ROOT, name), path.join(dir, name));
+  for (const name of PROGRAMS) fs.cpSync(path.join(ROOT, name), path.join(dir, name));
   fs.mkdirSync(path.join(dir, "data"));
   const galleryPath = path.join(dir, "data", "gallery.json");
   const imagesDir = path.join(dir, "images");
