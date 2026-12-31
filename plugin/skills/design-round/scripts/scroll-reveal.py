@@ -450,3 +450,12 @@ def lost_with_role(page, role):
 
 def unread_texts(page):
     return page.evaluate(UNREAD_TEXTS_JS) + lost(page, None)
+
+
+def settle_revealed(page):
+    looping = conditions.settle_drawn(page)
+    return max(looping, through(page))
+
+
+def unread_reasons(page):
+    return [f"{label}: {why}" for label, why in unread_texts(page)]

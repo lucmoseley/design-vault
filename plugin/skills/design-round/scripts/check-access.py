@@ -22,7 +22,9 @@ USAGE
 It loads the page at conditions.py's desktop and phone widths, the latter
 with a touch screen, each in a browser of its own where --jobs and free
 memory allow, lets its fonts load and its animations finish as
-conditions.py does, and measures each question at both:
+conditions.py does. scroll-reveal.py scrolls a page that watches its scrolling once through
+before it is measured; text it could not judge is listed under cannot
+measure. It measures each question at both:
 
 - vault.contrast: every line of text, each ::before and ::after whose content
   holds text, and each form control's value, button label, chosen option or
@@ -365,6 +367,7 @@ pointing = siblings.load(HERE, "access-pointer.py")
 scheming = siblings.load(HERE, "access-schemes.py")
 drive_pointer = siblings.load(HERE, "drive-pointer.py")
 sheets = siblings.load(HERE, "sheets.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 
 WATCH_MS = 1000  # guess, #164
 PAUSE_WINDOW = (prelude.LONG_MS, prelude.LONG_MS + keys.ROTATE_MS)  # #628
@@ -1727,10 +1730,10 @@ def opened_states(browser, at, width, read, **options):
         at.url,
         width=width,
         timeout=at.timeout,
-        init_scripts=(LISTEN_JS,),
+        init_scripts=(reveal.WATCH_JS, LISTEN_JS),
         **options,
     ) as page:
-        conditions.settle_drawn(page)
+        reveal.settle_revealed(page)
         page.evaluate(prelude.labelled_js(NAME_AT_LOAD_JS))
 
         def settled(page):
@@ -1766,16 +1769,17 @@ def theme_answer(browser, at, width, *, light, answered, readings):
             at.url,
             width=width,
             timeout=at.timeout,
-            init_scripts=(LISTEN_JS,),
+            init_scripts=(reveal.WATCH_JS, LISTEN_JS),
             **options,
         ) as page:
-            conditions.settle_drawn(page)
+            reveal.settle_revealed(page)
             if contrasts.signature(page) == light:
                 continue
             shipped.append(name)
             table = contrasts.scheme_table(name, at.table)
             judged, measured, dark = read_scheme(page, at, table)
             found = [contrasts.scheme(name, judged, measured, answered)]
+            out.unmeasured.extend(reveal.unread_reasons(page))
             if details.has_shut(page):
                 opened, unread = opened_states(
                     browser,
@@ -1832,7 +1836,7 @@ def scheme_answers(browser, at, name, width):
         at,
         width,
         read=lambda page: every_reading(page, at),
-        scripts=(LISTEN_JS,),
+        scripts=(reveal.WATCH_JS, LISTEN_JS),
     ).answer()
     return (name, found), looping
 
@@ -1843,9 +1847,10 @@ def viewport_answers(browser, at, name, width):
         at.url,
         width=width,
         timeout=at.timeout,
-        init_scripts=(LISTEN_JS,),
+        init_scripts=(reveal.WATCH_JS, LISTEN_JS),
     ) as page:
-        looping = conditions.settle_drawn(page)
+        looping = reveal.settle_revealed(page)
+        unread = reveal.unread_reasons(page)
         got, shots = read_texts(page, at.logotype)
         measured, contrast_readings = contrast_answers(page, at, (got, shots), at.table)
         light = contrasts.signature(page)
@@ -1859,8 +1864,9 @@ def viewport_answers(browser, at, name, width):
         merge(measured, driven)
     answered, judge_readings = judge(got, shots, measured, at.table)
     readings = judge_readings + contrast_readings
+    answered["vault.contrast"].unmeasured.extend(unread)
     if shut:
-        opened, unread = opened_states(
+        opened, unopened = opened_states(
             browser, at, width, functools.partial(read_opened, at=at, rings=rings)
         )
         shown = set()
@@ -1873,7 +1879,7 @@ def viewport_answers(browser, at, name, width):
         for qid, judged in answered.items():
             closed_only = {*driven, "vault.pause"} - standing | {"vault.skip-link"}
             if qid not in closed_only:
-                judged.unmeasured.extend(unread)
+                judged.unmeasured.extend(unopened)
     answered["vault.theme-contrast"] = theme_answer(
         browser,
         at,

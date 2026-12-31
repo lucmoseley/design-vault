@@ -17,6 +17,7 @@ contrasts = siblings.load(HERE, "access-contrast.py")
 maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
 sheets = siblings.load(HERE, "sheets.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 colour_space = contrasts.colour_space
 
 PALETTE, MORE, FORCED = QUESTION_IDS = (
@@ -750,7 +751,10 @@ class Schemes:
             init_scripts=self.scripts,
             **options,
         ) as page:
-            self.looping = max(self.looping, conditions.settle_drawn(page))
+            self.looping = max(self.looping, reveal.settle_revealed(page))
+            unread = reveal.unread_reasons(page)
+            for judged in self.out.values():
+                judged.unmeasured.extend(unread)
             yield page
 
     def answer(self):

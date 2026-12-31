@@ -980,6 +980,11 @@ def findings(values, loads, words, desktop, *, unjudged=None):
         judged = 0
         seen = {}
         for load in loads:
+            for place, why in load.data.get("unread", ()):
+                u = {"place": place, "what": why}
+                if u not in f["unjudged"]:
+                    f["unjudged"].append(u)
+        for load in loads:
             if not wanted(check, load, v, desktop):
                 continue
             got = check.run(load, v, words)
