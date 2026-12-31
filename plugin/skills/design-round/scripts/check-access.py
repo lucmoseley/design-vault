@@ -258,7 +258,7 @@ a load of its own, one nested in another after it, a `name` group one member at
 a time, and menus whose panels cross one at a time. Only what it holds is
 judged there, so what an open panel covers or pushes down is not failed for
 that. vault.pause, vault.menu-focus, what vault.carousel-focus and
-vault.focus-visible find by driving, and --schemes read the closed page. One
+vault.focus-visible find by driving, read the closed page. One
 the page replaces or keeps changing as it opens cannot be measured.
 
 The walked questions read the page's own Tab stops, not those inside a frame,
@@ -272,7 +272,9 @@ beside this script or --pointer-table FILE. It reads neither --parts nor
 
 --schemes answers three questions alone, into DIR/schemes.json, from loads of
 the page light, dark, each of these under prefers-contrast: more, and under
-forced colours with each:
+forced colours with each. Each closed <details> is opened in every one of
+those loads, and what it holds is set against the same <details> open in the
+others; one read in one and not in another cannot be measured:
 
 - vault.dark-palette, where a dark scheme changes any colour the page draws:
   each link on no fill of its own, and each text or icon up to

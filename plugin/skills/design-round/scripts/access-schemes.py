@@ -18,6 +18,7 @@ maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
 sheets = siblings.load(HERE, "sheets.py")
 reveal = siblings.load(HERE, "scroll-reveal.py")
+details = siblings.load(HERE, "drive-details.py")
 colour_space = contrasts.colour_space
 
 PALETTE, MORE, FORCED = QUESTION_IDS = (
@@ -50,8 +51,8 @@ PATH_JS = (
     + r"""const named = new Map();
 const elementAt = ({ path, tag, name }) => {
   const there = path.reduce((e, i) => e && e.children[i], document.documentElement);
-  if (there && there.localName === tag && label(there) === name) return there;
-  if (!named.has(tag)) named.set(tag, new Map([...document.querySelectorAll(tag)].reverse().map((e) => [label(e), e])));
+  if (there && inScope(there) && there.localName === tag && label(there) === name) return there;
+  if (!named.has(tag)) named.set(tag, new Map([...document.querySelectorAll(tag)].filter(inScope).reverse().map((e) => [label(e), e])));
   return named.get(tag).get(name) || null;
 };
 const placeOf = (el) => ({ path: pathOf(el), tag: el.localName, name: label(el) });
@@ -82,7 +83,7 @@ INVERTED_JS = r"""
     if (!by || !parseFloat(by[1]) || el.matches('img, picture, video, canvas, svg, svg *, iframe')) return false;
     const r = el.getBoundingClientRect();
     return el === root || el === document.body || r.width * r.height > share * area;
-  }).map((el) => label(el));
+  }).filter(inScope).map((el) => label(el));
 }
 """
 
@@ -92,7 +93,7 @@ CONTAINERS_JS = (
 ([places, FIXED, BRAND]) => {
   const root = css(document.documentElement).colorScheme;
   const read = (el, place) => {
-    if (!el || !shown(el) || empty(box(el.getBoundingClientRect()))) return null;
+    if (!el || !shown(el) || !inScope(el) || empty(box(el.getBoundingClientRect()))) return null;
     const cs = css(el), fill = rgba(cs.backgroundColor), image = cs.backgroundImage;
     const gradient = /gradient\(/.test(image) && !/url\(/.test(image) ? image : null;
     const filled = image === 'none' && fill[3] >= OPAQUE;
@@ -130,7 +131,7 @@ MARKS_JS = (
     return control && !drawsText(control) ? 'control' : 'loose';
   };
   for (const el of document.body.querySelectorAll('*')) {
-    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'OPTION'].includes(el.tagName) || !drawn(el)) continue;
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'OPTION'].includes(el.tagName) || !inScope(el) || !drawn(el)) continue;
     const chart = charts.map((s) => el.closest(s)).find(Boolean);
     const inSvg = !!el.closest('svg');
     if (el.matches(FIELD) || (!inSvg && drawsOwnText(el))) add(el, 'text');
@@ -159,14 +160,14 @@ MARKS_JS = (
     }
   }
   for (const el of document.body.querySelectorAll(['input[type=checkbox]', 'input[type=radio]', ...STATES.map((n) => `[${n}]`)].join(', '))) {
-    if (disabled(el)) continue;
+    if (disabled(el) || !inScope(el)) continue;
     if (el.localName === 'input') {
       if (el.type === 'radio' && !el.checked) continue;
       const own = drawn(el);
       if (own ? css(el).appearance === 'none' : [...(el.labels || [])].some(drawn)) add(el, 'state');
     } else if (drawn(el) && onStates(el).length) add(el, 'state', { lone: !lookPairs(el) });
   }
-  const drawnElsewhere = [...document.querySelectorAll(charts.join(', ') || 'not-an-element')].filter(shown)
+  const drawnElsewhere = [...document.querySelectorAll(charts.join(', ') || 'not-an-element')].filter((c) => inScope(c) && shown(c))
     .filter((c) => c.matches('canvas, img') || c.querySelector('canvas, img')).map((c) => label(c));
   return { marks, drawnElsewhere };
 }
@@ -250,9 +251,26 @@ FLIP_JS = (
 OPTED_OUT_JS = r"""
 ({ allowed }) => [...document.querySelectorAll('*')].filter((el) => {
   const off = (e) => css(e).forcedColorAdjust === 'none';
-  return off(el) && !(el.parentElement && off(el.parentElement)) && shown(el) && !el.matches('input[type=color]');
+  return off(el) && !(el.parentElement && off(el.parentElement)) && inScope(el) && shown(el) && !el.matches('input[type=color]');
 }).map((el) => ({ subject: label(el), by: allowed.find(([, s]) => el.closest(s))?.[0] || null }))
 """
+
+PANELS_JS = r"""
+const panelKey = (d) => {
+  if (!d.__panel) {
+    const nameOf = (e) => `<details> with ${label(e.querySelector(':scope > summary') || e)}`;
+    const name = nameOf(d), alike = [...document.querySelectorAll('details')].filter((e) => nameOf(e) === name);
+    d.__panel = [`${name} ${alike.indexOf(d)}`, name];
+  }
+  return d.__panel;
+};
+"""
+
+NAME_PANELS_JS = PANELS_JS + "() => document.querySelectorAll('details').forEach(panelKey)"
+
+ONE_PANEL_JS = (
+    PANELS_JS + "([opened, i]) => { window.__scope = [opened[i]]; return panelKey(opened[i]); }"
+)
 
 GROUNDS = (
     "Canvas",
@@ -726,6 +744,8 @@ def icon_pairs(marks, light, dark):
 
 
 Read = collections.namedtuple("Read", "got phased readings")
+Light = collections.namedtuple("Light", "read inverted containers marks normal")
+Dark = collections.namedtuple("Dark", "turned read marks containers")
 
 
 class Schemes:
@@ -757,30 +777,102 @@ class Schemes:
                 judged.unmeasured.extend(unread)
             yield page
 
+    def each(self, page, read):
+        shut = details.has_shut(page)
+        if shut:
+            page.evaluate(prelude.labelled_js(NAME_PANELS_JS))
+        found, names = {None: read(page, None)}, {}
+        if not shut:
+            return found, names
+
+        def panels(page):
+            opened = page.evaluate_handle("() => window.__scope")
+            out = []
+            for i in range(page.evaluate("(opened) => opened.length", opened)):
+                key, name = page.evaluate(
+                    prelude.labelled_js(ONE_PANEL_JS), [opened, i]
+                )
+                names[key] = name
+                out.append((key, read(page, key)))
+            return out
+
+        passes, unread = details.read_each_scoped(page, panels)
+        found.update(pair for one in passes for pair in one)
+        for judged in self.out.values():
+            judged.unmeasured.extend(unread)
+        return found, names
+
+    def _paired(self, light, other, state):
+        (mine, names), (theirs, their_names) = light, other
+        for key in [*mine, *theirs]:
+            if (key in mine) == (key in theirs):
+                continue
+            here, there = ("the light theme", state)
+            if key in theirs:
+                here, there = there, here
+            for judged in self.out.values():
+                judged.unmeasured.append(
+                    f"{(names | their_names)[key]} was read in {here} and not in {there}, so what it holds was not "
+                    "compared"
+                )
+
     def answer(self):
+        def read_light(page, _key):
+            return Light(
+                self.read(page),
+                self._inverted(page),
+                self._containers(page, None),
+                *self.marks(page),
+            )
+
         with self.loaded(scheme="light") as page:
             signature = contrasts.signature(page)
-            light = self.read(page)
-            inverted = page.evaluate(prelude.labelled_js(INVERTED_JS), INVERT_SHARE)
-            containers = self._containers(page, None)
-            marks, normal = self.marks(page)
-        themes = [("light", {"scheme": "light"}, signature, light)]
+            light = self.each(page, read_light)
+        was = light[0]
+        themes = [
+            ("light", {"scheme": "light"}, signature, {k: v.read for k, v in was.items()})
+        ]
         with self.loaded(scheme="dark") as page:
             dark_signature = contrasts.signature(page)
-            turned = [
-                s
-                for s in page.evaluate(prelude.labelled_js(INVERTED_JS), INVERT_SHARE)
-                if s not in inverted
-            ]
-            if dark_signature != signature:
-                dark = self.read(page)
-                themes.append(("dark", {"scheme": "dark"}, dark_signature, dark))
-                if not turned:
-                    self._palette(page, (light, dark), (marks, normal), containers)
-            elif not turned:
-                self.out[PALETTE].notes.append(
-                    "the page draws the same colours in a dark scheme, so it ships no dark theme"
+            changed = dark_signature != signature
+
+            def read_dark(page, key):
+                before = was.get(key)
+                turned = [
+                    s
+                    for s in self._inverted(page)
+                    if before and s not in before.inverted
+                ]
+                read = self.read(page) if changed else None
+                if not (changed and before):
+                    return Dark(turned, read, None, None)
+                return Dark(
+                    turned,
+                    read,
+                    marks_seen(page, before.marks),
+                    self._containers(page, [c["place"] for c in before.containers]),
                 )
+
+            dark = self.each(page, read_dark)
+        self._paired(light, dark, "the dark theme")
+        turned = dict.fromkeys(s for d in dark[0].values() for s in d.turned)
+        if changed:
+            themes.append(
+                (
+                    "dark",
+                    {"scheme": "dark"},
+                    dark_signature,
+                    {k: v.read for k, v in dark[0].items()},
+                )
+            )
+            if not turned:
+                for key, before in was.items():
+                    if key in dark[0]:
+                        self._palette(before, dark[0][key])
+        elif not turned:
+            self.out[PALETTE].notes.append(
+                "the page draws the same colours in a dark scheme, so it ships no dark theme"
+            )
         self.out[PALETTE].faults.extend(
             {
                 "subject": s,
@@ -789,12 +881,15 @@ class Schemes:
             for s in turned
         )
         for name, options, plain, normally in themes:
-            self._more(name, options, plain, normally)
+            self._more(name, options, plain, (normally, light[1]))
         for name in conditions.SCHEMES:
-            self._forced(name, marks, normal)
+            self._forced(name, light)
         for judged in self.out.values():
             judged.unmeasured[:] = dict.fromkeys(judged.unmeasured)
         return self.out, self.looping
+
+    def _inverted(self, page):
+        return page.evaluate(prelude.labelled_js(INVERTED_JS), INVERT_SHARE)
 
     def _containers(self, page, places):
         return page.evaluate(
@@ -841,22 +936,22 @@ class Schemes:
         )
         return found["marks"], normal
 
-    def _palette(self, page, reads, drawn, containers):
-        (marks, normal), table = drawn, self.at.table
+    def _palette(self, was, now):
+        table = self.at.table
         light, dark = (
-            text_accents(r.got, r.phased, contrasts.reading_table(table)) for r in reads
+            text_accents(r.got, r.phased, contrasts.reading_table(table))
+            for r in (was.read, now.read)
         )
         pairs = [
             *text_pairs(light, dark),
-            *icon_pairs(marks, normal, marks_seen(page, marks)),
+            *icon_pairs(was.marks, was.normal, now.marks),
         ]
-        later = self._containers(page, [c["place"] for c in containers])
         self._add(PALETTE, accents_judged(pairs, table))
         self._add(
             PALETTE,
             containers_judged(
-                containers,
-                later,
+                was.containers,
+                now.containers,
                 brand_declared=self._declared("brand-fill"),
                 table=table,
             ),
@@ -871,7 +966,12 @@ class Schemes:
 
     def _more(self, name, options, plain, normally):
         out, table = self.out[MORE], self.at.table
-        low = lower_rung(normally.readings, table)
+        reads, names = normally
+        low = {
+            key: found
+            for key, r in reads.items()
+            if (found := lower_rung(r.readings, table))
+        }
         if not low:
             out.notes.append(
                 f"no part sits on its role's lower rung in the {name} theme, so more contrast owes it nothing"
@@ -883,28 +983,49 @@ class Schemes:
                     {
                         "subject": f"the {name} theme",
                         "detail": "draws the same colours under prefers-contrast: more, with parts on the lower rung of "
-                        f"their role: {_listed(low)}; raise each there",
+                        f"their role: {_listed([s for found in low.values() for s in found])}; raise each there",
                     }
                 )
                 return
-            faults, unmeasured = raised_faults(
-                name, normally.readings, self.read(page).readings, table
+            more = self.each(
+                page,
+                lambda page, key: self.read(page).readings if key in low else None,
             )
-        out.faults.extend(faults)
-        out.unmeasured.extend(unmeasured)
+        self._paired(
+            (reads, names), more, f"the {name} theme under prefers-contrast: more"
+        )
+        for key in low:
+            if key not in more[0]:
+                continue
+            faults, unmeasured = raised_faults(
+                name, reads[key].readings, more[0][key], table
+            )
+            out.faults.extend(faults)
+            out.unmeasured.extend(unmeasured)
 
-    def _forced(self, name, marks, normal):
+    def _forced(self, name, light):
         allowed = [[p, s] for p, s in self.at.parts.items() if p in OPT_OUTS]
         declared = all(self._declared(p) for p in OPT_OUTS)
-        with self.loaded(scheme=name, forced_colours=True) as page:
-            self._add(
-                FORCED,
-                forced_judged(
-                    name, marks, normal, marks_seen(page, marks), table=self.at.table
-                ),
-            )
+
+        def read(page, key):
+            before = light[0].get(key)
+            if before:
+                self._add(
+                    FORCED,
+                    forced_judged(
+                        name,
+                        before.marks,
+                        before.normal,
+                        marks_seen(page, before.marks),
+                        table=self.at.table,
+                    ),
+                )
             if name == conditions.SCHEMES[0]:
                 found = page.evaluate(
                     prelude.labelled_js(OPTED_OUT_JS), {"allowed": allowed}
                 )
                 self._add(FORCED, opt_out_judged(found, declared))
+
+        with self.loaded(scheme=name, forced_colours=True) as page:
+            forced = self.each(page, read)
+        self._paired(light, forced, f"forced colours with a {name} contrast theme")
