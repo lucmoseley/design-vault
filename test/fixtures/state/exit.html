@@ -12,6 +12,8 @@
     <li><a id="first-tab" href="http://example.org/first-tab">Same site first, in a new tab</a></li>
     <li><a id="notice" href="http://example.org/notice">A notice that moves on</a></li>
     <li><a id="notice-tab" href="http://example.org/notice-tab">A notice that moves on, in a new tab</a></li>
+    <li><a id="bar" href="http://example.org/bar">A moving notice that moves on</a></li>
+    <li><a id="hop" href="http://example.org/hop">A hop straight on</a></li>
     <li><a id="sheet" href="http://example.org/sheet">Dialog that slides in</a></li>
     <li><a id="dead" href="http://example.org/dead">Goes nowhere</a></li>
   </ul>
@@ -29,6 +31,8 @@
     on("first-tab", instead(() => open("pages/a.html")));
     on("notice", instead(() => (location.href = "leaving.html")));
     on("notice-tab", instead(() => open("leaving.html?bar")));
+    on("bar", instead(() => (location.href = "leaving.html?bar")));
+    on("hop", instead(() => (location.href = "leaving.html?now")));
     on("sheet", instead(() => (document.getElementById("slide").style.transform = "none")));
     on("dead", instead(() => {}));
   </script>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faulty controls beside the page's own changes</title>
+<link rel="stylesheet" href="state.css">
+<style>
+  .hint { display: none; position: absolute; }
+  .host:hover .hint { display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hostel guides</h1>
+  <button type="button" class="host">Fees<span class="hint">No booking fee on any room</span></button>
+  <button type="button" id="press">Save list</button>
+  <p id="saved" role="status"></p>
+  <button type="button" id="b">More about lists</button>
+  <div id="more" hidden>A list holds rooms you liked</div>
+  <div class="player"><audio src="tone.wav"></audio><button type="button" id="play">Play</button></div>
+  <p id="keyed"></p>
+  <div id="own"></div>
+  <div id="x"><p></p></div>
+</main>
+<script src="own-changes.js"></script>
+<script>
+  const by = (id) => document.getElementById(id);
+  by("press").addEventListener("pointerdown", () => { by("saved").textContent = "Saved"; });
+  by("b").addEventListener("click", () => { by("more").hidden = !by("more").hidden; });
+  by("play").addEventListener("keydown", (e) => { if (e.key === " ") e.preventDefault(); });
+  by("play").addEventListener("click", () => {
+    const m = document.querySelector("audio");
+    if (m.paused) m.play(); else m.pause();
+  });
+  addEventListener("keydown", (e) => { if (e.key === "g") by("keyed").textContent += "Guides"; });
+</script>
+</body>
+</html>
