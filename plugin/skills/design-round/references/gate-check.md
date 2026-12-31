@@ -140,6 +140,14 @@ A split re-check answer goes to a settle critic as in §4, given both renders, a
 
 **design-round §4's "Re-checks stop" rule still bounds the loop.** Every gate fault is a P0, save one a stop signal has sent to the reveal. The whole-page critic's findings are fixed and re-checked as design-round §4 says, on the same count.
 
+## 5a. A fault he named
+
+**Before he is shown a page again, a blind reader is asked whether each fault he named in it is gone** (design-vault#1013), in a round, after the look request or after his yes. Run it after the candidate's last edit ([design-round §4](../SKILL.md#4-judging)), so no later edit undoes a fix, on every candidate he will be shown that was built from a page he named a fault on.
+
+Write `gate/named.json` beside `gate/plain-round.json`; `python3 ~/design-vault/gate-critics.py --help` prints its form. `fault` states the fault in one line, with nothing about who raised it. `before` is the folder with the renders of the page he saw, such as the last round's candidate; where the fix edits that same candidate, copy its renders to `<candidate>/named-before/` before the first fix. A spacing fault, such as cramped or too spread out, gives the opposite fault in `opposite`; any other gives null. Make the candidate's renders again as §5 lists, then run `python3 ~/design-vault/gate-critics.py <round folder> --named 1`.
+
+A fault it reads as not confirmed gone is fixed again, with §5's script and code re-runs and new renders and no critic pass, then checked with `--named 2`, and after one more fix `--named 3`. A fault still not confirmed then is fixed no more: he is shown the page with that fault, in his words, after `Not confirmed gone:`.
+
 ## 6. The blind view and the reveal
 
 **The blind view** carries one thing from this check: a candidate with a fault left after §5 keeps the `can't lead: fails <gate>` tag of design-round §3 step 2. `<gate>` is the vault gate or the project's gate, whichever owns a question it fails. No settle critic's question, Unsure, clash, tally or count reaches the founder before his pick, save [a constraint that blocks the tone](../SKILL.md#a-constraint-that-blocks-the-tone).
