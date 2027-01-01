@@ -1355,6 +1355,57 @@ class ScrolledDownContrast(Browsed):  # #1084
         self.assertEqual(self.scrolled, [0] * 7)
 
 
+class Boxfuls(Browsed):  # #1090
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        access = siblings.load(SCRIPTS, "check-access.py")
+        page = cls.browser.new_page()
+        page.goto(fixture_page("contrast-boxfuls.html"))
+        got, shots = access.read_texts(page, [])
+        cls.out, _ = access.judge(got, shots, {}, TABLE)
+        cls.accents = siblings.load(SCRIPTS, "access-schemes.py").text_accents(
+            got, got["phased"] or [(None, shots)], TABLE
+        )
+        cls.thin = contrasts._thin_notes(
+            page, contrasts.reading_table(TABLE), (got, shots)
+        )
+        cls.scrolled = page.evaluate(
+            "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft || e.scrollTop)"
+        )
+        page.close()
+
+    def test_text_that_turns_unreadable_past_its_boxs_first_width_is_faulted_once(self):
+        self.assertEqual(
+            sorted(
+                f["subject"].split(" > ")[-1] for f in self.out["vault.contrast"].faults
+            ),
+            [
+                "div#made::before",
+                "div#own",
+                "input#field",
+                "p#back-line",
+                "p#long-line",
+                "p#tall",
+            ],
+        )
+
+    def test_the_scheme_and_thin_face_readings_take_each_element_once(self):
+        self.assertEqual({len(found) for found in self.accents.values()}, {1})
+        self.assertEqual(
+            [n.split(", ")[0].split(" > ")[-1] for n in self.thin], ["p#long-thin"]
+        )
+
+    def test_a_boxful_no_scroll_shows_is_reported(self):
+        self.assertEqual(
+            [w.split(" > ")[-1] for w in self.out["vault.contrast"].unmeasured],
+            [f"span#held {contrasts.PARTLY_REACHED}"],
+        )
+
+    def test_each_box_is_scrolled_back(self):
+        self.assertEqual(self.scrolled, [0] * 9)
+
+
 class HeldPhases(Browsed):  # #772
     LOOPS = """
 () => {

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Text longer than its scrolling box</title>
+<style>
+  body { margin: 0; padding: 20px; background: #fff; color: #222; font: 16px sans-serif; }
+  .box { width: 300px; overflow: auto; margin-bottom: 12px; white-space: nowrap; }
+  p, .tag { margin: 0; }
+  .ground { width: max-content; min-width: 1200px; background: linear-gradient(to right, #fff 0 600px, #222 600px); }
+  .tall { height: 100px; white-space: normal; }
+  .tall p { line-height: 25px; background: linear-gradient(#fff 0 250px, #222 250px); }
+  #made::before { content: "Generated words running a long way past the first width of the box they sit in, and on past the second"; }
+  input { width: 900px; font: inherit; border: 1px solid #222; color: #222; background: linear-gradient(to right, #fff 0 600px, #222 600px); }
+  .snaps { scroll-snap-type: x mandatory; }
+  .stop { display: inline-block; scroll-snap-align: start; width: 1px; }
+</style>
+</head>
+<body>
+  <div class="box"><div class="ground"><p id="long-line">Dark words that run on and on past the first width of their box, over ground that turns dark further along the line</p></div></div>
+  <div class="box" id="own" style="background: linear-gradient(to right, #fff 0 600px, #222 600px) local; background-size: 1200px 100%; background-repeat: no-repeat; background-color: #222">Dark words directly in the scrolling box that run on past its first width and reach the dark ground far along</div>
+  <div class="box" dir="rtl"><div class="ground" style="background: linear-gradient(to left, #fff 0 600px, #222 600px)"><p id="back-line">Dark words running the other way past the first width of their box, onto ground that turns dark further along</p></div></div>
+  <div class="box"><div class="ground"><div class="tag" id="made"></div></div></div>
+  <div class="box"><input id="field" aria-label="field" value="Dark words typed into a field that is far wider than the box it sits in, running onto dark ground a long way past where that ground begins, and on"></div>
+  <div class="box tall"><p id="tall">one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty thirty-one thirty-two thirty-three thirty-four thirty-five thirty-six thirty-seven thirty-eight thirty-nine forty forty-one forty-two forty-three forty-four forty-five forty-six forty-seven forty-eight forty-nine fifty fifty-one fifty-two fifty-three fifty-four fifty-five fifty-six fifty-seven fifty-eight fifty-nine sixty sixty-one sixty-two sixty-three sixty-four sixty-five sixty-six sixty-seven sixty-eight sixty-nine seventy seventy-one seventy-two seventy-three seventy-four seventy-five seventy-six seventy-seven seventy-eight seventy-nine eighty</p></div>
+  <div class="box"><p id="clean">Dark words on white all the way along a line that is far longer than the first width of the box holding it</p></div>
+  <div class="box"><p id="long-thin" style="color: #666; font-weight: 300">Thin words on white all the way along a line that is far longer than the first width of the box holding it</p></div>
+  <div class="box snaps"><span class="stop"></span><span id="held">Dark words in a box that snaps back to its start, so what lies past the first width cannot be shown</span></div>
+</body>
+</html>
