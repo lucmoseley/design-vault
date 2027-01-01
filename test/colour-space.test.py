@@ -69,6 +69,11 @@ class ColourSpace(unittest.TestCase):
             for got, w in zip(colour_space.oklch(h), want, strict=True):
                 self.assertAlmostEqual(got, w, places=3)
 
+    def test_oklab_rgb_undoes_oklab(self):
+        for rgb in GREYS + PRIMARIES:
+            with self.subTest(rgb):
+                self.assertEqual(colour_space.oklab_rgb(colour_space.oklab(rgb)), rgb)
+
     def test_hex_and_rgb_name_the_same_colour(self):
         self.assertEqual(colour_space.oklch("#FF0000"), colour_space.oklch((255, 0, 0)))
         self.assertEqual(
