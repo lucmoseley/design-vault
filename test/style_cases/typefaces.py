@@ -168,7 +168,6 @@ CASES = {
         case("fail", P, "p { font-family: Georgia }"),
         case("fail", P, "p { font-family: Kitsch-serif }"),
         case("no match", NONE),
-
         case(
             "pass",
             P,
@@ -343,7 +342,6 @@ CASES = {
             SANS + " li { font-size: 14px }",
         ),
         case("no match", NONE),
-
         case("fail", P, face("Web") + " body { font: 24px/1.5 Web, sans-serif }"),
         case(
             "pass",
@@ -439,6 +437,9 @@ CASES = {
         tracked("no match", "td", "letter-spacing: 0", "10 GB"),
         tracked("pass", "p", "letter-spacing: 0"),
         tracked("fail", "p", "letter-spacing: 0.02em"),
+        tracked("fail", "div", "letter-spacing: 0.05em"),
+        tracked("fail", "div", "font-size: 12px", "BOOK NOW TODAY"),
+        tracked("fail", "p", "font-family: 'SF Mono'; letter-spacing: -0.01em"),
         tracked("pass", "p", "text-transform: uppercase; letter-spacing: 0.08em"),
         tracked("fail", "p", "text-transform: uppercase"),
         tracked("pass", "h2", "letter-spacing: 0.06em", "FAQ"),
@@ -465,7 +466,6 @@ CASES = {
             " letter-spacing: -0.01em",
         ),
         case("no match", NONE),
-
         *(
             tracked("pass", "p", f"font-family: {face_}; letter-spacing: -0.01em")
             for face_ in (

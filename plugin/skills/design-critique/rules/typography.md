@@ -68,7 +68,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: body size
 - yields-to: level 2
-- source: Legge and Bigelow 2011, Journal of Vision 11(5):8, critical print size 0.2° of x-height; Google Fonts Knowledge, "The complications of typographic size" (2024), size by x-height; APCA reference x-height 0.52 (Helvetica, Myndex 2021); USWDS typesetting normalization and its 16 px effective body (as read Oct 2026); MDN `font-size-adjust`, Baseline July 2024; x-heights measured Oct 2026 (docs/research/typeface-traits.md R5); strength: peer-reviewed review and design-system guidance, the 0.52 reference and the up-only clamp the house's derivation from them
+- source: Legge and Bigelow 2011, Journal of Vision 11(5):8, critical print size 0.2° of x-height; Google Fonts Knowledge, "The complications of typographic size" (2024), size by x-height; APCA reference x-height 0.52 (Helvetica, Myndex 2021); USWDS typesetting normalization and its 16 px effective body (as read Oct 2026); MDN `font-size-adjust`, Baseline July 2024; MDN `size-adjust`, Baseline widely available since Sep 2023; x-heights measured Oct 2026 (docs/research/typeface-traits.md R5); strength: peer-reviewed review and design-system guidance, the 0.52 reference and the up-only clamp the house's derivation from them
 - era: dated 2027-10-16
 - owner: vault
 - stage: value

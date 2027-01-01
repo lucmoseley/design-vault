@@ -342,16 +342,16 @@ vault.heading-space | $headings where space-ratio present | space-ratio | >= 1.5
 vault.type-tracking | $text where style:text-transform = uppercase | style:letter-spacing | between 0.05em and 0.10em
 define $typed-caps = ^(?=.*[A-ZÀ-ÖØ-Þ]{2})(?=(?:[^A-Z]*[A-Z]){3})(?:[A-ZÀ-ÖØ-Þ]|[^\w]|[\d_])*$
 # The faces vault.type-tracking's source names a maker's curve for ruling:R1059-3
-define $no-maker-curve = where family not matches ^(inter( var| variable| display)?|intervariable|roboto( flex)?|ibm plex .+|sf[ -](pro|compact|mono|ui).*|new york|-apple-system|blinkmacsystemfont)$
-define $set-small = where style:text-transform != uppercase where text not matches $typed-caps
-vault.type-tracking | css:abbr, p, li, dt, dd, td, th, span, strong, a, button, label, small, h1, h2, h3, h4, h5, h6 where text matches $typed-caps | style:letter-spacing | between 0.05em and 0.10em
+define $judged-size = where style:text-transform != uppercase where text not matches $typed-caps where family not matches ^(inter( var| variable| display)?|intervariable|roboto( flex)?|ibm plex .+|sf[ -](pro|ui).*|new york|-apple-system|blinkmacsystemfont)$
+vault.type-tracking | css:abbr, p, li, dt, dd, td, th, span, strong, a, button, label, small, h1, h2, h3, h4, h5, h6, div where bare-div = 0 where text matches $typed-caps | style:letter-spacing | between 0.05em and 0.10em
 vault.type-tracking | $text where style:font-variant-caps matches small-caps | style:letter-spacing | between 0.05em and 0.10em
-vault.type-tracking | $prose where style:font-size >= 13px where style:font-size < 22px $set-small $no-maker-curve | style:letter-spacing | = 0px
-vault.type-tracking | $headings where style:font-size >= 13px where style:font-size < 22px $set-small $no-maker-curve | style:letter-spacing | = 0px
-vault.type-tracking | $text where style:font-size <= 12px $set-small $no-maker-curve | style:letter-spacing | >= 0.025em
-vault.type-tracking | $headings where style:font-size >= 22px where style:font-size < 32px $set-small $no-maker-curve | style:letter-spacing | between -0.01em and 0em
-vault.type-tracking | $headings where style:font-size >= 32px where style:font-size < 64px $set-small $no-maker-curve | style:letter-spacing | between -0.02em and 0em
-vault.type-tracking | $headings where style:font-size >= 64px $set-small $no-maker-curve | style:letter-spacing | between -0.03em and 0em
+vault.type-tracking | $prose where style:font-size >= 13px where style:font-size < 22px $judged-size | style:letter-spacing | = 0px
+vault.type-tracking | $headings where style:font-size >= 13px where style:font-size < 22px $judged-size | style:letter-spacing | = 0px
+vault.type-tracking | css:div where bare-div = 0 where style:font-size >= 13px where style:font-size < 22px $judged-size | style:letter-spacing | = 0px
+vault.type-tracking | $text where style:font-size <= 12px $judged-size | style:letter-spacing | >= 0.025em
+vault.type-tracking | $headings where style:font-size >= 22px where style:font-size < 32px $judged-size | style:letter-spacing | between -0.01em and 0em
+vault.type-tracking | $headings where style:font-size >= 32px where style:font-size < 64px $judged-size | style:letter-spacing | between -0.02em and 0em
+vault.type-tracking | $headings where style:font-size >= 64px $judged-size | style:letter-spacing | between -0.03em and 0em
 vault.type-tracking | $text | style:letter-spacing | >= -0.03em
 vault.type-tracking | $text where style:font-weight >= 700 | style:letter-spacing | >= 0em
 vault.type-tracking | $text where style:font-stretch < 100% | style:letter-spacing | >= 0em
@@ -369,7 +369,7 @@ vault.centred-text | $cell where style:text-align = center where passage-lines >
 vault.centred-text | $caption where style:text-align = center where passage-lines >= 1 | passage-lines | $centred-lines
 vault.centred-text | css:blockquote where style:text-align = center | lines | $centred-lines
 define $aligned-blocks = css:p, blockquote, dd, figcaption, h1, h2, h3, h4, h5, h6, li, li :not(li :is($not-in-cell, dt, table), li :is($not-in-cell, dt, table) *)
-vault.alignment-count | $aligned-blocks where own-lines >= 1 where centred-aside = 0 | distinct text-edge within css:section, article, aside, main, header, footer, nav, form | <= 1
+vault.alignment-count | $aligned-blocks where own-lines >= 1 where centred-lines not in 1 or 2 or 3 | distinct text-edge within css:section, article, aside, main, header, footer, nav, form | <= 1
 define $justified = css:body * where own-text = 1 where style:text-align = justify
 define $spaced = where lang not matches ^(ja|zh|th|lo|km|my)\b
 vault.justify-space | $justified $spaced | style:text-justify | not in inter-character or distribute

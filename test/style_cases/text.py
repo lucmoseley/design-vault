@@ -85,7 +85,6 @@ CASES = {
             "pass", f"<section>{P}</section><section>{p('text-align: right')}</section>"
         ),
         case("no match", NONE),
-
         case(
             "fail",
             f"<section>{p('', 'Sea side')}{p('text-align: center; width: 150px')}</section>",
@@ -208,7 +207,6 @@ CASES = {
             '<div contenteditable="false" style="text-wrap: pretty">Sea</div>',
         ),
         case("no match", P),
-
         case("no match", "<textarea></textarea>"),
         case(
             "pass",

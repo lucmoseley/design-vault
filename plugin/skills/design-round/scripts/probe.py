@@ -88,13 +88,15 @@ READS, one value per element:
                        text is vertical or turned
   height, screens      its drawn height in px, and in screen heights
   over-image           1 where an image is painted under its centre, else 0
-  image-plate          the highest alpha among the fills painted over that
-                       image and under its text: its own, its ancestors', its
-                       siblings' and the gradients listed above the image's
-                       url(), a gradient at its most see-through stop;
-                       plate-contrast is its text's WCAG contrast on those
-                       fills, the lowest over every gradient stop and an image
-                       all black or all white under them
+  image-plate          the highest alpha any one box lays over that image and
+                       under its text, its fill and covering gradients
+                       compounded, each at its opacity and a gradient at its
+                       most see-through stop: its own, its ancestors', its
+                       siblings', their positioned ::before and ::after
+                       covering it, and the gradients listed above the image's
+                       url(); plate-contrast is its text's WCAG contrast on
+                       all of them, the lowest over every gradient stop and an
+                       image all black or all white under them
   ground, backdrop     the colour painted behind its text, every ancestor's
                        fill blended down to the white canvas; backdrop is its
                        parent's. ground-set is 1 where any of them is filled
@@ -117,8 +119,7 @@ READS, one value per element:
   own-text             1 where it holds text of its own outside a drawing, not
                        only a child's, else 0
   bare-div             1 where it is a div with no text of its own, else 0
-  centred-aside        1 where its text is centred on three own lines or fewer,
-                       else 0
+  centred-lines        its own lines where its text is centred, else 0
   wrap-set             1 where it or an ancestor has a text-wrap of pretty or
                        balance, else 0
   wide-shadow          1 where an outer box-shadow layer of alpha 0.12 or more
@@ -171,7 +172,8 @@ READS, one value per element:
   midpoint-gap         the greatest CIEDE2000, over each two neighbouring
                        colour stops of each of its background's gradients,
                        between their gamma-sRGB midpoint and their Oklab one;
-                       a pair with a fully transparent stop is left out
+                       a pair with a fully transparent stop, or meeting
+                       at one position, is left out
   in-part:<name>       1 where it is in that declared part, or is a wrapper whose
                        text is all the part's, else 0, as where none is declared
   footer-ground:<name> the ground behind most of the content outside that part
@@ -377,7 +379,7 @@ KEYWORD_READS = (
     "accent-contrast",
     "own-text",
     "bare-div",
-    "centred-aside",
+    "centred-lines",
     "wrap-set",
     "shadow-stray",
     "wide-shadow",
@@ -946,22 +948,72 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
     }
     return [...parts, value.slice(from).trim()];
   };
+  const shadowsOf = (value) => (value === 'none' ? [] : listed(value).map((layer) => {
+    const colour = layer.match(new RegExp(COLOUR))?.[0];
+    return { inset: /\binset\b/.test(layer), colour, lengths: (layer.replace(colour ?? '', '').match(/-?[\d.e+-]+px/g) ?? []).map(parseFloat) };
+  }));
   const gradientsOf = (layers) => layers.filter((layer) => /^[a-z-]*gradient\(/.test(layer)).map((layer) => stopsOf(layer).map(rgba).filter(Boolean));
-  // A coat is the colours one paint may show, listed bottom up
-  const coatsOf = (el, image) => {
-    const s = getComputedStyle(el), layers = listed(s.backgroundImage);
-    const fill = el === image ? null : rgba(s.backgroundColor);
-    const over_ = el === image ? layers.slice(0, Math.max(0, layers.findIndex((layer) => layer.startsWith('url(')))) : layers;
-    return [...(fill && fill[3] > 0 ? [[fill]] : []), ...gradientsOf(over_).reverse().filter((stops) => stops.length)];
+  const blendsOf = (layer) => {
+    const stops = listed(layer.slice(layer.indexOf('(') + 1, -1)).flatMap((part) => {
+      const colour = part.match(new RegExp(COLOUR))?.[0];
+      return colour ? [{ colour: rgba(colour), at: part.replace(colour, '').match(/-?[\d.]+(%|px|deg)?/g) ?? [] }] : [];
+    });
+    return stops.slice(1).flatMap((next, i) => {
+      const from = stops[i].at.at(-1), to = next.at[0];
+      const hard = from && to && (parseFloat(to) === 0 || (from.replace(/[-\d.]/g, '') === to.replace(/[-\d.]/g, '') && parseFloat(to) <= parseFloat(from)));
+      return hard || !stops[i].colour || !next.colour ? [] : [[stops[i].colour, next.colour]];
+    });
   };
-  // The paints between the image under an element's centre and its text, each its coats, bottom up
+  const paintsBox = (s, i) => {
+    const at = (name) => { const all = listed(s[name]); return all[i % all.length]; };
+    const size = at('backgroundSize');
+    return at('backgroundClip') !== 'text' && (/^(auto|100%|cover|contain)( (auto|100%))?$/.test(size)
+      || (at('backgroundRepeat') === 'repeat' && !/(^| )0(px|%)?( |$)/.test(size)));
+  };
+  const coatsOf = (u, image, pseudo = null) => {
+    const s = getComputedStyle(u, pseudo), layers = listed(s.backgroundImage);
+    const isImage = u === image && !pseudo;
+    const fill = isImage || listed(s.backgroundClip).at(-1) === 'text' ? null : rgba(s.backgroundColor);
+    const painted = layers.map((layer, i) => (paintsBox(s, i) ? layer : 'none'));
+    const layersAbove = isImage ? painted.slice(0, Math.max(0, layers.findIndex((layer) => layer.startsWith('url(')))) : painted;
+    let opacity = pseudo ? parseFloat(s.opacity) : 1;
+    for (let at = u; at && !at.contains(image); at = at.parentElement) opacity *= parseFloat(getComputedStyle(at).opacity);
+    return [...(fill && fill[3] > 0 ? [[fill]] : []), ...gradientsOf(layersAbove).reverse().filter((stops) => stops.length)]
+      .map((coat) => coat.map(([r, g, b, a]) => [r, g, b, a * opacity]));
+  };
+  const pseudoOver = (u, pseudo, box) => {
+    const s = getComputedStyle(u, pseudo);
+    if (s.content === 'none' || s.display === 'none' || s.visibility === 'hidden' || !/^(absolute|fixed)$/.test(s.position)) return false;
+    const holder = s.position === 'fixed' ? null : getComputedStyle(u).position === 'static' ? u.offsetParent : u;
+    const from = holder?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const extra = (a, b) => (s.boxSizing === 'content-box' ? parseFloat(s[`padding${a}`]) + parseFloat(s[`padding${b}`]) : 0);
+    const left = from.left + (holder?.clientLeft ?? 0) + parseFloat(s.left) + parseFloat(s.marginLeft);
+    const top = from.top + (holder?.clientTop ?? 0) + parseFloat(s.top) + parseFloat(s.marginTop);
+    return left <= box.left + 1 && top <= box.top + 1 && left + parseFloat(s.width) + extra('Left', 'Right') >= box.right - 1
+      && top + parseFloat(s.height) + extra('Top', 'Bottom') >= box.bottom - 1;
+  };
+  const stackAtCentre = (el) => {
+    const hit = new CSSStyleSheet();
+    hit.replaceSync('*, *::before, *::after { pointer-events: auto !important }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hit];
+    const stack = document.elementsFromPoint(...centreOf(el));
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== hit);
+    return stack;
+  };
   const plateUnderCentre = (el) => {
-    const stack = document.elementsFromPoint(...centreOf(el)), own = stack.indexOf(el);
+    const stack = stackAtCentre(el), own = stack.indexOf(el);
     const at = stack.findIndex((u, n) => n > own && (IMAGE_TAGS.has(u.tagName) || /url\(/.test(getComputedStyle(u).backgroundImage)));
     const image = at < 0 ? null : stack[at];
     const between = own < 0 || !image ? [] : stack.slice(own, at).filter((u) => !u.contains(image) && u.checkVisibility({ opacityProperty: true }));
     for (let up = el; up && !up.contains(image); up = up.parentElement) if (!between.includes(up)) between.push(up);
-    return [...(image ? [image] : []), ...between.reverse()].map((u) => coatsOf(u, image)).filter((coats) => coats.length);
+    const box = el.getBoundingClientRect();
+    const pseudos = (u, counts = () => true) => ['::before', '::after']
+      .filter((pseudo) => pseudoOver(u, pseudo, box) && counts(pseudo, parseInt(getComputedStyle(u, pseudo).zIndex, 10) || 0))
+      .map((pseudo) => coatsOf(u, image, pseudo));
+    const paints = [...(image ? [image] : []), ...between.reverse()].flatMap((u) => [coatsOf(u, image), ...pseudos(u)]);
+    for (let up = image?.parentElement; up && up !== document.body; up = up.parentElement)
+      paints.push(...pseudos(up, (pseudo, z) => (pseudo === '::after' ? z >= 0 : z > 0)));
+    return paints.filter((coats) => coats.length);
   };
   const overImage = (el, read = imageUnderCentre) => {
     const [x, y] = centreOf(el);
@@ -1581,7 +1633,7 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
         }
         return { value: 0 };
       }
-      case 'midpoint-gap': return { gradients: gradientsOf(listed(tcs.backgroundImage)) };
+      case 'midpoint-gap': return { blends: listed(tcs.backgroundImage).filter((layer) => /^[a-z-]*gradient\(/.test(layer)).flatMap(blendsOf) };
       case 'ground': { const c = ground(target); return { value: shown(c), rgba: c }; }
       case 'backdrop': { const c = ground(target.parentElement); return { value: shown(c), rgba: c }; }
       case 'ground-set': return { value: layered(target).set ? 1 : 0 };
@@ -1607,27 +1659,19 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
       }
       case 'own-text': return { value: ownText(target) ? 1 : 0 };
       case 'bare-div': return { value: target.localName === 'div' && !ownText(target) ? 1 : 0 };
-      case 'centred-aside': return { value: /center$/.test(tcs.textAlign) && ownLines().lines <= 3 ? 1 : 0 };
+      case 'centred-lines': return { value: /center$/.test(tcs.textAlign) ? ownLines().lines : 0 };
       case 'wrap-set': {
         let at = target;
         while (at && !/^(pretty|balance)$/.test(getComputedStyle(at).textWrapStyle)) at = at.parentElement;
         return { value: at ? 1 : 0 };
       }
       case 'wide-shadow': {
-        const colour = new RegExp(COLOUR);
-        const wide = listed(tcs.boxShadow).some((layer) => {
-          if (/\binset\b/.test(layer) || !colour.test(layer)) return false;
-          const [, , blur = 0, spread = 0] = (layer.replace(colour, '').match(/-?[\d.e+-]+px/g) ?? []).map(parseFloat);
-          return blur + Math.min(spread, 0) >= 32 && (rgba(layer.match(colour)[0])?.[3] ?? 0) / 255 >= 0.12;
-        });
+        const wide = shadowsOf(tcs.boxShadow).some(({ inset, colour, lengths: [, , blur = 0, spread = 0] }) =>
+          !inset && colour && blur + Math.min(spread, 0) >= 32 && (rgba(colour)?.[3] ?? 0) / 255 >= 0.12); // ruling:R1059-1
         return { value: wide ? 1 : 0 };
       }
       case 'shadow-stray': {
-        const layers = tcs.boxShadow.replace(/[a-z-]+\((?:[^()]|\([^()]*\))*\)/gi, '').split(',');
-        const stray = layers.some((layer) => {
-          const [x = 0, y = 0, blur = 0] = (layer.match(/-?[\d.e+-]+px/g) ?? []).map(parseFloat);
-          return !/\binset\b/.test(layer) && (x || y || blur) && y <= Math.abs(x);
-        });
+        const stray = shadowsOf(tcs.boxShadow).some(({ inset, lengths: [x = 0, y = 0, blur = 0] }) => !inset && (x || y || blur) && y <= Math.abs(x));
         return { value: stray ? 1 : 0 };
       }
       case 'link-in-text': return { value: linkInText(target) ? 1 : 0 };
@@ -2629,12 +2673,7 @@ def _one(read, row):
             colour_space.de2000(colour_space.lab(_hex(a)), colour_space.lab(_hex(b))), 4
         ), None
     if read.kind == "midpoint-gap":
-        gaps = (
-            _midpoint_gap(a, b)
-            for stops in got["gradients"]
-            for a, b in zip(stops, stops[1:], strict=False)
-            if a[3] and b[3]
-        )
+        gaps = (_midpoint_gap(a, b) for a, b in got["blends"] if a[3] and b[3])
         return round(max(gaps, default=0), 4), None
     if read.kind == "plate-contrast":
         return round(
