@@ -113,7 +113,6 @@ class PageDate(unittest.TestCase):
             self.assertEqual(set(Site.days), {"2027-1-20"}, said)
 
 
-# One case a script, so that child.main's workers share them (#1051).
 for each in RUNS:
     slug = re.sub(r"\W+", "_", each)
     setattr(
