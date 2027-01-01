@@ -74,6 +74,43 @@ CASES = {
             **TAG,
         ),
         case("no match", "<button>Book</button>"),
+
+        case(
+            "pass",
+            OVER % '<span class="plate"></span><a href="/a">Rooms</a>',
+            HERO + ".hero { position: relative } a { position: relative; color: #000 } .plate { position: absolute; left: 0; top: 0; width: 240px; height: 120px; background: #fff }",
+        ),
+        case(
+            "fail",
+            OVER % '<span class="plate"></span><a href="/a">Rooms</a>',
+            HERO + ".hero { position: relative } a { position: relative; color: #000 } .plate { position: absolute; left: 0; top: 0; width: 240px; height: 120px; background: rgb(255 255 255 / 0.1) }",
+        ),
+        case(
+            "pass",
+            OVER % "<button>Book</button>",
+            HERO + "button { border: 0; color: #000; background: linear-gradient(#fff, #eee) }",
+        ),
+        case(
+            "fail",
+            OVER % "<button>Book</button>",
+            HERO + "button { border: 0; color: #000; background: linear-gradient(#fff, #000) }",
+        ),
+        case(
+            "fail",
+            OVER % "<button>Book</button>",
+            HERO + "button { border: 0; color: #000; background: linear-gradient(#fff, transparent) }",
+        ),
+        case(
+            "fail",
+            OVER % '<button aria-label="Save"></button>',
+            HERO
+            + "button { width: 44px; height: 44px; border: 0; background: linear-gradient(#fff, transparent) }",
+        ),
+        case(
+            "pass",
+            OVER % '<a href="/a" style="color: #000">Rooms</a>',
+            HERO + f".hero {{ background-image: linear-gradient(#fff, #fff), {PHOTO} }}",
+        ),
     ],
     "vault.image-scaling": [
         case("pass", DOT, ".px { image-rendering: pixelated }", **PIXEL),
@@ -175,6 +212,10 @@ CASES = {
             "no match", HEADLESS.replace("<table>", '<table role="presentation">'), LONG
         ),
         case("no match", PROSE),
+
+        case(
+            "no match", HEADED, "@media print { thead { display: table-row-group } }"
+        ),
     ],
     "vault.spacing-step": [
         case("pass", "<p>Rooms</p>", "p { padding: 12px 6px; margin: 16px 0; }"),

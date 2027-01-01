@@ -73,7 +73,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - owner: vault
 - stage: value
 - inputs: the face's x-height (face-profile.py `xheight`), the text's role (running text or a dense working role; a script reads paragraphs and list items outside navigation as running text and tables alone as dense, so a tool panel's role is not judged)
-- output: running text max(16, 16 × 0.52 ÷ xheight) px, rounded up; dense role max(14, 14 × 0.52 ÷ xheight) px, rounded up, never under `vault.type-floor`; a fallback face matched to the primary by `font-size-adjust: from-font` on the primary
+- output: running text max(16, 16 × 0.52 ÷ xheight) px, rounded up; dense role max(14, 14 × 0.52 ÷ xheight) px, rounded up, never under `vault.type-floor`; a fallback face matched to the primary, by `font-size-adjust: from-font` on the primary or by a later `local()` `@font-face` in its stack with `size-adjust`
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#size-from-x-height
 - ledger: TYS-7, TYS-10, TYF-19
@@ -140,7 +140,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-10-16
 - owner: vault
 - stage: value
-- inputs: the text's size and case, the face's published curve if any, its opsz in use, weight and stretch (face-profile.py `opsz`, `weight`, `stretch`); a script judges by USWDS's curve, so a maker's curve, an active opsz or display cut, long digit strings and an acronym inside a sentence are not judged
+- inputs: the text's size and case, the face's published curve if any, its opsz in use, weight and stretch (face-profile.py `opsz`, `weight`, `stretch`); a script judges by USWDS's curve and leaves a face whose maker publishes one (SF Pro and New York, Roboto, IBM Plex, Inter) out of its size bands alone, by the stack's first family (ruling:R1059-3), so a maker's curve, an active opsz or display cut, long digit strings and an acronym inside a sentence are not judged
 - output: the maker's curve; else 12 px and under +0.025 em, 13–21 px 0, 22–31 px −0.01, 32–63 px −0.02, 64 px and over −0.03; capitals, small capitals, acronyms and long digit strings (serials, references) +0.05 to +0.10 em; short labels the upper end; no negative value where opsz or a display cut is active, or at weight 700 and over, or in a condensed width; floor −0.03 em
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#tracking-by-size-and-face
@@ -526,7 +526,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: font fallback stack
 - yields-to: level 2
-- inputs: each stack's last family; a script reads no face's kind or width, so whether the generic is of the chosen face's kind and a named fallback close to it is not judged
+- inputs: each stack's last family, emoji and symbol faces aside; a script reads no face's kind or width, so whether the generic is of the chosen face's kind and a named fallback close to it is not judged
 - output: a stack ending in a generic family
 - source: CSS Fonts Level 4 §2.1 (16 Oct 2026): "Authors are encouraged to append a generic font family as a last alternative for improved robustness, and to use a more specific generic font family, if applicable"; MDN, Text styling fundamentals, "Font stacks" (27 Aug 2026): with no generic, a sans face falls back to the default serif, "usually Times New Roman"; web.dev, Learn CSS, "Typography": the generic "should be similar to your preferred fonts"; Latin, "Preloading fonts" (2019): a dissimilar fallback made "a jarring transition"; strength: web platform standard
 - era: timeless
