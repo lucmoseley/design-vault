@@ -30,7 +30,7 @@ space, expanded, inverse or toast check would report a miss or a review, the pag
 opened afresh and watched with no input, and the input repeated on fresh
 pages: a change that does not come again is not reported, nor, for reveal and
 persist, one the page makes too; space apart, which listens for its player to
-play or pause. expanded also watches it where it sees a button hide nothing.
+play or pause.
 reveal and persist say a part the page changes itself is not judged, and
 release says so of a failed undo while any of the page changes.
 
