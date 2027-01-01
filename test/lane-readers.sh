@@ -5,12 +5,19 @@ ps_bin=${VAULT_PS:-ps}
 suite_line='^([^ ]*/)?(python3?( [^ ]+)* [^ ]*\.test\.py|node( [^ ]+)* --test|pytest|py\.test|python3? -m (pytest|unittest)|(node( [^ ]+)* )?[^ ]*[.]bin/vitest)( |$)'
 
 others() {
-  local out pid args n=0
-  out="$("$ps_bin" -eo pid=,args= 2>/dev/null)" || return 1
-  while read -r pid args; do
-    [[ ! $pid =~ ^[0-9]+$ || -n ${lane[$pid]:-} || $args =~ [.]bin/vitest\ list( |$) ]] && continue
-    [[ $args =~ $suite_line ]] && n=$((n + 1))
+  local out pid ppid args p n=0
+  local -A parent=() suite=()
+  out="$("$ps_bin" -eo pid=,ppid=,args= 2>/dev/null)" || return 1
+  while read -r pid ppid args; do
+    [[ $pid =~ ^[0-9]+$ ]] || continue
+    parent[$pid]=$ppid
+    [[ ! $args =~ [.]bin/vitest\ list( |$) && $args =~ $suite_line ]] && suite[$pid]=1
   done <<<"$out"
+  for pid in "${!suite[@]}"; do
+    p=${parent[$pid]}
+    while ((p > 1 && p != $$)) && [[ -z ${suite[$p]:-} ]]; do p=${parent[$p]:-0}; done
+    ((p <= 1)) && n=$((n + 1))
+  done
   echo "$n"
 }
 
