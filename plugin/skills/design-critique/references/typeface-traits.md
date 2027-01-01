@@ -6,7 +6,7 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 ## The face profile
 
-`python3 ${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/face-profile.py <page> --out <dir>` reads, for each typeface setting the page draws text in, the inputs these records name: `xheight` (the ex unit over the size), `width` (a pangram's average character over the size), `weight` and `stem` (an upright stroke's thickness over the size), `axes` (which of wght, wdth, opsz and GRAD the font varies on) and `opsz` (the optical size in use and the font's range). It reads the font the browser drew, and refuses a page whose web font never loaded: it names the face, writes no profile and exits 6.
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/face-profile.py <page> --out <dir>` reads, for each typeface setting the page draws text in, the inputs these records name: `xheight` (the ex unit over the size), `width` (a pangram's average character over the size), `weight` and `stem` (an upright stroke's thickness over the size), `axes` (which of wght, wdth, opsz and GRAD the font varies on) and `opsz` (the optical size in use and the font's range). It reads the font the browser drew, and refuses a page whose web font never loaded, naming the face, or a page that watches its scrolling and never ends: it writes no profile and exits 6.
 
 ## Principles
 

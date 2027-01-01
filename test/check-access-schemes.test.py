@@ -343,6 +343,8 @@ class Panels(unittest.TestCase):
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()
+            page.add_init_script(schemes.reveal.WATCH_JS)
+            page.goto("about:blank")
             page.set_content(
                 "".join(
                     f"<section><div><div>{alike(k)}</div></div></section>"

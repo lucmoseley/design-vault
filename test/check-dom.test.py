@@ -111,13 +111,14 @@ def sweep(url, blocks, parts):
     if key not in SWEPT:
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            swept = dom.run(
+            swept, unread = dom.run(
                 browser(),
                 url,
                 blocks,
                 parts=parts,
                 timeout=runner.LOAD_TIMEOUT_MS,
             )
+        assert not unread, unread
         rules = [r.rule for r in swept[0][1]]
         SWEPT[key] = (
             {f["id"]: f for f in dom.probe.findings(rules, swept)},
@@ -193,13 +194,14 @@ def landings(url):
                 ].rules,
             )
             inventory[dom.block_line(block, block.rules[0]).line] = (block, attr)
-    swept = dom.run(
+    swept, unread = dom.run(
         browser(),
         url,
         picks + [block for block, _ in inventory.values()],
         parts=PARTS,
         timeout=runner.LOAD_TIMEOUT_MS,
     )
+    assert not unread, unread
     carried = collections.defaultdict(set)
     marked_picks = collections.defaultdict(set)
     lines_picking = set()
@@ -363,7 +365,7 @@ class TheFixtures(unittest.TestCase):
         self.assertTrue(miss[0]["line"].startswith("[page] vault.paste-allowed |"))
         self.assertIn(
             "390 and 1920 px",
-            dom.report("u", [found(served("fault"))["vault.paste-allowed"]]),
+            dom.report("u", [found(served("fault"))["vault.paste-allowed"]], []),
         )
 
     def test_the_program_exits_1_on_a_miss_and_writes_its_findings_over_the_last(self):
@@ -377,7 +379,8 @@ class TheFixtures(unittest.TestCase):
         self.assertEqual(ran.returncode, 1)
         self.assertEqual(written["answers"]["vault.paste-allowed"], "fail")
         self.assertEqual(
-            list(written), ["url", "run_at", "parts", "answers", "findings"]
+            list(written),
+            ["url", "run_at", "parts", "answers", "findings", "text_not_judged"],
         )
         self.assertIn("vault.paste-allowed: fail", ran.stdout)
 

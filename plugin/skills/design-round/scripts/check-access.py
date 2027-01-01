@@ -1859,11 +1859,7 @@ def opened_states(browser, at, width, read, **options):
         reveal.settle_revealed(page)
         page.evaluate(prelude.labelled_js(NAME_AT_LOAD_JS))
 
-        def settled(page):
-            conditions.settle(page)
-            return read(page)
-
-        return details.read_each_scoped(page, settled)
+        return reveal.read_each_scoped(page, read)
 
 
 def read_opened(page, at, rings):  # ruling:R927-3

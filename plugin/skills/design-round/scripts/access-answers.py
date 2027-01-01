@@ -57,7 +57,9 @@ def answers(found, questions=QUESTIONS):
                     )
                     held["at"].append(name)
             for why in judged[qid].unmeasured:
-                unmeasured.setdefault(why, []).append(name)
+                at = unmeasured.setdefault(why, [])
+                if name not in at:
+                    at.append(name)
             for note in judged[qid].notes:
                 notes.setdefault(note, []).append(name)
         answer = "fail" if faults else "cannot measure" if unmeasured else "pass"

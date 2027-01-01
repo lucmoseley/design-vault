@@ -9,6 +9,7 @@ import siblings  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
 page_reading = siblings.load(HERE, "page-reading.py")
+details = siblings.load(HERE, "drive-details.py")
 
 # guess, #929: a section up to half a screen tall is wholly in view at one stop
 STOP_SHARE = 0.5
@@ -465,3 +466,33 @@ def load_revealed(page, url, width, heights, **view):
 
 def unread_reasons(page):
     return [f"{label}: {why}" for label, why in unread_texts(page)]
+
+
+def read_each_scoped(page, read):
+    late = []
+
+    def scrolled(page):
+        conditions.settle(page)
+        through(page)
+        late.extend(r for r in unread_reasons(page) if r not in late)
+        return read(page)
+
+    readings, unopened = details.read_each_scoped(page, scrolled)
+    return readings, unopened + late
+
+
+def listed(unread, names=("subject", "why")):
+    return [
+        {**dict(zip(names, key, strict=True)), "widths": sorted(widths)}
+        for key, widths in sorted(unread.items())
+    ]
+
+
+def listed_lines(unread):
+    lines = ["text not judged:"] if unread else []
+    for u in unread:
+        load = u.get("load", "page")
+        where = "" if load == "page" else f" ({load})"
+        widths = ", ".join(map(str, u["widths"]))
+        lines.append(f"  {u['subject']}{where}: {u['why']} (at {widths} px)")
+    return lines
