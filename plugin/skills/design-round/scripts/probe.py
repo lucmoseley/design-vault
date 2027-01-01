@@ -59,7 +59,8 @@ READS, one value per element:
                        finds holds an image and no letter, else 0, and 0
                        where it finds none
   text, tag, lang      the element's text, its tag name, the nearest lang
-  letters              how many letters its drawn text holds, in any script
+  letters              how many letters its drawn text holds, in any script,
+                       text at opacity 0 counted
   drawn-text           the text of it that is drawn: none of what a hidden,
                        clipped-away or closed element holds, nothing set at no
                        size or, in left-to-right text, off the page's left, and no character that
@@ -489,6 +490,7 @@ EPS = 1e-6  # guess, #501
 PLACES = 4  # guess, #501
 LINE_SHARE = 0.5  # guess, #960
 LINE_EM = 0.25  # guess, #960: a taller strip is a highlight, not an underline
+SNAPPED_PX = 1  # guess, #1101
 BASE_UNIT = {"length": "px", "time": "ms", "percent": "%"}
 # FontFace's attributes by their CSS descriptor names:
 # https://www.w3.org/TR/css-font-loading-3/#fontface-interface
@@ -849,6 +851,11 @@ const drawnTextTest = (drawn) => {
       let box = parent;
       while (box !== el && getComputedStyle(box).display === 'contents') box = box.parentElement;
       const shown = drawn(box);
+      if (parent.localName === 'select' || parent.localName === 'textarea') {
+        const picked = parent.multiple || parent.size > 1 ? parent.options : parent.selectedOptions;
+        if (shown) out += picked ? [...picked].map((o) => o.label).join(' ') : parent.value;
+        return;
+      }
       const shut = parent.localName === 'details' && !parent.open;
       for (const node of parent.childNodes) {
         if (shut && node.localName !== 'summary') continue;
@@ -864,6 +871,11 @@ const drawnTextTest = (drawn) => {
     texts.set(el, out.replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\s+/g, ' ').trim());
     return texts.get(el);
   };
+};
+const lettersTest = () => {
+  const placed = placedTest();
+  const text = drawnTextTest((el) => el.checkVisibility({ visibilityProperty: true }) && placed(el));
+  return (el) => (text(el).match(/\p{L}/gu) ?? []).length;
 };
 """
 
@@ -1564,7 +1576,7 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
     return { value: Math.round((above / below) * 1000) / 1000 };
   };
   const tallies = new Map();
-  const drawnText = drawnTextTest(drawn);
+  const drawnText = drawnTextTest(drawn), countLetters = lettersTest();
   const plainAlign = (value) => value.replace(/^-webkit-(?=(left|right|center)$)/, '');
   const sidesOf = (direction) => (direction === 'rtl' ? ['right', 'left'] : ['left', 'right']);
   const tableSides = (el, cs) => {
@@ -1641,7 +1653,7 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
       case 'text-edge': return { value: textEdge(target, tcs) };
       case 'text-side': return { value: textSide(target, tcs) };
       case 'column-share': return { value: columnShare(target, read.name) };
-      case 'letters': return { value: (drawnText(target).match(/\p{L}/gu) ?? []).length };
+      case 'letters': return { value: countLetters(target) };
       case 'tag': return { value: target.tagName.toLowerCase() };
       case 'lang': return { value: target.closest('[lang]')?.getAttribute('lang') ?? null };
       case 'lines': return { value: lines().lines };
@@ -2601,27 +2613,33 @@ def _resolved(page, texts):
 
 def _written(page, spec, rows, authored):
     computed = [row["by"][spec] for row in rows]
-    texts = []
-    for values, got in zip(authored, computed, strict=True):
-        logical = LOGICAL_SIDES[spec[1]][0 if got["ltr"] else -1]
-        texts.append(values[spec[1]] or (values[logical] if got["across"] else ""))
+    own = [values[spec[1]] for values in authored]
+    logical = [
+        values[LOGICAL_SIDES[spec[1]][0 if got["ltr"] else -1]] if got["across"] else ""
+        for values, got in zip(authored, computed, strict=True)
+    ]
+    texts = [
+        [cell["value"] for cell in _resolved(page, names)] for names in (own, logical)
+    ]
     return _texts(
         [
-            _written_width(cell["value"], got["value"], row)
-            for cell, got, row in zip(
-                _resolved(page, texts), computed, rows, strict=True
-            )
+            _written_width(found, got["value"], row)
+            for *found, got, row in zip(*texts, computed, rows, strict=True)
         ]
     )
 
 
-def _written_width(text, computed, row):
+def _written_width(texts, computed, row):
     drawn = float(computed.removesuffix("px"))
-    width = next(_widths(text, row), None)
-    # guess, #1101: snapping and zoom move a drawn width by 1px at most
-    if width is None or not drawn or abs(width - drawn) > 1:
+    named = [
+        width
+        for text in texts
+        for width in _widths(text, row)
+        if abs(width - drawn) <= SNAPPED_PX
+    ]
+    if not drawn or not named:
         return computed
-    return f"{round(width, PLACES):g}px"
+    return f"{round(min(named, key=lambda width: abs(width - drawn)), PLACES):g}px"
 
 
 def _widths(text, row):

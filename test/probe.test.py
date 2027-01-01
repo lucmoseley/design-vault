@@ -387,10 +387,24 @@ class Reads(unittest.TestCase):
         (got,) = values(
             "data:text/html;charset=utf-8,<style>.vh{position:absolute;width:1px;height:1px;"
             "overflow:hidden;clip-path:inset(50%)}</style><p id=labelled>"
-            "<span class=vh>Price per night: </span>£12.50</p><p id=drawn>Price per night</p>",
+            "<span class=vh>Price per night: </span>£12.50</p><p id=drawn>Price per night</p>"
+            "<p id=unrevealed><span style=opacity:0>Price per night</span></p>"
+            "<p id=picked><select><option>Alpha room</option><option>Bo</option></select></p>"
+            "<p id=listed><select multiple><option>Alpha</option><option>Bo</option></select></p>"
+            "<p id=typed><textarea>Alpha room</textarea></p>",
             "A | css:p | letters | >= 1\n",
         )
-        self.assertEqual(got, {"p#labelled": (0, "miss"), "p#drawn": (13, "pass")})
+        self.assertEqual(
+            got,
+            {
+                "p#labelled": (0, "miss"),
+                "p#drawn": (13, "pass"),
+                "p#unrevealed": (13, "pass"),
+                "p#picked": (9, "pass"),
+                "p#listed": (7, "pass"),
+                "p#typed": (9, "pass"),
+            },
+        )
 
     def test_a_written_width_is_the_page_s_own_not_the_drawn_one_1101(self):
         styles = {
@@ -406,9 +420,12 @@ class Reads(unittest.TestCase):
             "sum": "border-left: calc( 2px - .5px ) solid",
             "coloured": "border-left: var(--c) var(--w) solid",
             "outranked": "",
+            "over": "border: 1px solid; border-inline-start: 2px solid",
+            "reset": "border-width: 0; border-style: solid; border-inline-width: 1px",
+            "sides": "border: solid; border-width: 1px 1px 1px var(--two)",
         }
         (got,) = values(
-            "data:text/html,<style>:root{--w:1.5px;--c:rgb(0 0 0)}"
+            "data:text/html,<style>:root{--w:1.5px;--c:rgb(0 0 0);--two:2px}"
             "@layer a{[id=outranked]{border-left:5px solid!important}}"
             "[id=outranked]{border-left-width:1px!important}</style>"
             + "".join(f"<div id={k} style='{v}'>a</div>" for k, v in styles.items()),
@@ -429,6 +446,9 @@ class Reads(unittest.TestCase):
                 "sum": "1.5px",
                 "coloured": "1.5px",
                 "outranked": "5px",
+                "over": "2px",
+                "reset": "1px",
+                "sides": "2px",
             },
         )
 
