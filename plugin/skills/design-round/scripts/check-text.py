@@ -395,17 +395,15 @@ def sweep(browser, url, *, values, words, parts, timeout):
     loads = []
 
     def one(condition, width, **given):
-        with conditions.open_page(
+        with reveal.opened(
             browser,
             url,
             width=width,
             timeout=timeout,
-            init_scripts=(reveal.WATCH_JS,),
             **given,
-        ) as page:
-            reveal.settle_revealed(page)
+        ) as (page, seen):
             data = read_page(page, values)
-            data["unread"] = reveal.unread_texts(page)
+            data["unread"] = seen.unread
             if condition.startswith("locale="):
                 asks = sorted(
                     {

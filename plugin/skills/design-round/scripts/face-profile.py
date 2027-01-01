@@ -483,17 +483,14 @@ def run(at):
     found, unread = {}, {}
     with runner.chromium() as browser:
         for w in at.widths:
-            with conditions.open_page(
+            with reveal.opened(
                 browser,
                 at.url,
                 width=w,
                 timeout=at.timeout,
-                init_scripts=(reveal.WATCH_JS,),
-            ) as page:
-                if at.wait:
-                    page.wait_for_selector(at.wait, timeout=at.timeout)
-                reveal.settle_revealed(page)
-                for missed in reveal.unread_texts(page):
+                wait=at.wait,
+            ) as (page, seen):
+                for missed in seen.unread:
                     unread.setdefault(tuple(missed), set()).add(w)
                 found[w] = profile(page)
     return found, reveal.listed(unread)

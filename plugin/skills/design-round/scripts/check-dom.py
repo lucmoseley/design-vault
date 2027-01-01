@@ -2015,17 +2015,17 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
 
     def read_load(browser, k, load):
         target, got, unread = loads[load], {}, []
-        with conditions.open_page(
+        with reveal.open_watched(
             browser,
             target,
             direction="rtl" if load == RTL else None,
-            init_scripts=(reveal.WATCH_JS, LISTEN_JS),
+            init_scripts=(LISTEN_JS,),
             timeout=timeout,
         ) as page:
             widths = tuple(ORIENTATIONS) if load == ORIENTED else WIDTHS
             for n, width in enumerate(widths, 1):
                 if load == ORIENTED:
-                    load_turned(page, target, (width, ORIENTATIONS[width]))
+                    seen = load_turned(page, target, (width, ORIENTATIONS[width]))
                 elif load == MISSING:
                     conditions.load(page, target, width, conditions.HEIGHTS)
                     if failed := conditions.failed_faces(page):
@@ -2040,10 +2040,10 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                         }
                         tick(load=(k, len(to_load)), width=(n, len(widths)))
                         continue
-                    reveal.through(page)
+                    seen = reveal.through(page)
                 else:
-                    reveal.load_revealed(page, target, width, conditions.HEIGHTS)
-                unread += [(load, *t, width) for t in reveal.unread_texts(page)]
+                    seen = reveal.load_revealed(page, target, width, conditions.HEIGHTS)
+                unread += [(load, *t, width) for t in seen.unread]
                 stamp(page, parts, icon_sizes(blocks))
                 if load == PAGE:
                     stamp_head(page, served)
@@ -2102,8 +2102,7 @@ def downgrade(found, blocks, unread):
     missed = {u["load"] for u in unread}
     for f in found:
         loads = {b.load for b in blocks if f["id"] in {r.id for r in b.rules}}
-        if f["answer"] == "pass" and loads & missed:
-            f["answer"] = "not judged"
+        f["answer"] = reveal.held_back(f["answer"], loads & missed)
 
 
 def load_turned(page, url, view):
@@ -2111,8 +2110,9 @@ def load_turned(page, url, view):
     square = width - 1 if height > width else width + 1
     reveal.load_revealed(page, url, width, None, view=(width, square))
     other = page.evaluate(TURN_JS)
-    reveal.load_revealed(page, url, width, None, view=view)
+    seen = reveal.load_revealed(page, url, width, None, view=view)
     page.evaluate(STAMP_ROOT_JS, turned_facts(page.evaluate(TURN_JS), other))
+    return seen
 
 
 def turned_facts(here, other):

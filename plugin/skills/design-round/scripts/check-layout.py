@@ -830,13 +830,13 @@ def text_faults(base, got, *, grow=None):
 
 
 def load_noted(page, url, at, width, **view):
-    looping = reveal.load_revealed(page, url, width, at.heights, **view)
-    note_unread(page, at, width)
-    return looping
+    seen = reveal.load_revealed(page, url, width, at.heights, **view)
+    note_unread(seen, at, width)
+    return seen.looping
 
 
-def note_unread(page, at, width):
-    for found in reveal.unread_texts(page):
+def note_unread(seen, at, width):
+    for found in seen.unread:
         at.unread.setdefault(tuple(found), set()).add(width)
 
 
@@ -1230,20 +1230,18 @@ def _in_views(browser, at, rec, page_as, *, tick):
         for width in {min(max(w, low), high) for w in loads.MIRRORED_AT}:
             read = []
             for direction in ("ltr", "rtl"):
-                with conditions.open_page(
+                with reveal.opened(
                     browser,
                     at.url,
                     direction=direction,
                     width=width,
-                    init_scripts=(reveal.WATCH_JS,),
                     viewport={
                         "width": width,
                         "height": conditions.height_at(width, at.heights),
                     },
                     timeout=at.timeout,
-                ) as page:
-                    reveal.settle_revealed(page)
-                    note_unread(page, at, width)
+                ) as (page, seen_here):
+                    note_unread(seen_here, at, width)
                     read.append(
                         page.evaluate(
                             rec.scripts["mirror"], [at.parts.get("logo"), records.EDGE]
@@ -1837,11 +1835,10 @@ def main(argv):
             by_mode[r["kind"]].append(r)
         named = {**at.checks, **{n: at.modes[n] for n in at.unmet}}
         record_answers = records.answers(named, by_mode, rec.seen, at.unmet)
-        if at.unread:
-            record_answers = {
-                record: "not judged" if verdict == "pass" else verdict
-                for record, verdict in record_answers.items()
-            }
+        record_answers = {
+            record: reveal.held_back(verdict, at.unread)
+            for record, verdict in record_answers.items()
+        }
     widths = [w for w, _ in found]
     answers_file.write(
         json_path,
