@@ -1,6 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { gateScratch, refusedWithout, runGate: run } = require("./gate-files.js");
+const { buildKeptRule, gateScratch, refusedWithout, runGate: run } = require("./gate-files.js");
 const { STORE } = require("./rule-store.js");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -33,12 +33,12 @@ const said = (answer, evidence = `settled ${answer}`) => ({ answer, evidence });
 const refused = refusedWithout(/^Tally of/m);
 
 test("a vault question a recorded answer overrules is no fault and owes no settle critic, and its evidence still prints (#1006)", () => {
-  const rule = (id, against) => `### demo.${id}\n- applies-when: any; the page\n- question: Does demo.${id} hold?\n- answered-by: code\n- writes: ${id}\n- yields-to: level 1\n- source: the client's brief; strength: kept against ${against}, the client 2027-01-01\n- era: timeless\n- owner: demo\n`;
-  const project = writeText("project.md", `${rule("tone", "vault.tone-look")}\n${rule("proof", "vault.proof")}`);
+  const project = writeText("project.md", `${buildKeptRule({ id: "tone", writes: "tone", against: "vault.tone-look" })}\n${buildKeptRule({ id: "proof", writes: "proof", against: "vault.proof" })}`);
   const answered = buildBrokenCopy(ANSWERED, ({ answers }) => {
     for (const given of Object.values(answers)) for (const id of ["demo.tone", "demo.proof"]) given[id] = said("pass", "as the client asked");
   });
   const r = run("tally", "--asset", "web-surface", "--answered", answered, "--critic", CRITIC, GATE, project);
+  assert.equal(r.status, 3, r.out + r.err);
   assert.match(r.err, /unfinished: 2 question\(s\)/, "the two No or Unsure on vault.tone-look await no one");
   const v = parseVerdicts(r.out);
   for (const candidate of ["v1-arches", "v2-water"]) assert.equal(v[candidate]["vault.tone-look"].verdict, "overruled");

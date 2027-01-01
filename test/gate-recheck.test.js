@@ -1,6 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { gateScratch, refusedWithout, runGate } = require("./gate-files.js");
+const { buildKeptRule, gateScratch, refusedWithout, runGate } = require("./gate-files.js");
 const path = require("node:path");
 const { test } = require("node:test");
 
@@ -102,15 +102,16 @@ test("a script or code question the candidate passed before the fix and fails af
 });
 
 test("a vault question a recorded answer overrules stops no fix when it fails on the re-run (#1006)", () => {
-  const project = writeText("project.md", "### demo.contrast\n- applies-when: any; the page\n- question: Does demo.contrast hold?\n- answered-by: code\n- writes: contrast\n- yields-to: level 1\n- source: the client's brief; strength: kept against vault.contrast, the client 2027-01-01\n- era: timeless\n- owner: demo\n");
-  const answer = (file, edit = () => {}) =>
+  const project = writeText("project.md", buildKeptRule({ id: "contrast", writes: "contrast", against: "vault.contrast" }));
+  const buildAnswered = (file, edit = () => {}) =>
     buildBrokenCopy(file, (d) => {
       for (const given of Object.values(d.answers)) given["demo.contrast"] = { answer: "pass", evidence: "as the client asked" };
       edit(d);
     });
-  const broke = answer(ANSWERED, (d) => (d.answers["v1-arches"]["vault.contrast"] = { answer: "fail", evidence: "exit 1" }));
-  const args = ["--before", answer(BEFORE), "--answered", broke, ...FAULTS.flatMap((f) => ["--fault", f]), ...CRITICS.flatMap((c) => ["--critic", c])];
+  const broke = buildAnswered(ANSWERED, (d) => (d.answers["v1-arches"]["vault.contrast"] = { answer: "fail", evidence: "exit 1" }));
+  const args = ["--before", buildAnswered(BEFORE), "--answered", broke, ...FAULTS.flatMap((f) => ["--fault", f]), ...CRITICS.flatMap((c) => ["--critic", c])];
   const r = runGate("recheck", "--asset", "web-surface", ...args, GATE, project);
+  assert.equal(r.status, 0, r.out + r.err);
   assert.equal(parseOutcomes(r.out)["v1-arches vault.tone-look"], "cleared", r.out + r.err);
 });
 

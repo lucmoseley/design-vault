@@ -1,6 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { gateScratch, refusedWithout, runGate: run } = require("./gate-files.js");
+const { buildKeptRule, gateScratch, refusedWithout, runGate: run } = require("./gate-files.js");
 const path = require("node:path");
 const { test } = require("node:test");
 
@@ -206,7 +206,7 @@ test("the summary counts the parts still awaiting a settle critic or the founder
 });
 
 test("a recorded answer that overrules vault.affordance covers how a part looks, never a link going nowhere (#1006)", () => {
-  const project = writeText("project.md", "### demo.look\n- applies-when: any; the page\n- question: Does demo.look hold?\n- answered-by: code\n- writes: affordance\n- yields-to: level 1\n- source: the client's brief; strength: kept against vault.affordance, the client 2027-01-01\n- era: timeless\n- owner: demo\n");
+  const project = writeText("project.md", buildKeptRule({ id: "look", writes: "affordance", against: "vault.affordance" }));
   const answered = buildBrokenCopy(ANSWERED, ({ answers }) => {
     for (const given of Object.values(answers)) given["demo.look"] = { answer: "pass", evidence: "one look, as the client asked" };
   });
