@@ -950,7 +950,7 @@ OWN_RECORDS = (
     "vault.expanded-state",
 )
 LIVE_RECORDS = ("vault.inverse-surface", "vault.status-no-focus")
-OWN_CAP_MS = 1500  # guess, #1067
+OWN_CAP_MS = 1000  # guess, #1051
 
 
 class OwnChangesRun(unittest.TestCase):
@@ -989,18 +989,30 @@ class OwnChangesRun(unittest.TestCase):
         )
 
 
+def per_record(records, verb):
+    def add(cls):
+        for record in records:
+            check = record.removeprefix("vault.").replace("-", "_")
+
+            def case(self, record=record):
+                self.held(record)
+
+            setattr(cls, f"test_{check}_{verb}", case)
+        return cls
+
+    return add
+
+
+@per_record(OWN_RECORDS, "passes")
 class CorrectControlsBesideALateNotice(OwnChangesRun):  # #1067
-    def test_each_record_passes(self):
-        for record in OWN_RECORDS:
-            with self.subTest(record):
-                self.clean(f"{OWN_CHANGES.as_uri()}#late", record)
+    def held(self, record):
+        self.clean(f"{OWN_CHANGES.as_uri()}#late", record)
 
 
+@per_record(OWN_RECORDS, "passes")
 class CorrectControlsBesideASwappingQuote(OwnChangesRun):  # #1067
-    def test_each_record_passes(self):
-        for record in OWN_RECORDS:
-            with self.subTest(record):
-                self.clean(f"{OWN_CHANGES.as_uri()}#swap", record)
+    def held(self, record):
+        self.clean(f"{OWN_CHANGES.as_uri()}#swap", record)
 
     def test_space_plays(self):
         self.clean(
@@ -1010,12 +1022,11 @@ class CorrectControlsBesideASwappingQuote(OwnChangesRun):  # #1067
         )
 
 
+@per_record((*OWN_RECORDS, "vault.space-plays"), "still_fails")
 class FaultyControlsBesideASwappingQuote(OwnChangesRun):  # #1067
-    def test_each_record_still_fails(self):
-        for record in (*OWN_RECORDS, "vault.space-plays"):
-            with self.subTest(record):
-                f = self.judged(f"{OWN_FAULTS.as_uri()}#swap", record)
-                self.assertEqual(f["answer"], "fail", f)
+    def held(self, record):
+        f = self.judged(f"{OWN_FAULTS.as_uri()}#swap", record)
+        self.assertEqual(f["answer"], "fail", f)
 
 
 TICKING = """<!doctype html><title>Ticking</title>
