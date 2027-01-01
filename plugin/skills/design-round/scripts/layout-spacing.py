@@ -11,6 +11,61 @@ loads = siblings.load(HERE, "layout-loads.py")  # ruling:R957-1
 # guess, #957: a gap this many times the set's smallest splits it into groups
 SPLIT = 2
 
+START_MARKERS_JS = "() => { window.__vaultMarkers = new Map(); }"
+
+# Called on a list item with its ::marker's border box, in viewport pixels. The
+# box is kept as offsets from the item, so a scroll before the read moves both.
+NOTE_MARKER_JS = r"""
+function (left, right, top, bottom) {
+  const s = getComputedStyle(this, '::marker'), own = getComputedStyle(this);
+  const pictured = s.content === 'normal' && own.listStyleImage !== 'none';
+  const said = s.content === 'normal' ? own.listStyleType : s.content;
+  const clear = /^(transparent|(rgba|color)\(.*[,\/] *0\))$/.test(s.color);
+  if (!pictured && (clear || /^"\s*"$/.test(said))) return;
+  const b = this.getBoundingClientRect();
+  window.__vaultMarkers.set(this, { left: left - b.left, right: right - b.left, top: top - b.top, bottom: bottom - b.top });
+}
+"""
+
+
+def note_markers(page):
+    """Leave each visible native list marker's box on the page for READ_JS: no
+    script in the page can measure a ::marker, so DevTools reads it."""
+    from playwright.sync_api import Error as PlaywrightError
+
+    page.evaluate(START_MARKERS_JS)
+    devtools = page.context.new_cdp_session(page)
+    try:
+        queue = [devtools.send("DOM.getDocument", {"depth": -1})["root"]]
+        while queue:
+            node = queue.pop()
+            queue += node.get("children", [])
+            for pseudo in node.get("pseudoElements", []):
+                if pseudo["pseudoType"] != "marker":
+                    continue
+                key = {"backendNodeId": pseudo["backendNodeId"]}
+                # A marker in a subtree that is not rendered has no box to ask for.
+                try:
+                    quad = devtools.send("DOM.getBoxModel", key)["model"]["border"]
+                except PlaywrightError:
+                    continue
+                holder = devtools.send(
+                    "DOM.resolveNode", {"backendNodeId": node["backendNodeId"]}
+                )["object"]["objectId"]
+                xs, ys = quad[0::2], quad[1::2]
+                devtools.send(
+                    "Runtime.callFunctionOn",
+                    {
+                        "objectId": holder,
+                        "functionDeclaration": NOTE_MARKER_JS,
+                        "arguments": [
+                            {"value": v} for v in (min(xs), max(xs), min(ys), max(ys))
+                        ],
+                    },
+                )
+    finally:
+        devtools.detach()
+
 READ_JS = r"""
   const num = (value) => parseFloat(value) || 0;
   const RULE = 'hr, [role="separator"]';
@@ -469,12 +524,19 @@ READ_JS = r"""
       }
       return { left, right, top, bottom };
     };
+    const markerOf = (e) => {
+      const at = (window.__vaultMarkers || new Map()).get(e);
+      if (!at || !drawn(e)) return [];
+      const b = box(e);
+      return [{ holder: e, rect: shownPart({ left: b.left + at.left, right: b.left + at.right, top: b.top + at.top, bottom: b.top + at.bottom }, e, 'static') }];
+    };
     const marksOf = once((k) => {
       const words = textNodes(k).flatMap((n) => rectsOf(n).map((r) => ({ holder: n.parentElement, rect: shownPart(r, n.parentElement, 'static') })));
       const shapes = [...k.querySelectorAll('*')]
         .filter((e) => drawn(e) && !e.parentElement.closest('svg') && (isPicture(e) || edged(e) || iconSet.has(e) || isGlyphed(e)))
         .map((e) => ({ holder: e.parentElement, rect: shownPart(box(e), e.parentElement, css(e).position) }));
-      return words.concat(shapes).filter(({ rect: r }) => r.right > r.left && r.bottom > r.top && r.right > EDGE && r.left < vw - EDGE);
+      const markers = [k, ...k.querySelectorAll('*')].flatMap(markerOf);
+      return words.concat(shapes, markers).filter(({ rect: r }) => r.right > r.left && r.bottom > r.top && r.right > EDGE && r.left < vw - EDGE);
     });
     for (const p of all) {
       if (!drawn(p) || p.closest('nav, [role="navigation"]') || sideways(p)) continue;
