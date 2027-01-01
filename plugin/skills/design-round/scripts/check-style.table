@@ -29,7 +29,7 @@ define $on-dark-theme = where theme-dark = 1
 define $on-light-theme = where theme-dark = 0
 define $over-dark = where backdrop as luminance < 0.179
 define $over-light = where backdrop as luminance >= 0.179
-define $interactive = button, input, select, textarea, summary, [role=button], [role=switch], [role=checkbox], [role=radio], [role=slider], [role=combobox], [role=textbox], [role=menuitem], [role=tab], [role=option], a:not(:has(div, p, h1, h2, h3, h4, h5, h6, ul, img))
+define $interactive = button, input, select, textarea, summary, label, [role=button], [role=link], [role=searchbox], [role=spinbutton], [role=menuitemcheckbox], [role=menuitemradio], [role=treeitem], [role=switch], [role=checkbox], [role=radio], [role=slider], [role=combobox], [role=textbox], [role=menuitem], [role=tab], [role=option], a:not(:has(div, p, h1, h2, h3, h4, h5, h6, ul, img, article, section, figure, video))
 define $greys = css:body *:not($interactive, :is($interactive) *) where switch-track = 0 where in-part:owner-block = 0 where style:background-color as alpha = 1 where ground as oklch-c < 0.05
 define $per-em = style:line-height per style:font-size
 define $wrapped-leading = $per-em | >= 1.3

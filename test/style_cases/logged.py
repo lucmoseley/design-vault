@@ -135,15 +135,52 @@ CASES = {
             "pass",
             BAND
             + '<details><summary style="background: #1a1a1a; color: #eee">Rooms</summary>'
-            '</details><div role="tab" style="background: #1a1a1a; color: #eee">Food</div>',
+            '</details><div role="tab" style="background: #1a1a1a; color: #eee">Food</div>'
+            '<div role="link" style="background: #1a1a1a; color: #eee">Map</div>'
+            '<label style="background: #1a1a1a; color: #eee">Twin</label>',
             "body { background: #fff }",
-            title="passes a dark summary and tab on a white page #1086",
+            title="passes a dark summary, tab, link and label on a white page #1086",
         ),
         case(
             "fail",
             '<a href="/a" style="display: block; background: #1a1a1a; color: #eee"><p>Loft</p></a>',
             "body { background: #fff }",
             title="fails a dark card that is one whole link #1086",
+        ),
+        case(
+            "fail",
+            '<a href="/a" style="display: block; background: #1a1a1a; color: #eee">'
+            "<article>Loft</article></a>",
+            "body { background: #fff }",
+            title="fails a dark article card that is one whole link #1086",
+        ),
+        case(
+            "fail",
+            '<footer style="background: #fef08a"><div style="background: #1a1a1a; color: #eee; '
+            'height: 200px">Rooms</div></footer>',
+            "body { background: #fff }",
+            title="fails a large dark panel in a yellow page footer #1086",
+        ),
+        case(
+            "fail",
+            '<footer style="background: #0f2a4a; color: #eee">'
+            '<div style="background: #555">Rooms</div></footer>',
+            "body { background: #fff } footer { padding: 10px }",
+            title="fails a grey panel filling most of a navy page footer #1086",
+        ),
+        case(
+            "fail",
+            '<footer><div style="background: #0f2a4a; color: #eee; padding: 2px">'
+            '<div style="background: #555">Rooms</div></div></footer>',
+            "body { background: #fff }",
+            title="fails a grey panel filling most of a navy footer wrapper #1086",
+        ),
+        case(
+            "pass",
+            '<footer style="background: #1a1a1a; color: #eee">Rooms</footer>'
+            '<div role="dialog"><footer>Close</footer></div><footer hidden>Old</footer>',
+            "body { background: #fff }",
+            title="passes a dark page footer before a dialog's footer and a hidden one #1086",
         ),
         case(
             "no match",

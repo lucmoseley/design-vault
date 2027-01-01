@@ -102,10 +102,10 @@ READS, one value per element:
                        parent's. ground-set is 1 where any of them is filled
   contrast             WCAG contrast of its text over its ground
   theme-dark           1 where the ground of the theme it lies in is dark, else
-                       0. That ground is the body's, or, in a dark page footer on a light page, the footer's painted
-                       ground. A footer of a dark ground of its own lies in
-                       that theme itself, and one of a light ground does not.
-                       The page's footer here is the last one outside main
+                       0. That ground is the body's, or, in a dark page footer on a light
+                       page, the footer's own fill, or, where it has none, its
+                       outermost fill covering most of it. The page's footer
+                       here is the last one shown outside main and any dialog
   page-contrast, fill-contrast, fill-distance  its ground against its
                        theme's ground in WCAG contrast, against its parent's in
                        WCAG contrast, and against its parent's in CIEDE2000
@@ -861,28 +861,28 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
     return held.length > 0 && bare(el) === held.map(bare).join('');
   };
   const FOOTERS = 'footer:not(:is(article, aside, section, nav, blockquote, figure, li, dialog) footer), [role=contentinfo]';
-  const paintedGround = (footer, part) => {
+  const opaque = (e) => rgba(getComputedStyle(e).backgroundColor)?.[3] === 255;
+  const footerCovers = (footer, part) => {
     const area = (e) => { const r = e.getBoundingClientRect(); return r.width * r.height; };
     // guess, #1037
-    const covers = [...footer.querySelectorAll('*')].filter((e) => !(part && e.closest(part))
-      && rgba(getComputedStyle(e).backgroundColor)?.[3] === 255 && area(e) > area(footer) / 2);
-    return ground(covers.at(-1) ?? footer);
+    return [...footer.querySelectorAll('*')].filter((e) => !(part && e.closest(part))
+      && opaque(e) && area(e) > area(footer) / 2);
   };
   const footerGround = (el, part) => {
     const footers = [...document.querySelectorAll(FOOTERS)];
     const footer = footers.find((f) => f !== el && f.contains(el))
       ?? footers.filter((f) => f.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
-    return footer ? paintedGround(footer, part) : null;
+    return footer ? ground(footerCovers(footer, part).at(-1) ?? footer) : null;
   };
-  // measured: 0.179, where white and black text tie, #1086
-  const dark = (colour) => lum(colour) < 0.179;
+  const TEXT_TIE_LUMINANCE = 0.179;
+  const dark = (colour) => lum(colour) < TEXT_TIE_LUMINANCE;
   const themeGround = (el) => {
     const page = ground(document.body);
-    const footer = [...document.querySelectorAll(FOOTERS)].filter((f) => !f.closest('main')).at(-1);
+    const footer = [...document.querySelectorAll(FOOTERS)]
+      .filter((f) => !f.closest('main, [role=dialog]') && f.getClientRects().length).at(-1);
     if (dark(page) || !footer?.contains(el)) return page;
-    if (el === footer) return dark(ground(el)) ? ground(el) : page;
-    const painted = paintedGround(footer);
-    return dark(painted) ? painted : page;
+    const theme = ground(opaque(footer) ? footer : footerCovers(footer)[0] ?? footer);
+    return dark(theme) ? theme : page;
   };
   const ROW = 'li, tr, dt, dd, [role=row], [role=listitem], [role=option], [role=treeitem], [role=menuitem]';
   const rectOf = (el) => el.getBoundingClientRect();
