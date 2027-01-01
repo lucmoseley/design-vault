@@ -1092,8 +1092,7 @@ LATER = {
     "60 ms later": "b.onpointerdown=()=>setTimeout(step,%d)" % LATE_MS,
 }
 ON_CLICK = "b.onclick=step"
-# Runs `f` each time the checker starts watching the page for its own changes, so a
-# change lands inside that watch however slow the machine is. A hold cannot stop it.
+# #1088
 ON_WATCH = (
     "const onWatch=f=>Object.defineProperty(window,'__dpWatched',"
     "{get:()=>true,set:()=>{setTimeout(f)}});"
