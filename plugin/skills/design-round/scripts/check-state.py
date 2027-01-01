@@ -30,7 +30,7 @@ space, expanded, inverse or toast check would report a miss or a review, the pag
 opened afresh and watched with no input, and the input repeated on fresh
 pages: a change that does not come again is not reported, nor, for reveal and
 persist, one the page makes too; space apart, which listens for its player to
-play or pause.
+play or pause. expanded also watches it where it sees a button hide nothing.
 reveal and persist say a part the page changes itself is not judged, and
 release says so of a failed undo while any of the page changes.
 
@@ -44,10 +44,10 @@ come again, or the change is still coming in two watches after the input (the
 input restarted the page's loop or reset its timer), it is not judged. Not caught: an input that only sets a flag the
 page's own loop reads, on a part the page also changes.
 
-A timer can also put a panel back before expanded reads it, so where a page
-changes by itself expanded presses each button it has not failed on held pages
-too, a second time where the first shows nothing; where a held page still
-changes (a worker, a socket), a button it sees nothing for is not judged.
+Expanded presses a button a second time where the first press shows no panel.
+Where a page changes by itself, it also presses each button it has not failed
+on held pages; where a held page still changes more than its text after the
+press, a button it sees nothing for is not judged.
 
   reveal          what resting the pointer on a part draws is drawn too when
                   the part, or the first focusable part inside it, takes
@@ -688,6 +688,10 @@ def _under(changes, path):
     )
 
 
+def _may_hide(changes):
+    return any(not key.endswith(("\ttext", "\t#text")) for key in changes)
+
+
 def _same_key(key, _what, changes):
     return key in changes
 
@@ -755,6 +759,18 @@ class Run:
             kept.update(still)
             self.unsure = not kept and (restarted or bool(self.own(hold=True)))
         return {key: kept[key] for key in found if key in kept}
+
+    # #1071
+    def comes_held(self, again, shared):
+        after = frozenset()
+        with self.page(hold=True) as page:
+            found = again(page, self.own(hold=True))
+            if not found and not left_since_mark(page):
+                after = _watched(page)
+        kept, restarted = self.repeats(found, again, shared)
+        changing = _may_hide(after | self.own(hold=True))
+        self.unsure = not kept and (self.unsure or restarted or changing)
+        return kept
 
     def tabs(self):
         # Playwright reports a tab once its first response loads, Chromium as it opens:
@@ -3470,24 +3486,25 @@ def _lost_panels(page, button, shown, skip=frozenset()):
     return lost
 
 
-def _lost_either_way(page, button, shown, skip=frozenset()):
-    if not shown:
+def _lost_pressing_twice(page, button, shown, skip=frozenset()):
+    if not elements(page, PANELS_JS, shown) and drawn(page, button):
         page.evaluate("() => { __st.snapTexts(); __st.mark(); }")
-        pointer.click(page, button)
+        try:
+            pointer.click(page, button)
+        except pointer.PointerError as exc:
+            expected(exc, "the first press covered the button, so nothing to judge")
+            return {}
         shown = elements(page, "() => __st.revealed()")
     return _lost_panels(page, button, shown, skip)
 
 
-# #1071
-def _lost_on_held(run, i, steps):
+def _lost_again(run, i, steps):
     def again(fresh, own):
-        after = functools.partial(_lost_either_way, skip=own)
+        after = functools.partial(_lost_pressing_twice, skip=own)
         done = tried(run, fresh, i, after=after, **steps)
         return done[2] if done else {}
 
-    with run.page(hold=True) as held:
-        found = again(held, run.own(hold=True))
-    return run.repeats(found, again, _same_panel)
+    return again
 
 
 def check_expanded(run, line, ans):
@@ -3538,19 +3555,12 @@ def check_expanded(run, line, ans):
             return p.evaluate("() => __st.snapTexts()")
 
         steps = {"keep": PLAIN_BUTTON, "before": snap}
-        for i, _, at, lost in trial(run, page, after=_lost_panels, **steps):
-
-            def again(fresh, own, i=i):
-                after = functools.partial(_lost_panels, skip=own)
-                done = tried(run, fresh, i, after=after, **steps)
-                return done[2] if done else {}
-
+        for i, _, at, lost in trial(run, page, after=_lost_pressing_twice, **steps):
+            again = _lost_again(run, i, steps)
             kept = run.comes_again(lost, again, _same_panel)
-            unsure = run.unsure
             if not kept and run.own():
-                kept, restarted = _lost_on_held(run, i, steps)
-                unsure = not kept and (unsure or restarted or bool(run.own(hold=True)))
-            if unsure:
+                kept = run.comes_held(again, _same_panel)
+            if run.unsure:
                 ans.unjudged(line, at, OWN)
             if "hidden" in kept:
                 ans.miss(

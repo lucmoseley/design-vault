@@ -1087,7 +1087,7 @@ LATE_MS = 60  # guess, #1069
 POLL_MS = 20  # guess, #1070
 REVERT_MS = 1200  # guess, #1070
 LEAVE_AFTER_MS = 1000  # guess, #1070
-FAST_PANEL_MS = 900  # measured: passed silently, #1071
+FAST_PANEL_MS = 900  # measured: a 900 ms timer shuts it before the 1046 ms read, #1071
 UNQUIET_MS = 400  # guess, #1073
 LINGER_MS = 600  # guess, #1073
 LATER = {
@@ -1165,11 +1165,41 @@ class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
         f = self.found(source, "vault.expanded-state")
         self.assertEqual(f["answer"], "fail", f)
 
-    def test_a_silent_button_on_a_page_no_hold_stops_is_not_judged_1071(self):
-        f = self.found(QUOTE % (WORKER, ""), "vault.expanded-state")
-        self.assertEqual(
-            [u["where"] for u in f["unjudged"]], ['button#b "Next quote"'], f
+    def test_a_panel_standing_open_on_a_still_page_fails_1071(self):
+        source = (PANEL % "").replace("<div id=p hidden>", "<div id=p>")
+        f = self.found(source, "vault.expanded-state")
+        self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_status_line_does_not_stop_the_second_press_1071(self):
+        source = (PANEL % "").replace("<div id=p hidden>", "<div id=p>")
+        source = source.replace(
+            "b.onclick=step",
+            "const o=document.createElement('p');o.role='status';document.body.append(o);"
+            "b.onclick=()=>{step();o.textContent=p.hidden?'Guides hidden':'Guides shown'}",
         )
+        f = self.found(source, "vault.expanded-state")
+        self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_panel_whose_press_starts_its_timer_again_is_not_judged_1071(self):
+        restart = (
+            "let h=setInterval(step,%d);addEventListener('click',()=>"
+            "{clearInterval(h);step();h=setInterval(step,%d)})" % (SWAP_MS, SWAP_MS)
+        )
+        source = (PANEL % restart).replace(";b.onclick=step", "")
+        f = self.found(source, "vault.expanded-state")
+        self.assertEqual([u["where"] for u in f["unjudged"]], ['button#b "Guides"'], f)
+
+    def test_a_silent_button_beside_a_worker_is_judged_by_what_may_hide_1071(self):
+        marking = QUOTE.replace(
+            "q.textContent='Quote '+ ++k", "q.classList.toggle('on')"
+        )
+        for name, source, unjudged in (
+            ("text", QUOTE % (WORKER, ""), []),
+            ("attribute", marking % (WORKER, ""), ['button#b "Next quote"']),
+        ):
+            with self.subTest(name):
+                f = self.found(source, "vault.expanded-state")
+                self.assertEqual([u["where"] for u in f["unjudged"]], unjudged, f)
 
     def test_a_worker_s_changes_leave_it_not_judged(self):
         for record, fault in FAULTS.items():
