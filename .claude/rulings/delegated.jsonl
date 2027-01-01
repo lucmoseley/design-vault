@@ -221,3 +221,4 @@
 {"id":"R1051-1","issue":1051,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1051#issuecomment-8288371285","governs":[".claude/workflow-core.json"],"supersedes":["R814-2"]}
 {"id":"R1098-1","issue":1098,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1098#issuecomment-8289754367","governs":[]}
 {"id":"R1095-1","issue":1095,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1095#issuecomment-8289868194","governs":["plugin/skills/design-round/scripts/stepped.py"]}
+{"id":"R1096-1","issue":1096,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1096#issuecomment-8291704836","governs":["plugin/skills/design-round/scripts/check-flow.py"],"supersedes":["R1031-3"]}

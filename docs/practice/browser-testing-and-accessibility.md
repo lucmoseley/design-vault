@@ -73,6 +73,8 @@ Researched: 2026-11-13
 
 - Play motion on Chromium's virtual time, so the page's clock moves only when a frame is granted: pause the policy before the load, navigate with `wait_until="commit"`, and for each frame send `Emulation.setVirtualTimePolicy` with a budget of one frame, wait for `virtualTimeBudgetExpired`, then `HeadlessExperimental.beginFrame`. Chromium's `headless/test/data/protocol/helpers/virtual-time-controller.js` and the DevTools Protocol's `HeadlessExperimental.pdl`, read on `main` 2027-01-01 (#1092) [vendor code]. `stepped.py` owns it.
 - The launch flags act on the whole browser and nothing draws until a frame is granted: a stepped page takes its own browser (measured, #1095).
+- On a stepped page, brace a `scrollTo` handed to `evaluate`: the promise it returns settles only at a frame (measured, #1096).
+- Take a picture with `beginFrame`'s `screenshot`; an animated GIF steps with it, a video plays on the media clock and does not (measured, #1096).
 - `scrollTo` returns a promise that resolves once a frame is drawn, so an `evaluate` that returns it waits for ever; put the call in a braced body (Chromium 161 under Playwright 1.66.1, measured, #1095).
 - A fetch that never ends (server-sent events, a long poll) holds `pauseIfNetworkFetchesPending` for ever; `advance` plays on past it, and each frame then takes at least its own length in real time, or the page runs ahead of the network. A script that waits inside one frame for `performance.now()` to move never returns, and `Runtime.evaluate` unanswered tells it from the fetch (measured, #1095).
 - Playwright's `page.clock` is no substitute: see Driving a page into its states.

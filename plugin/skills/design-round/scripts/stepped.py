@@ -53,17 +53,25 @@ class Stepped:
             self.frame()
             played += FRAME_MS
 
+    def frames_in(self, ms):
+        return math.ceil(ms / FRAME_MS - pace.FRAME_SLACK)
+
     def play(self, ms):
-        for _ in range(math.ceil(ms / FRAME_MS - pace.FRAME_SLACK)):
+        for _ in range(self.frames_in(ms)):
             self.frame()
 
     def frame(self):
         self.frames += 1
-        self.cdp._sync(self._frame())
+        self.cdp._sync(self._frame({}))
+
+    def picture(self):
+        self.frames += 1
+        drawn = self.cdp._sync(self._frame({"screenshot": {"format": "png"}}))
+        return drawn.get("screenshotData")
 
     # The order of Chromium's own test helper, headless/test/data/protocol/helpers/virtual-time-controller.js:
     # https://chromium.googlesource.com/chromium/src/+/main/headless/test/data/protocol/helpers/virtual-time-controller.js
-    async def _frame(self):
+    async def _frame(self, asked):
         session = self.cdp._impl_obj
         spent = asyncio.get_running_loop().create_future()
 
@@ -87,11 +95,12 @@ class Stepped:
             await spent
             if self.policy == "advance":
                 await asyncio.sleep(began + FRAME_MS / 1000 - loop.time())
-            await send(
+            return await send(
                 "HeadlessExperimental.beginFrame",
                 {
                     "frameTimeTicks": self.base + self.frames * FRAME_MS,
                     "interval": FRAME_MS,
+                    **asked,
                 },
             )
 
@@ -112,7 +121,7 @@ class Stepped:
                 done, _ = await asyncio.wait({task}, timeout=FETCH_WAIT_S)
                 if not done:
                     raise runner.HungCallError(STUCK)
-            task.result()
+            return task.result()
         finally:
             task.cancel()
             session.remove_listener("Emulation.virtualTimeBudgetExpired", expired)
