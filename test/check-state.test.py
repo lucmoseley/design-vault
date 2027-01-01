@@ -1232,20 +1232,26 @@ LEAVES_ON_SECOND = """<!doctype html><title>Leaves</title>
 b.onclick=()=>{p.hidden=!p.hidden}</script>"""
 
 
-BESIDE_A_QUOTE = """<!doctype html><title>Saved</title>
+BESIDE_A_QUOTE = (
+    """<!doctype html><title>Saved</title>
 <style>body{background:#fff;color:#000}#s{background:#111;color:#fff}</style>
 <button type=button id=b>Save</button><p role=status id=s></p>
 <div aria-live=polite id=q><p>Quote 0</p></div>
 <script>let k=0;b.onclick=()=>{s.textContent='Saved'};
-setInterval(()=>{q.innerHTML='%%s'.replace('N',++k)},%d)</script>""" % SWAP_MS
+setInterval(()=>{q.innerHTML='%%s'.replace('N',++k)},%d)</script>"""
+    % SWAP_MS
+)
 QUOTED = "<p>Quote N</p>"
 LINKED = "<p><a href=#q>Quote N</a></p>"
-TIPPED = """<!doctype html><title>Tip</title>
+TIPPED = (
+    """<!doctype html><title>Tip</title>
 <style>body{background:#fff;color:#000}</style>
 <button type=button id=b aria-describedby=t>Fees</button>
 <div aria-live=polite id=q><p role=tooltip id=t>Quote 0</p></div>
 <script>let k=0;b.onmouseenter=()=>{};
-setInterval(()=>{q.innerHTML='<p role=tooltip id=t>Quote '+ ++k+'</p>'},%d)</script>""" % SWAP_MS
+setInterval(()=>{q.innerHTML='<p role=tooltip id=t>Quote '+ ++k+'</p>'},%d)</script>"""
+    % SWAP_MS
+)
 
 
 class AToastBesideASwappingQuote(OwnChangesRun):  # #1073
@@ -1280,9 +1286,7 @@ class AToastBesideASwappingQuote(OwnChangesRun):  # #1073
 
     def test_a_toast_of_the_pages_own_lightness_still_fails(self):
         f = self.judged(f"{OWN_FAULTS.as_uri()}#swap", "vault.inverse-surface")
-        self.assertEqual(
-            {m["where"].split()[0] for m in f["misses"]}, {"p#saved"}, f
-        )
+        self.assertEqual({m["where"].split()[0] for m in f["misses"]}, {"p#saved"}, f)
 
 
 class AChangeBesideALateBanner(OwnChangesRun):  # #1067
