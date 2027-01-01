@@ -10,6 +10,10 @@ USAGE
 The page is a URL or a local HTML file. It is loaded afresh at phone and
 desktop width, as check-markup.py loads it.
 
+A page that watches its scrolling is scrolled through first, as
+scroll-reveal.py does. Text still not drawn or still moving is listed, with its
+load, under "text not judged".
+
 THE TABLE, by default check-dom.table beside this script, holds probe.py's
 lines (its docstring gives their form) in blocks. A block runs from its
 header to the next header or `end`; lines before any header run on the page
@@ -288,14 +292,15 @@ page has none of: it selects nothing, so a count of it is 0 and a line on its
 attributes finds nothing to judge.
 
 Each record id's finding is fail where any line misses in any block, else
-not judged where any could not be compared, else pass, else no match. Each
-miss names its block and width. DIR/dom.json holds every finding; an earlier
+not judged where any could not be compared, else pass, else no match. A record
+that would pass is not judged where a load it has lines on left text unread.
+Each miss names its block and width. DIR/dom.json holds every finding; an earlier
 run's is deleted.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments, the table or a
 selector is wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 a page did not
 render in time / 5 the browser refused the page / 6 a web face a page uses never
-loaded / 7 a call hung that would never return. Exits 0, 1 and 6 print on stdout;
+loaded, or a page that watches its scrolling never ends / 7 a call hung that would never return. Exits 0, 1 and 6 print on stdout;
 the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
@@ -2038,7 +2043,7 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                     reveal.through(page)
                 else:
                     reveal.load_revealed(page, target, width, conditions.HEIGHTS)
-                unread += [(*t, width) for t in reveal.unread_texts(page)]
+                unread += [(load, *t, width) for t in reveal.unread_texts(page)]
                 stamp(page, parts, icon_sizes(blocks))
                 if load == PAGE:
                     stamp_head(page, served)
@@ -2064,8 +2069,8 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
     ):
         for width, held in got.items():
             read[width].update(held)
-        for subject, why, width in missed:
-            unread[subject, why].add(width)
+        for load, subject, why, width in missed:
+            unread[load, subject, why].add(width)
     swept = []
     for width in dict.fromkeys((*WIDTHS, *read)):
         results = []
@@ -2090,11 +2095,15 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                 probe.Result(block_line(block, r.rule), r.subjects) for r in got
             ]
         swept.append((width, results))
-    listed = [
-        {"subject": subject, "why": why, "widths": sorted(widths)}
-        for (subject, why), widths in sorted(unread.items())
-    ]
-    return swept, listed
+    return swept, reveal.listed(unread, ("load", "subject", "why"))
+
+
+def downgrade(found, blocks, unread):
+    missed = {u["load"] for u in unread}
+    for f in found:
+        loads = {b.load for b in blocks if f["id"] in {r.id for r in b.rules}}
+        if f["answer"] == "pass" and loads & missed:
+            f["answer"] = "not judged"
 
 
 def load_turned(page, url, view):
@@ -2169,17 +2178,14 @@ def report(url, found, unread):
     lines = [f"check-dom: {url}"]
     for f in found:
         lines.append(f"{f['id']}: {f['answer']}")
+        if f["answer"] == "not judged" and not f["unjudged"]:
+            lines.append("  not judged: text on its load went unread, listed below")
         for bucket, title in (("misses", "miss"), ("unjudged", "not judged")):
             for held in f[bucket]:
                 lines.append(
                     f"  {title}, {_widths(held)}: {held['line']}: {held['subject']} {probe.shown(held['value'])}: {held['why']}"
                 )
-    if unread:
-        lines.append("text not judged:")
-        lines.extend(
-            f"  {u['subject']}: {u['why']} (at {', '.join(map(str, u['widths']))} px)"
-            for u in unread
-        )
+    lines += reveal.listed_lines(unread)
     return "\n".join(lines)
 
 
@@ -2250,10 +2256,7 @@ def main(argv):
     swept, unread = got
     rules = [r for _, results in swept[:1] for r in (x.rule for x in results)]
     found = probe.findings(rules, swept)
-    if unread:
-        for f in found:
-            if f["answer"] != "fail":
-                f["answer"] = "not judged"
+    downgrade(found, at.blocks, unread)
     answers_file.write(
         json_path,
         at.url,

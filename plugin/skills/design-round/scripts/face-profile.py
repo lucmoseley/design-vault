@@ -43,7 +43,7 @@ profile(page).
 EXITS 0 the profile is written / 2 the arguments are wrong / 3 Playwright or its
 browser is missing / 4 the page did not render in time / 5 the browser refused
 the page / 6 the page draws no text at any width, or a web face it uses never
-loaded / 7 a call hung that would never
+loaded, or a page that watches its scrolling never ends / 7 a call hung that would never
 return. Exits 0 and 6 print on stdout; the rest on stderr.
 """
 
@@ -494,13 +494,9 @@ def run(at):
                     page.wait_for_selector(at.wait, timeout=at.timeout)
                 reveal.settle_revealed(page)
                 for missed in reveal.unread_texts(page):
-                    unread.setdefault(tuple(missed), []).append(w)
+                    unread.setdefault(tuple(missed), set()).add(w)
                 found[w] = profile(page)
-    listed = [
-        {"subject": subject, "why": why, "widths": widths}
-        for (subject, why), widths in unread.items()
-    ]
-    return found, listed
+    return found, reveal.listed(unread)
 
 
 def main(argv):
@@ -534,12 +530,7 @@ def main(argv):
             f"{w}px: {len(faces)} setting(s)" if faces else f"{w}px: no text drawn"
         )
         lines += [describe(f) for f in faces]
-    if unread:
-        lines.append("text not judged:")
-        lines.extend(
-            f"  {u['subject']}: {u['why']} (at {', '.join(map(str, u['widths']))} px)"
-            for u in unread
-        )
+    lines += reveal.listed_lines(unread)
     lines.append(f"written: {path}")
     print("\n".join(lines))
     return 0 if any(found.values()) else 6

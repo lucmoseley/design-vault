@@ -796,11 +796,10 @@ class Schemes:
                 out.append((key, read(page, key)))
             return out
 
-        late = []
-        passes, unread = details.read_each_scoped(page, reveal.revealing(panels, late))
+        passes, unread = reveal.read_each_scoped(page, panels)
         found.update(pair for one in passes for pair in one)
         for judged in self.out.values():
-            judged.unmeasured.extend(unread + late)
+            judged.unmeasured.extend(unread)
         return found, names
 
     def _paired(self, base, other):

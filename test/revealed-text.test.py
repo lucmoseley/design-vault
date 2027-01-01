@@ -1,8 +1,10 @@
+import http.server
 import json
 import os
 import pathlib
 import sys
 import tempfile
+import threading
 import unittest
 
 HERE = os.path.dirname(__file__)
@@ -53,12 +55,52 @@ class RevealedText(unittest.TestCase):  # #1034
             found = json.loads(pathlib.Path(folder, answers).read_text("utf8"))
         return r.stdout, found
 
-    def dom(self, code, on_seen):
+    def dom_served(self, on_seen, missing):
+        class Site(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                home = self.path == "/"
+                body = "<!doctype html><title>Home</title><h1>Home</h1>"
+                self.send_response(200 if home else 404)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.end_headers()
+                self.wfile.write((body if home else page(on_seen)).encode())
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with tempfile.TemporaryDirectory() as folder:
+            table = pathlib.Path(folder, "t.table")
+            table.write_text(
+                "vault.title | css:h1 | count | >= 1\n"
+                f"on missing page\nvault.lost | css:{missing} | count | >= 1\nend\n",
+                encoding="utf8",
+            )
+            r = child.run(
+                [
+                    sys.executable,
+                    os.path.join(SCRIPTS, "check-dom.py"),
+                    f"http://127.0.0.1:{server.server_port}/",
+                    "--out",
+                    folder,
+                    "--table",
+                    str(table),
+                ],
+                timeout=RUN_S,
+            )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            found = json.loads(pathlib.Path(folder, "dom.json").read_text("utf8"))
+        return r.stdout, found
+
+    def dom(self, code, on_seen, lines=""):
         with tempfile.TemporaryDirectory() as folder:
             table = pathlib.Path(folder, "t.table")
             table.write_text(
                 "vault.late | css:p#late | count | >= 1\n"
-                "vault.title | css:h1 | count | >= 1\n",
+                "vault.title | css:h1 | count | >= 1\n" + lines,
                 encoding="utf8",
             )
             return self.checked(
@@ -133,6 +175,7 @@ class RevealedText(unittest.TestCase):  # #1034
         self.assertNotIn("pass", found["records"]["answers"].values(), out)
         self.assertIn("text not judged", out)
 
+    # #1052
     def test_dom_judges_a_revealed_section(self):
         out, found = self.dom(0, ONCE)
         self.assertEqual(found["answers"]["vault.late"], "pass", out)
@@ -143,6 +186,24 @@ class RevealedText(unittest.TestCase):  # #1034
         self.assertEqual(set(found["answers"].values()), {"not judged"}, out)
         self.assertIn("p#late", found["text_not_judged"][0]["subject"])
         self.assertRegex(out, r"text not judged:\n  .*p#late")
+
+    def test_dom_judges_a_revealed_section_on_a_turned_page(self):
+        lines = "under orientation\nvault.turned | css:p#late | count | >= 1\nend\n"
+        out, found = self.dom(0, ONCE, lines)
+        self.assertEqual(found["answers"]["vault.turned"], "pass", out)
+
+    def test_dom_judges_a_revealed_section_on_the_missing_page(self):
+        out, found = self.dom_served(ONCE, "p#late")
+        self.assertEqual(found["answers"]["vault.lost"], "pass", out)
+
+    def test_dom_keeps_a_record_whose_load_left_no_text_unread(self):
+        out, found = self.dom_served(WHILE_SEEN, "h1")
+        self.assertEqual(
+            found["answers"],
+            {"vault.title": "pass", "vault.lost": "not judged"},
+            out,
+        )
+        self.assertEqual(found["text_not_judged"][0]["load"], "on missing page")
 
     def faces(self, on_seen):
         return self.checked("face-profile.py", "face-profile.json", 0, on_seen)
@@ -171,6 +232,7 @@ class RevealedText(unittest.TestCase):  # #1034
             with self.subTest(flags):
                 out = self.access(6, WHILE_SEEN, *flags, answers=answers, shut=True)
                 self.assertRegex(out, r"cannot measure, .*p#late.*not judged")
+                self.assertNotRegex(out, r"desktop, desktop|phone, phone")
 
 
 if __name__ == "__main__":
