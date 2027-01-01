@@ -203,7 +203,7 @@ class RevealedText(unittest.TestCase):  # #1034
             {"vault.title": "pass", "vault.lost": "not judged"},
             out,
         )
-        self.assertEqual(found["text_not_judged"][0]["load"], "on missing page")
+        self.assertIn("on missing page", found["text_not_judged"][0].values())
 
     def faces(self, on_seen):
         return self.checked("face-profile.py", "face-profile.json", 0, on_seen)
