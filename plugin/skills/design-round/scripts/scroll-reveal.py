@@ -112,10 +112,12 @@ WATCH_JS = r"""
     else held.outlasting = true;
   };
   const timed = (run, period, isPoll) => {
-    if (!held.passing) held.firstRuns.push(clockNow() + period);
+    const first = { due: clockNow() + period, ran: false };
+    if (!held.passing) held.firstRuns.push(first);
     if (typeof run !== 'function') return run;
     const idle = !ofTheScroll();
     return function (...given) {
+      first.ran = true;
       const own = turn = { idle, read: false, setAgain: false };
       try { return run.apply(this, given); } finally {
         turn = null;
@@ -174,8 +176,14 @@ WATCHED_JS = (
   if (held.watched) return true;
   const now = performance.now();
   const last = now + (neverDrawn(new Set()).some(inFlow) ? waitMost : pollMost);
-  const until = Math.max(now, ...held.firstRuns.filter((at) => at <= last));
-  if (until > now) await held.wait(until - now + timerLate);
+  let asked = 0;
+  while (!held.watched) {
+    const pending = held.firstRuns.slice(asked).filter(({ due, ran }) => !ran && due <= last).map(({ due }) => due);
+    if (!pending.length) break;
+    asked = held.firstRuns.length;
+    const from = performance.now();
+    await held.wait(Math.max(from, ...pending) - from + timerLate);
+  }
   return held.watched;
 }
 """

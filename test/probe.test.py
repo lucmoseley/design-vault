@@ -1888,6 +1888,11 @@ for (const el of document.querySelectorAll('.late')) late.observe(el);
 """
 ONCE_JS = OBSERVED_JS % "if (s.isIntersecting) s.target.classList.add('in');"
 WHILE_SEEN_JS = OBSERVED_JS % "s.target.classList.toggle('in', s.isIntersecting);"
+SHOW_JS = (
+    "const show = () => { for (const el of document.querySelectorAll('.late'))"
+    " if (el.getBoundingClientRect().top < innerHeight) el.classList.add('in'); };"
+)
+PAST_DUE_MS = 150  # measured 150: 0 of 5 loads scrolled on the due-time wait #1102
 UNSEEN_CSS = ".late { visibility: hidden } .late.in { visibility: visible }"
 EVERY_P = "A | css:p | style:display | = block"
 ALL_PASS = {"p#top": "pass", "p#p1": "pass", "p#p2": "pass", "p#p3": "pass"}
@@ -1940,9 +1945,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                     ALL_PASS,
                     revealing(
                         SECTIONS,
-                        "const show = () => { for (const el of document.querySelectorAll('.late'))"
-                        " if (el.getBoundingClientRect().top < innerHeight) el.classList.add('in'); };"
-                        + listen,
+                        SHOW_JS + listen,
                     ),
                 )
 
@@ -1993,11 +1996,33 @@ class ScrollReveals(unittest.TestCase):  # #929
             ALL_PASS,
             revealing(
                 SECTIONS,
-                "const poll = () => { for (const el of document.querySelectorAll('.late'))"
-                " if (el.getBoundingClientRect().top < innerHeight) el.classList.add('in');"
-                " setTimeout(poll, 100); }; poll();",
+                SHOW_JS
+                + "const poll = () => { show(); setTimeout(poll, 100); }; poll();",
             ),
         )
+
+    def test_a_poll_already_late_when_the_page_is_asked_about_is_waited_for_1102(self):
+        for (name, start), busy in itertools.product(
+            {
+                "an interval": "setInterval(show, 90)",
+                "a chain": "setTimeout(function poll() { show(); setTimeout(poll, 100); }, 100)",
+                "a poll a timer starts": "setTimeout(() => setInterval(show, 90), 0)",
+            }.items(),
+            (0, PAST_DUE_MS),
+        ):
+            asked = (
+                "async (args) => { window.startPoll();"
+                f" const end = performance.now() + {busy}; while (performance.now() < end);"
+                f" return ({probe.reveal.WATCHED_JS})(args); }}"
+            )
+            with (
+                self.subTest(name, busy=busy),
+                unittest.mock.patch.object(probe.reveal, "WATCHED_JS", asked),
+            ):
+                self.every_width(
+                    ALL_PASS,
+                    revealing(SECTIONS, f"{SHOW_JS}window.startPoll = () => {start};"),
+                )
 
     def test_a_section_a_timer_over_a_second_reveals_is_judged(self):
         self.every_width(
