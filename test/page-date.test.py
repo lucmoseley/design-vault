@@ -1,6 +1,8 @@
+import functools
 import http.server
 import os
 import pathlib
+import re
 import sys
 import tempfile
 import typing
@@ -98,28 +100,26 @@ def run(name, url, folder, *more):
 
 
 class PageDate(unittest.TestCase):
-    def assert_dated(self, *names):
-        for name in names:
-            with (
-                self.subTest(name),
-                tempfile.TemporaryDirectory() as folder,
-                localhost.served(Site) as url,
-            ):
-                Site.days.clear()
-                r = run(name, url + "/", pathlib.Path(folder), "--date", DAY)
-                said = r.stdout + r.stderr
-                self.assertIn(r.returncode, (0, 1, 6), said)
-                self.assertRegex(said, rf"(?m)^ *shown on {DAY}; --date {DAY} shows")
-                self.assertEqual(set(Site.days), {"2027-1-20"}, said)
+    def assert_dated(self, name):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            localhost.served(Site) as url,
+        ):
+            Site.days.clear()
+            r = run(name, url + "/", pathlib.Path(folder), "--date", DAY)
+            said = r.stdout + r.stderr
+            self.assertIn(r.returncode, (0, 1, 6), said)
+            self.assertRegex(said, rf"(?m)^ *shown on {DAY}; --date {DAY} shows")
+            self.assertEqual(set(Site.days), {"2027-1-20"}, said)
 
-    def test_every_page_the_state_check_opens_is_on_the_date_given_928(self):
-        self.assert_dated(STATE)
 
-    def test_every_page_the_flow_records_open_is_on_the_date_given_928(self):
-        self.assert_dated(FLOW_RECORDS)
-
-    def test_every_page_each_other_script_opens_is_on_the_date_given_928(self):
-        self.assert_dated(*(name for name in RUNS if name not in (STATE, FLOW_RECORDS)))
+for each in RUNS:
+    slug = re.sub(r"\W+", "_", each)
+    setattr(
+        PageDate,
+        f"test_every_page_{slug}_opens_is_on_the_date_given_928",
+        functools.partialmethod(PageDate.assert_dated, each),
+    )
 
 
 if __name__ == "__main__":
