@@ -84,6 +84,7 @@ python3 test/check-state.test.py	images chromium
 python3 test/check-state-controls.test.py	images chromium
 python3 test/check-state-leaving.test.py	images chromium
 python3 test/check-state-own-changes.test.py	images chromium
+python3 test/check-state-part-changes.test.py	images chromium
 python3 test/check-text.test.py	chromium
 python3 test/load-timeout.test.py	images chromium
 python3 test/drive-pointer.test.py	chromium
