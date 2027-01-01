@@ -44,6 +44,13 @@ meet(started, "started")
 note()
 hold_mb = int(sys.argv[5]) if len(sys.argv) > 5 else 0
 held = b"\\x01" * (hold_mb * 1024 * 1024)
+if hold_mb:
+    # the runner's sampler keeps its highest reading beside the log this suite's stdout goes to
+    peak = os.readlink("/proc/self/fd/1") + ".mb"
+    end = time.monotonic() + limit
+    while time.monotonic() < end and not (os.path.exists(peak) and int(open(peak).read()) >= hold_mb):
+        # guess #604
+        time.sleep(0.02)
 open(os.path.join(noted, name), "w").close()
 meet(noted, "noted")
 if os.environ.get("LANE_KID"):
@@ -401,9 +408,8 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     fs.mkdirSync(kept, { recursive: true });
     const wrap = path.join(d, "wrap.sh");
     fs.writeFileSync(wrap, '"$@"\n');
-    // a 10 s hold, past a sample slowed by a loaded runner: guess, #1051
-    const green = `sh ${wrap} python3 ${FAKE} ${d} green 0 10 200`;
-    const red = `python3 ${FAKE} ${d} red 1 3 200`;
+    const green = `sh ${wrap} python3 ${FAKE} ${d} green 0 0 200`;
+    const red = `python3 ${FAKE} ${d} red 1 0 200`;
     const lighter = `python3 ${FAKE} ${d} lighter 0 0.1`;
     fs.writeFileSync(`${keptFile(kept, red)}.mb`, "77\n");
     fs.writeFileSync(`${keptFile(kept, lighter)}.mb`, "9999\n");
