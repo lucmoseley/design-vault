@@ -194,8 +194,6 @@ Every constant below was set by a building agent. None had a founder ruling of i
 | `STEP_HOLD = 1.5`, `STEP_HOLD_FRAMES = 3`, `STEP_FLOOR = 0.2` | `check-flow.py:119-121` | guards that keep smooth easings, bounces and landings from flagging | Measured: #69's sweep of 24 easings and 9 landings at 30, 60, 120 fps. Still to measure: the false flags and misses on real round pages. |
 | `TURN_FRAMES = 2` | `check-flow.py:127` | a reversal inside a frame read as still | Measured: #151's grid, 2,640 runs. A frame-quantisation artefact, not a perception threshold. |
 | `REWRITE_FRAMES = 5`, `REWRITE_SPAN_MS = 250` | `check-flow.py:134-135` | detects script-driven motion | The count of setup writes that real framework pages make (React, GSAP, a storyboard's class changes). |
-| `DROPPED_FRAMES = 2`, `BROWSER_FRAME_MS = 1000/60` | `check-flow.py:140-141` | when a gap in frames fakes a jolt | Sourced in part: headless Chromium draws at 60 Hz. The rest: the gap lengths a loaded machine leaves (#126). |
-| `ATTEMPTS = 3` | `check-flow.py:144` | reloads before a stretch is "not measured" | The success rate per attempt under load. |
 | `PALETTE`, chart sizes | `check-flow.py:833`, `:842` | the critic's speed chart | None needed; it is the chart, not the candidate. |
 | `FINISH_ROUNDS = 20` | `check-frames.py:83` | how many end chains `last` finishes | The deepest finish-event chain on real candidates. |
 | `--margin` default 2 px | `check-frames.py:575` | CSS px compared around the asset's box | The widest legitimate difference outside the box (anti-aliasing bleed, a filter or shadow) on real hand-offs. |

@@ -72,6 +72,8 @@ DRAW_LATE_FACES_JS = """
     if (document.fonts.status === 'loading') nextFrame(draw);
   };
   document.fonts.addEventListener('loading', draw);
+  document.addEventListener('load', draw, true);
+  document.addEventListener('DOMContentLoaded', draw);
 })();
 """
 

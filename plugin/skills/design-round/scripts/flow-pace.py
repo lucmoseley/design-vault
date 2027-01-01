@@ -12,7 +12,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
-from fail_open import expected  # noqa: E402
 
 runner = siblings.load(HERE, "runner.py")
 
@@ -41,8 +40,6 @@ STEP_HOLD = 1.3  # guess, #196
 STEP_FAST_HOLD = 1.5  # guess, #196
 STEP_FLOOR = 0.2  # guess, #196
 TURN_FRAMES = 2  # guess, #151
-DROPPED_FRAMES = 2  # guess, #126
-BROWSER_FRAME_MS = 1000 / 60
 NUMBER = re.compile(r"(?<![A-Za-z_])[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 PATH_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
 PATH_COMMAND = re.compile(r"[MmZzLlHhVvCcSsQqTtAa]")
@@ -113,31 +110,6 @@ def morph_at(points, t):
     return [x + (y - x) * k for x, y in zip(a, b, strict=True)]
 
 
-def is_dropped_gap(gap, frame):
-    # guess, #126
-    return gap > (DROPPED_FRAMES + 0.5) * frame
-
-
-def dropped_frames(writes):
-    gaps = [w["ms"] - w["prev_ms"] for w in writes if w["prev_ms"] is not None]
-    try:
-        points = morph_points(writes)
-    except ValueError as exc:
-        expected(exc, "no dropped frames")
-        return []
-    if not gaps:
-        return []
-    frame = min(statistics.median(gaps), BROWSER_FRAME_MS)
-    out = []
-    for (ta, a), (tb, b) in itertools.pairwise(points):
-        if a != b and is_dropped_gap(tb - ta, frame):
-            if out and out[-1][1] == ta:
-                out[-1] = (out[-1][0], tb)
-            else:
-                out.append((ta, tb))
-    return out
-
-
 def add_morphs(sample):
     by_label = {e["label"]: e for e in sample["elements"]}
     for m in sample["morphs"]:
@@ -167,7 +139,6 @@ def add_morphs(sample):
         )
         el.setdefault("times", {})["d"] = own
         el["channels"]["d"] = [morph_at(points, t) for t in own]
-        el.setdefault("dropped", {})["d"] = dropped_frames(m["writes"])
 
 
 def numbers(prop, value):
@@ -392,11 +363,6 @@ def analyse(sample, pause_ms=PAUSE_MS, jolt_ratio=None, view_cm=VIEW_CM, *, fps=
             if name in PX_CHANNELS:
                 floor = min(floor, still_px(view_cm))
             moving = [v > floor for v in r]
-            stretches = el.get("dropped", {}).get(name, [])
-            unknown = [
-                any(ta < b and tb > a for a, b in stretches)
-                for ta, tb in itertools.pairwise(times)
-            ]
             # #150
             turns = {}
             for (_, e), (s, _) in itertools.pairwise(runs(moving)):
@@ -410,14 +376,11 @@ def analyse(sample, pause_ms=PAUSE_MS, jolt_ratio=None, view_cm=VIEW_CM, *, fps=
                 "rates": r,
                 "peak": peak,
                 "moving": moving,
-                "unknown": unknown,
                 "turns": turns,
             }
             moved += [(times[s], times[e + 1]) for s, e in runs(moving)]
             for s, e in runs(moving):
                 for i, n, before, after, way in steps_in(r, changes, times, s=s, e=e):
-                    if any(unknown[i - STEP_SIDE_FRAMES : i + n + STEP_SIDE_FRAMES]):
-                        continue
                     # #624
                     found.append(
                         (
@@ -464,7 +427,7 @@ def analyse(sample, pause_ms=PAUSE_MS, jolt_ratio=None, view_cm=VIEW_CM, *, fps=
     for el in elements:
         for name, ch in el["channels"].items():
             times, seen = ch["times"], ch["seen"]
-            r, turns, unknown = ch["rates"], ch["turns"], ch["unknown"]
+            r, turns = ch["rates"], ch["turns"]
             gaps = len(times) - 1
             in_frame = {e for s, e in turns.items() if s - e - 1 <= TURN_FRAMES}
             jolted = set()
@@ -491,8 +454,6 @@ def analyse(sample, pause_ms=PAUSE_MS, jolt_ratio=None, view_cm=VIEW_CM, *, fps=
                 if not (el["loops"] and e == gaps - 1) and e not in in_frame:
                     edges.append(("stops", e, times[e + 1], r[e], False, e + 1))
                 for edge, i, t, gain, turn, rest in edges:
-                    if unknown[i] or (turn and unknown[before]):
-                        continue
                     jolt = line is not None and gain >= line * top
                     moved = r[i] * (times[i + 1] - times[i]) / 1000
                     jump = (

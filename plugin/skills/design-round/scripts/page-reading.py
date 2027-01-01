@@ -62,7 +62,7 @@ COLLECTOR_JS = r"""
   // #368
   const keep = (a) => {
     if (!seen.has(a)) {
-      const rec = { start: null, held: null, ended: false, ran: -Infinity };
+      const rec = { start: null, ended: false, ran: -Infinity };
       seen.set(a, rec);
       a.addEventListener('finish', () => { rec.ended = true; });
       state.lastNew = performance.now();
@@ -70,12 +70,11 @@ COLLECTOR_JS = r"""
     return seen.get(a);
   };
   // #326
-  state.scan = (at) => {
+  state.scan = () => {
     for (const a of document.getAnimations()) {
       const rec = keep(a);
       if (a.playState === 'running') rec.ran = performance.now();
       if (a.startTime !== null) rec.start = a.startTime;
-      else if (at !== undefined && rec.held === null && a.pending && a.playState === 'running') rec.held = at;
     }
   };
   // #359
@@ -93,7 +92,7 @@ COLLECTOR_JS = r"""
     state.prevFrameAt = state.frameAt;
     state.frameAt = now;
     state.frame++;
-    state.scan(now);
+    state.scan();
     afterPaint.port2.postMessage(null);
     if (!state.stopped) raf(collect);
   };

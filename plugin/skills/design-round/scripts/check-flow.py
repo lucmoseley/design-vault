@@ -12,7 +12,10 @@ USAGE
         [--date YYYY-MM-DD] [--timeout MS] [--viewport WxH]
         [--jobs N]
 
-It opens the page in the machine-wide Python Playwright. It lets the page play
+It opens the page in the machine-wide Python Playwright and plays it frame by
+frame on Chromium's virtual time, so its clock moves only when the check draws a
+frame and a busy machine cannot change the answer, unless a request stays open
+past 5 s, when frames follow real time. It lets the page play
 until every animation has finished, every script timer (setTimeout) has fired
 and nothing new has started for --quiet ms since its first frame, then scrolls
 the page through once. Then it pauses every Web Animations API animation the
@@ -45,10 +48,8 @@ IT MEASURES WEB ANIMATIONS API MOTION: `element.animate()`, CSS animations and
 CSS transitions. It also measures a morph, a path whose `d` a script rewrites
 frame by frame: it records the `d` written at each frame while the page plays,
 measures the morph's speed only between the frames the browser drew it in, and
-writes every frame's `d` to DIR/morph.svg for check-curves.js. Where the
-browser drops two or more of a morph's frames in a row, the page is loaded
-again, up to ATTEMPTS times in all, and then the stretch is listed as not
-measured and no jolt, jump or step rests on it. A page that also moves another
+writes every frame's `d` to DIR/morph.svg for check-curves.js. A page that also
+moves another
 way gets no list of findings. It says it cannot measure, and names why: a
 canvas, a video, an embedded document, SVG SMIL, shadow DOM, a scroll-driven
 timeline, an animation played in reverse or seeked by hand from a script, one
@@ -58,7 +59,9 @@ structure changes or whose frame loop never stops, or animations that start, or
 are released, when the page is scrolled, or keep starting. An animated GIF is
 not detected.
 
-Time zero is the page's first frame.
+Time zero is the page's first frame. --quiet, --timeout and script timers count
+the time the page has played. A script that waits for the clock to move inside
+one frame never returns, and the check exits 7.
 
 --records answers the motion rule records instead: each line of
 check-flow.table, or --table FILE, names a record, a check of
@@ -154,7 +157,6 @@ page_reading = siblings.load(HERE, "page-reading.py")
 
 QUIET_MS = 2000  # guess, #141
 POLL_MS = 100  # guess, #182
-ATTEMPTS = 3  # guess, #126
 
 
 STATUS_JS = (
@@ -177,8 +179,7 @@ STATUS_JS = (
   // #469
   const rewriteLogs = [...f.rewrites.values()];
   const looped = rewriteLogs.some(loop);
-  // #812
-  const rewriting = [...rewriteLogs, ...morphLogs].some((log) => {
+  const rewriting = rewriteLogs.some((log) => {
     const [last, prev] = log.slice(-2).reverse();
     return last.frame === f.frame && (!prev || prev.frame === last.frame - 1);
   });
@@ -233,7 +234,7 @@ PREPARE_JS = (
   for (const [a, rec] of f.seen) {
     const start = a.startTime !== null ? a.startTime : rec.start;
     if (start === null || !a.effect) continue;
-    anims.push({ a, start, held: rec.held, rate: a.playbackRate });
+    anims.push({ a, start, rate: a.playbackRate });
   }
   // #72
   const morphs = f.morphing.map((el) => ({ el, writes: f.morphs.get(el).filter((w) => w.frameAt !== null) }));
@@ -277,7 +278,6 @@ PREPARE_JS = (
       }
     }
     x.off = off;
-    x.heldOff = x.held === null ? Infinity : x.held - t0;
   }
   const length = infinite ? null : end - first;
   const SKIP = new Set(['offset', 'computedOffset', 'easing', 'composite']);
@@ -354,7 +354,7 @@ SAMPLE_JS = (
   const { anims, elements } = window.__flow.sampling;
   for (const t of times) {
     // #326
-    for (const x of anims) x.a.currentTime = (t >= x.heldOff ? Math.max(0, t - x.off) : t - x.off) * x.rate;
+    for (const x of anims) x.a.currentTime = (t - x.off) * x.rate;
     for (const e of elements) {
       const push = (n, v) => (e.channels[n] = e.channels[n] || []).push(v);
       if (!e.pseudo) {
@@ -476,10 +476,10 @@ def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def settle(page, at):
+def settle(player, at):
     waited = 0
     while True:
-        s = page.evaluate(STATUS_JS)
+        s = player.page.evaluate(STATUS_JS)
         if pace.settled(s, at.quiet):
             return s
         if waited >= at.timeout and s["firstFrame"] is None:
@@ -505,35 +505,32 @@ def settle(page, at):
                     "so its motion has no end to measure"
                 ]
             )
-        page.wait_for_timeout(POLL_MS)
+        player.play(POLL_MS)
         waited += POLL_MS
 
 
-# #135
-SWEEP_JS = r"""
-async (stops) => {
-  for (const y of stops) {
-    scrollTo({ top: y, behavior: 'instant' });
-    await new Promise((done) => window.__flow.raf(done));
-  }
-}
-"""
-
-
-def sweep(page):
+def sweep(player):
+    page = player.page
     height = page.evaluate("() => document.documentElement.scrollHeight - innerHeight")
     if height <= 0:
         return
     # guess, #501
     step = max(100, height / 40)
     stops = [min(height, step * k) for k in range(1, math.ceil(height / step) + 1)]
-    page.evaluate(SWEEP_JS, stops + stops[-2::-1] + [0])
-    page.wait_for_timeout(300)
+    # #135
+    for y in stops + stops[-2::-1] + [0]:
+        page.evaluate("(y) => { scrollTo({ top: y, behavior: 'instant' }); }", y)
+        player.frame()
+    player.play(300)
 
 
 def measure(at, launch=None):
+    if launch and not set(stepped.ARGS) <= set(launch.args):
+        raise ValueError("a launch given to measure() needs stepped.ARGS")
     with (
-        conditions.chromium(at, launch=launch) as browser,
+        conditions.chromium(
+            at, args=() if launch else stepped.ARGS, launch=launch
+        ) as browser,
         runner.new_context(
             browser,
             viewport=at.viewport_size,
@@ -541,32 +538,36 @@ def measure(at, launch=None):
     ):
         context.set_default_timeout(at.timeout)
         context.add_init_script(page_reading.COLLECTOR_JS)
-        for attempt in range(ATTEMPTS):
-            page = context.new_page()
-            page.goto(at.url, wait_until="load")
-            if at.wait:
-                page.wait_for_selector(at.wait)
-            looped = settle(page, at)["looped"]
-            before = None
-            if not looped:
-                before = page.evaluate("() => window.__flow.markSweep()")
-                sweep(page)
-            reasons = page.evaluate(
-                UNSEEKABLE_JS,
-                {
-                    "before": before,
-                    "shown": page_reading.NAMES_SHOWN,
-                },
+        player = stepped.Stepped(context)
+        page = player.page
+        player.load(at.url, at.timeout)
+        if at.wait:
+            player.until(
+                lambda: page.is_visible(at.wait),
+                at.timeout,
+                f"waiting for {at.wait}",
             )
-            reasons += conditions.failed_faces(page)
-            if reasons:
-                raise runner.UnmeasurableError(reasons)
-            sample = page.evaluate(PREPARE_JS)
-            if attempt == ATTEMPTS - 1 or not any(
-                pace.dropped_frames(m["writes"]) for m in sample["morphs"]
-            ):
-                break
-            page.close()
+        looped = settle(player, at)["looped"]
+        before = None
+        if not looped:
+            before = page.evaluate("() => window.__flow.markSweep()")
+            sweep(player)
+        reasons = page.evaluate(
+            UNSEEKABLE_JS,
+            {
+                "before": before,
+                "shown": page_reading.NAMES_SHOWN,
+            },
+        )
+        player.until(
+            lambda: page.evaluate(conditions.FACES_SETTLED_JS),
+            at.timeout,
+            "its web faces never finished loading",
+        )
+        reasons += conditions.failed_faces(page)
+        if reasons:
+            raise runner.UnmeasurableError(reasons)
+        sample = page.evaluate(PREPARE_JS)
         if sample["anims"] or sample["morphs"]:
             sample["times"] = pace.sample_times(
                 sample["end"],
@@ -650,19 +651,6 @@ def report(at, sample, result, *, svg_path, json_path, morph_path):
         lines.append(
             f"  {st['element']} steps {st['way']} at {st['at']} ms, from {st['from']:.0%} to {st['to']:.0%} of its top speed ({', '.join(st['channels'])})"
         )
-    dropped = [
-        (e["label"], name, a, b)
-        for e in sample["elements"]
-        for name, stretches in e.get("dropped", {}).items()
-        for a, b in stretches
-    ]
-    if dropped:
-        lines.append(
-            f"not measured, where the browser dropped frames on the last of {ATTEMPTS} loads, each of which dropped some; "
-            "a busy machine drops frames, so measure again when it is quieter:"
-        )
-        for label, name, a, b in dropped:
-            lines.append(f"  {label} {a:.0f}–{b:.0f} ms ({name})")
     lines.append(f"chart: {svg_path}  samples: {json_path}")
     if morph_path:
         lines.append(
@@ -680,6 +668,7 @@ motion_access = siblings.load(HERE, "motion-access.py")
 pointer = siblings.load(HERE, "drive-pointer.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
+stepped = siblings.load(HERE, "stepped.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 sheets = siblings.load(HERE, "sheets.py")
 progress = siblings.load(HERE, "progress.py")
