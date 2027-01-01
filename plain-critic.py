@@ -4,7 +4,8 @@
   run     one blind plain critic a candidate, a confined child given its images, the brief and the stand-in list alone,
           on the recall kit's plain prompt; into gate/plain-critic.json
   match   a fresh matcher a candidate, a confined child on another model, groups every critic's findings shuffled with
-          their sources taken off; what only the plain critic found goes into gate/plain-only.json
+          their sources taken off; a second one reads what only the plain critic found against all the vault's findings,
+          and the faults none of them names in full go into gate/plain-only.json
   log     once every plain-only fault has its outcome, one row a candidate into data/plain-critic-log.jsonl; run from a
           worktree of the vault, and refused in its main checkout, which takes no commits
 
@@ -234,9 +235,13 @@ def is_plain(src):
     return src.startswith("plain:")
 
 
-def group_blind(work, rows, model, seed):
+def clear_work(work):
     shutil.rmtree(work, ignore_errors=True)
     (work.parent / f"{work.name}.ids.json").unlink(missing_ok=True)
+
+
+def group_blind(work, rows, model, seed):
+    clear_work(work)
     ids = recall.blind(work, "findings", rows, seed=seed)
     ok = recall.child(
         work,
@@ -255,6 +260,16 @@ def plain_only(groups):
     return [srcs for srcs in groups if srcs and all(is_plain(s) for s in srcs)]
 
 
+def named_in_full(work, faults, findings, seed):
+    clear_work(work)
+    clear_work(recall.known_folder(work))
+    ok, kids = recall.match_child(work, faults, findings, seeds=(seed, seed))
+    if not ok:
+        return None
+    matches = recall.load_json(work / "result.json")["parsed"]["matches"]
+    return {kids[k] for k, levels in matches.items() if "full" in levels.values()}
+
+
 def run_match(folder, told, name):
     plain = read(folder / "gate/plain-critic.json").get(name)
     if plain is None:
@@ -264,15 +279,24 @@ def run_match(folder, told, name):
     if found:
         rows = findings_of(folder, name, found)
         work = child_folder(told, name, "match")
-        groups = group_blind(
-            work, rows, recall.JUDGE_MODEL, f"{told['ticket']} r{told['round']} {name}"
-        )
+        seed = f"{told['ticket']} r{told['round']} {name}"
+        groups = group_blind(work, rows, recall.JUDGE_MODEL, seed)
         if groups is None:
             return None
         tokens = tokens_of(work)
-        for srcs in plain_only(groups):
-            same = [found[int(s.partition(":")[2])] for s in srcs]
-            worst = min(same, key=lambda f: f["severity"])
+        alone = plain_only(groups)
+        vault = [r for r in rows if not is_plain(r["src"])]
+        if alone and vault:
+            check = child_folder(told, name, "check")
+            asked_of = [r for r in rows if any(r["src"] in srcs for srcs in alone)]
+            named = named_in_full(check, asked_of, vault, seed)
+            if named is None:
+                return None
+            tokens += tokens_of(check)
+            alone = [srcs for srcs in alone if named.isdisjoint(srcs)]
+        said = {f"plain:{i}": f for i, f in enumerate(found)}
+        for srcs in alone:
+            worst = min((said[s] for s in srcs), key=lambda f: f["severity"])
             faults.append({**worst, "outcome": None})
     return {"faults": faults, "tokens": tokens}
 

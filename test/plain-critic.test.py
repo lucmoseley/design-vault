@@ -172,10 +172,13 @@ class Matched(Round):
         self.write("gate/answered.json", answers(**{"vault.load": passed}))
         self.write("gate/before-1.json", answers(**{"vault.load": failed}))
 
-    def match(self, *same, code=0):
-        out = self.call("match", {"sameFault": same}, code=code)
+    def match(self, *same, names=(), code=0):
+        replies = ({"sameFault": same}, {"names": names})
+        out = self.call("match", *replies, code=code)
         if self.calls.exists():
-            (self.sent,) = [json.loads(s) for s in self.calls.read_text().splitlines()]
+            self.sent, *self.checks = map(
+                json.loads, self.calls.read_text().splitlines()
+            )
             self.told = pathlib.Path(self.sent["cwd"], "findings.json").read_text()
         return out
 
@@ -214,6 +217,73 @@ class Matched(Round):
         self.assertEqual(
             only, finding("Footer", "the links touch", "P0") | {"outcome": None}
         )
+
+    def plain_only(self):
+        faults = self.read("gate/plain-only.json")[NAME]["faults"]
+        return [f["fault"] for f in faults]
+
+    def test_a_named_second_fault_is_dropped_unlike_an_unnamed_one(self):  # #1075
+        two = finding("Header", "faint menu, and the footer links touch")
+        self.write("gate/whole-page-findings.json", {"findings": {NAME: [two]}})
+        names = [("the links touch", "footer links touch", "full")]
+        self.match("menu", "Footer", names=names)
+        self.assertEqual(self.plain_only(), [])
+
+    def test_a_group_is_dropped_when_any_of_its_wordings_is_named(self):
+        self.match("menu", "Footer", names=[("links crowd", "cards miss", "full")])
+        self.assertEqual(self.plain_only(), [])
+
+    def test_a_fault_matched_only_in_part_stays_plain_only(self):
+        self.match("menu", "Footer", names=[("the links touch", "cards miss", "part")])
+        self.assertEqual(self.plain_only(), ["the links touch"])
+
+    def test_a_fault_no_vault_finding_names_is_still_a_vault_failure(self):  # #1075
+        self.match("Footer")
+        matched = self.read("gate/plain-only.json")
+        for fault in matched[NAME]["faults"]:
+            fault["outcome"] = "fixed"
+        self.write("gate/plain-only.json", matched)
+        self.assertIn(f"VAULT FAILURE {NAME} P1", self.call("log"))
+
+    def test_the_check_reads_the_plain_only_faults_and_the_vaults_findings(self):
+        self.match("menu", "Footer")
+        (check,) = self.checks
+        cwd = pathlib.Path(check["cwd"])
+        given = {p.name for p in cwd.iterdir()} - {"transcript.jsonl", "result.json"}
+        self.assertEqual(given, {"faults.json", "findings.json"})
+        self.assertEqual(check["prompt"], plain_critic.recall.MATCH_PROMPT)
+        self.assertIn(plain_critic.recall.JUDGE_MODEL, check["args"])
+        faults = json.loads((cwd / "faults.json").read_text())
+        asked = sorted(f["fault"] for f in faults)
+        self.assertEqual(len(asked), 2)
+        self.assertIn("Footer: the links touch", asked)
+        findings = (cwd / "findings.json").read_text()
+        self.assertIn("cards miss", findings)
+        for plain in ("the links touch", "links crowd", "the menu is faint", "plain:"):
+            self.assertNotIn(plain, findings)
+        self.assertEqual(self.read("gate/plain-only.json")[NAME]["tokens"], 4)
+
+    def test_no_second_child_where_nothing_is_plain_only(self):
+        self.match("")
+        self.assertEqual(self.checks, [])
+
+    def test_no_second_child_where_the_vault_found_nothing(self):
+        self.write("gate/whole-page-findings.json", {"findings": {NAME: []}})
+        self.write("gate/critic-a.json", answers())
+        self.write("gate/look.txt", "")
+        self.write("gate/before-1.json", answers())
+        self.match("Footer")
+        self.assertEqual(self.checks, [])
+        self.assertEqual(len(self.plain_only()), 2)
+
+    def test_a_failed_check_writes_nothing_and_a_rerun_resumes(self):
+        group = {"sameFault": ("menu", "Footer")}
+        out = self.call("match", group, {"fail": "boom"}, code=1)
+        self.assertIn(f"{NAME}: its child failed: run it again", out)
+        self.assertFalse((self.folder / "gate/plain-only.json").exists())
+        self.calls.unlink()
+        self.match("menu", "Footer")
+        self.assertEqual(self.plain_only(), ["the links touch"])
 
     def test_a_pass_short_of_a_critic_is_refused(self):
         (self.folder / "gate/critic-a.json").unlink()
