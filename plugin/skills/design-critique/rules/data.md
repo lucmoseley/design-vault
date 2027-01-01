@@ -108,7 +108,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: dated 2027-10-16
 - owner: vault
 - stage: treatment
-- inputs: the table's drawn height; the script reads a table over one screen tall as one that can run past a printed page
+- inputs: the table's drawn height; the script reads a table over one screen tall as one that can run past a printed page, and leaves a shorter one out
 - output: the header row in `thead`, displayed as a header group in print
 - target: Put a long data table's header row in `thead`, never as a first `tbody` row.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]

@@ -5,6 +5,9 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
+
+from playwright.sync_api import Error as PlaywrightError
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
@@ -23,6 +26,12 @@ ALWAYS = ("phone-width", "line-length", "content-width")
 TEXT = "Weight, sets and reps, written down after each set so none is lost. "
 PARTS = {"badge": ".badge", "tag": ".tag", "card": ".card", "dialog": ".dialog"}
 SWEEP_S = 300  # guess, #957
+
+
+def _answer(said):
+    if isinstance(said, Exception):
+        raise said
+    return said
 
 
 def page_of(body, css="", *, lang="en", head=""):
@@ -1148,6 +1157,99 @@ class TextTracks(Spacing):
         body = self.PAIR.replace("<h2>Rules</h2>", "")
         self.verdict("pass", body, self.FULL.format(32) + indent)
         self.verdict("fail", body, self.FULL.format(30) + indent)
+
+    def bulleted(self, gap, *, rtl=False, both=False, css=""):
+        start, way = ("right", "rtl") if rtl else ("left", "ltr")
+        prose = f"<section><p>{self.PROSE}</p></section>"
+        bullets = f"<section>{self.ITEMS}</section>"
+        first = bullets if both else prose
+        body = f'<div class="cols" dir="{way}">{first}{bullets}</div>'
+        grid = self.FULL.format(29 if both else 32).replace(
+            "gap:32px", f"gap:{gap - 3}px"
+        )
+        return body, grid + f"ul{{padding-{start}:20px;list-style:disc}}" + css
+
+    def test_a_list_marker_ends_the_gap_and_the_margin_1079(self):
+        for rtl in (False, True):
+            for both in (False, True):
+                with self.subTest(rtl=rtl, both=both):
+                    self.verdict("pass", *self.bulleted(32, rtl=rtl, both=both))
+                    wide = self.bulleted(60, rtl=rtl, both=both)
+                    (fault,) = self.verdict("fail", *wide)
+                    self.assertIn("60 px apart, over the 32 px side margin", fault[2])
+
+    def test_a_marker_nobody_sees_leaves_its_indent_in_the_gap_1079(self):
+        for how, css in (
+            ("no marker", "ul{list-style:none}"),
+            ("a clear one", "li::marker{color:transparent}"),
+            ("a clear oklch one", "li::marker{color:oklch(0 0 0 / 0)}"),
+            ("a blank string", 'ul{list-style-type:" "}'),
+        ):
+            with self.subTest(how=how):
+                (fault,) = self.verdict("fail", *self.bulleted(32, css=css))
+                self.assertIn("49 px apart, over the 32 px side margin", fault[2])
+
+    def test_a_number_a_string_and_a_summarys_triangle_are_read_1079(self):
+        for how, css in (
+            ("a number", "ul{list-style:decimal}"),
+            ("a string", 'ul{list-style-type:"->  "}'),
+        ):
+            with self.subTest(how=how):
+                self.verdict("pass", *self.bulleted(32, css=css))
+        folded = f"<details open><summary>{self.PROSE}</summary></details>"
+        body = f'<div class="cols"><section><p>{self.PROSE}</p></section>'
+        body += f"<section>{folded}</section></div>"
+        css = self.FULL.format(32).replace("gap:32px", "gap:17px")
+        css += "summary{margin-left:20px;list-style-position:outside}"
+        self.verdict("pass", body, css)
+        self.verdict("fail", body, css + "summary{list-style-type:none}")
+
+    def test_a_devtools_fault_reading_a_marker_is_not_taken_for_no_marker_1079(self):
+        root = {"backendNodeId": 1, "pseudoElements": []}
+        root["pseudoElements"] = [{"pseudoType": "marker", "backendNodeId": 2}]
+        quad = {"model": {"border": [0] * 8}}
+        for how, said in (
+            ("another error", {"DOM.getBoxModel": PlaywrightError("No node found")}),
+            (
+                "a thrown script",
+                {"Runtime.callFunctionOn": {"exceptionDetails": {"text": "boom"}}},
+            ),
+        ):
+            with self.subTest(how=how):
+                answers = {
+                    "DOM.getDocument": {"root": root},
+                    "DOM.getBoxModel": quad,
+                    "DOM.resolveNode": {"object": {"objectId": "o"}},
+                    **said,
+                }
+                page = mock.MagicMock()
+                page.context.new_cdp_session.return_value.send.side_effect = (
+                    lambda method, params, answers=answers: _answer(answers[method])
+                )
+                with self.assertRaisesRegex(Exception, "No node found|boom"):
+                    layout.spacing.note_markers(page)
+
+    def test_a_marker_with_no_box_does_not_stop_the_check_1079(self):
+        body, css = self.bulleted(32)
+        self.verdict("pass", body + "<canvas><ul><li>x</li></ul></canvas>", css)
+
+    def test_a_picture_marker_and_a_column_that_is_an_item_are_read_1079(self):
+        image = (
+            "ul{list-style-image:linear-gradient(red,red)}li::marker{color:transparent}"
+        )
+        self.verdict("pass", *self.bulleted(29, css=image))
+        (fault,) = self.verdict("fail", *self.bulleted(32, css=image))
+        self.assertIn("35 px apart, over the 32 px", fault[2])
+        items = f"<li>{self.PROSE}</li>" * 2
+        css = ".cols{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;"
+        css += "padding:0 32px;list-style:disc}"
+        self.verdict("pass", f'<ul class="cols">{items}</ul>', css)
+        (fault,) = self.verdict(
+            "fail",
+            f'<ul class="cols">{items}</ul>',
+            css.replace("gap:32px", "gap:60px"),
+        )
+        self.assertIn("43 px apart, over the 15 px", fault[2])
 
     def test_padding_inside_a_text_blocks_end_is_part_of_the_gap(self):
         css = self.FULL.format(40)

@@ -491,13 +491,13 @@ CASES = {
     ],
     "vault.border-shadow": [
         case("no match", BOX, ".a { border: 1px solid #ccc }"),
-        case("no match", BOX, ".a { box-shadow: 0 4px 24px #0003 }"),
+        case("no match", BOX, ".a { box-shadow: 0 8px 48px #0003 }"),
         case(
             "pass",
             BOX,
-            ".a { border: 1px solid transparent; box-shadow: 0 4px 24px #0003 }",
+            ".a { border: 1px solid transparent; box-shadow: 0 8px 48px #0003 }",
         ),
-        case("no match", BOX, ".a { border: 0 solid; box-shadow: 0 4px 24px #0003 }"),
+        case("no match", BOX, ".a { border: 0 solid; box-shadow: 0 8px 48px #0003 }"),
         case(
             "no match", BOX, ".a { border: 1px solid #ccc; box-shadow: 0 0 0 3px #06c }"
         ),
@@ -507,15 +507,26 @@ CASES = {
         case(
             "no match",
             BOX,
-            ".a { border: 4px solid #000; box-shadow: 0 4px 24px #0003 }",
+            ".a { border: 4px solid #000; box-shadow: 0 8px 48px #0003 }",
         ),
         case(
-            "fail", BOX, ".a { border: 1px solid #ccc; box-shadow: 0 4px 24px #0003 }"
+            "fail", BOX, ".a { border: 1px solid #ccc; box-shadow: 0 8px 48px #0003 }"
         ),
         case(
             "no match",
             '<dialog open class="a">Book</dialog>',
-            ".a { border: 1px solid #ccc; box-shadow: 0 4px 24px #0003 }",
+            ".a { border: 1px solid #ccc; box-shadow: 0 8px 48px #0003 }",
+        ),
+        *(
+            case(want, BOX, f".a {{ border: 1px solid #ccc; box-shadow: {shadow} }}")
+            for want, shadow in (
+                ("fail", "0 8px 32px rgb(0 0 0 / 0.12)"),
+                ("fail", "0 1px 2px #0002, 0 8px 40px #0003"),
+                ("no match", "0 4px 31px #0003"),
+                ("no match", "0 8px 40px -12px #0003"),
+                ("no match", "0 8px 48px rgb(0 0 0 / 0.1)"),
+                ("no match", "inset 0 8px 48px #0003"),
+            )
         ),
         case("no match", PLAIN),
     ],

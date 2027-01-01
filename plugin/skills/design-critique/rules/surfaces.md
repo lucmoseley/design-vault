@@ -86,12 +86,12 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - answered-by: script
 - writes: border and shadow pairing
 - yields-to: vault.depth, level 2
-- source: Polaris, Atlassian and Material 3 card and overlay tokens (`docs/research/surface-styling.md` Part E); strength: design-system guidance
+- source: Polaris, Atlassian and Material 3 card and overlay tokens (`docs/research/surface-styling.md` Part E); impeccable e614994, `core/src/checks/measures.rs`, the 32 px blur and 0.12 alpha of a wide halo; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
 - inputs: each element's border, shadow and position
-- output: the script counts a shadow with any blur as soft, and does not judge whether a floating part's border is a decorative edge
+- output: the script counts as wide and soft an outer shadow layer of alpha 0.12 or more whose blur, less any negative spread, is 32 px or more (ruling:R1059-1), and does not judge whether a floating part's border is a decorative edge
 - target: Give a resting static card a border or a fill step; give a floating part its shadow, with any border on it in the decorative colour.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#interactions

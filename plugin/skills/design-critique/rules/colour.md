@@ -558,8 +558,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
-- inputs: the hue difference between the stops; whether the middle must keep its chroma; whether a browser older than Baseline 2024 must see the same blend
-- output: one hue family, or toward white or black: `in oklab`; hues far apart with a vivid middle: `in oklch`, checked for colours no stop names; a spectrum on purpose: `in oklch longer hue`; any `in` gradient: the same gradient declared first without `in`, or with in-between stops computed in Oklab where an older browser must match. The script leaves out stops under ΔE00 2, one token by `vault.colour-distance`, and judges no difference above that, the plain declaration, a spectrum on purpose, or a gradient on a pseudo-element, border or mask
+- inputs: the difference between the gamma-sRGB and Oklab midpoints of neighbouring stops; the hue difference between the stops; whether the middle must keep its chroma; whether a browser older than Baseline 2024 must see the same blend
+- output: one hue family, or toward white or black: `in oklab`; hues far apart with a vivid middle: `in oklch`, checked for colours no stop names; a spectrum on purpose: `in oklch longer hue`; any `in` gradient: the same gradient declared first without `in`, or with in-between stops computed in Oklab where an older browser must match. The script leaves out a gradient whose neighbouring stops' two midpoints all lie under ΔE00 2 apart, one token by `vault.colour-distance` (ruling:R1059-2), or that has a fully transparent stop or meet at one position, and judges neither the plain declaration, a spectrum on purpose, or a gradient on a pseudo-element, border or mask
 - target: Write each gradient `in oklab`, or `in oklch` where its hues sit far apart, after a plain fallback declaration.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#how-a-gradient-blends

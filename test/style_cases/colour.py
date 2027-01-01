@@ -686,6 +686,15 @@ CASES = {
         case("fail", painted("linear-gradient(hsl(200 80% 40%), #fff)")),
         case("fail", painted("linear-gradient(in srgb, #36c, #c33)")),
         case("no match", PROSE),
+        case("no match", painted("linear-gradient(#888, #999)")),
+        case("no match", painted("linear-gradient(#36c, transparent, #c33)")),
+        case("no match", painted("linear-gradient(red 50%, green 50%)")),
+        case("fail", painted("linear-gradient(red 20%, green 80%)")),
+        case("fail", painted("linear-gradient(red, green)")),
+        case(
+            "fail",
+            painted("linear-gradient(#888, #999), linear-gradient(90deg, red, green)"),
+        ),
     ],
     "vault.gradient-text": [
         case("pass", "<h1>Sea</h1>" + painted("linear-gradient(#eee, #ddd)", "Loft")),

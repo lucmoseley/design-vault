@@ -56,7 +56,7 @@ RUNS = (
     "delegated-guard",
     "delegated-guard-buttons",
     "delegated-guard-nested",
-    "delegated-guard-empties",
+    "delegated-guard-once",
     "delegated-guard-moves",
     "delegated-guard-em",
     "delegated-guard-child",
@@ -64,6 +64,7 @@ RUNS = (
     "delegated-guard-removes",
     "delegated-guard-compares",
     "delegated-guard-redraws",
+    "delegated-guard-redraws-row",
     "delegated-guard-sections",
     "delegated-guard-panel",
     "delegated-guard-clears",
@@ -539,7 +540,7 @@ class Delegated(unittest.TestCase):  # #925
 
     def test_a_handler_is_stopped_on_a_pointer_row_behind_a_guard(self):  # #1032
         self.assertEqual(
-            self.actable("delegated-guard-empties"),
+            self.actable("delegated-guard-once"),
             dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
         )
 
@@ -549,7 +550,7 @@ class Delegated(unittest.TestCase):  # #925
             dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
         )
 
-    def test_what_is_in_a_row_is_probed_before_its_handler_removes_it(self):  # #1032
+    def test_what_is_in_a_row_its_handler_removes_is_still_found(self):  # #1032
         self.assertEqual(
             self.actable("delegated-guard-em"), {"Save": True, "Add a hostel": True}
         )
@@ -581,6 +582,12 @@ class Delegated(unittest.TestCase):  # #925
     def test_guarded_rows_redrawn_under_a_new_entry_are_parts(self):  # #1053
         self.assertEqual(
             self.actable("delegated-guard-redraws"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_rows_a_handler_redraws_and_then_reads_are_parts(self):  # #1053
+        self.assertEqual(
+            self.actable("delegated-guard-redraws-row"),
             dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
         )
 

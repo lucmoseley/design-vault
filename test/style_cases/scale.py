@@ -5,6 +5,15 @@ HERO = f".hero {{ height: 240px; padding: 40px; background-image: {PHOTO} }} "
 OVER = '<div class="hero">%s</div>'
 TAG = {"parts": {"tag": ".tag"}}
 PIXEL = {"parts": {"pixel-image": ".px"}}
+LINK = OVER % '<a href="/a">Rooms</a>'
+PLATE = (
+    HERO
+    + ".hero { position: relative } a { position: relative; color: #000 } .plate { position: absolute; inset: 0; %s }"
+)
+SCRIM = (
+    HERO
+    + ".hero { position: relative } a { position: relative; color: #000 } %s { content: ''; position: absolute; %s; background: #fff }"
+)
 DOT = '<img class="px" alt="" width="64" height="64" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">'
 ROWS = "<table><thead><tr><th>Room</th><th>Price</th></tr></thead><tbody>%s</tbody></table>"
 ROW = '<tr%s><th scope="row">Loft</th><td>24</td></tr>'
@@ -74,6 +83,88 @@ CASES = {
             **TAG,
         ),
         case("no match", "<button>Book</button>"),
+        case(
+            "pass",
+            OVER % '<span class="plate"></span><a href="/a">Rooms</a>',
+            HERO
+            + ".hero { position: relative } a { position: relative; color: #000 } .plate { position: absolute; left: 0; top: 0; width: 240px; height: 120px; background: #fff }",
+        ),
+        case(
+            "fail",
+            OVER % '<span class="plate"></span><a href="/a">Rooms</a>',
+            HERO
+            + ".hero { position: relative } a { position: relative; color: #000 } .plate { position: absolute; left: 0; top: 0; width: 240px; height: 120px; background: rgb(255 255 255 / 0.1) }",
+        ),
+        case(
+            "pass",
+            OVER % "<button>Book</button>",
+            HERO
+            + "button { border: 0; color: #000; background: linear-gradient(#fff, #eee) }",
+        ),
+        case(
+            "fail",
+            OVER % "<button>Book</button>",
+            HERO
+            + "button { border: 0; color: #000; background: linear-gradient(#fff, #000) }",
+        ),
+        case(
+            "fail",
+            OVER % "<button>Book</button>",
+            HERO
+            + "button { border: 0; color: #000; background: linear-gradient(#fff, transparent) }",
+        ),
+        case(
+            "fail",
+            OVER % '<button aria-label="Save"></button>',
+            HERO
+            + "button { width: 44px; height: 44px; border: 0; background: linear-gradient(#fff, transparent) }",
+        ),
+        case(
+            "pass",
+            OVER % '<a href="/a" style="color: #000">Rooms</a>',
+            HERO
+            + f".hero {{ background-image: linear-gradient(#fff, #fff), {PHOTO} }}",
+        ),
+        case(
+            "fail",
+            OVER % '<span class="plate"></span><a href="/a">Rooms</a>',
+            PLATE % "background: #fff; opacity: 0.1",
+        ),
+        case(
+            "pass",
+            OVER % '<span class="plate"></span><a href="/a">Rooms</a>',
+            PLATE % "background: #fff; pointer-events: none",
+        ),
+        case("pass", LINK, SCRIM % (".hero::before", "inset: 0")),
+        case(
+            "fail",
+            LINK,
+            SCRIM % (".hero::before", "left: 0; top: 0; width: 4px; height: 4px"),
+        ),
+        case(
+            "pass",
+            LINK,
+            SCRIM % ("a::before", "inset: -8px; z-index: -1") + " a { z-index: 0 }",
+        ),
+        case(
+            "pass",
+            OVER
+            % f'<img alt="" src="{PHOTO[4:-1]}" style="position: absolute; inset: 0; width: 100%; height: 100%"><a href="/a" style="position: relative; color: #000">Rooms</a>',
+            HERO.replace(PHOTO, "none")
+            + ".hero { position: relative } .hero::after { content: ''; position: absolute; inset: 0; background: #fff }",
+        ),
+        case(
+            "fail",
+            LINK,
+            HERO
+            + "a { color: #000; background: linear-gradient(#fff, #fff) no-repeat 0 100% / 100% 2px }",
+        ),
+        case(
+            "fail",
+            LINK,
+            HERO
+            + "a { color: #000; background: linear-gradient(#fff, #eee); background-clip: text }",
+        ),
     ],
     "vault.image-scaling": [
         case("pass", DOT, ".px { image-rendering: pixelated }", **PIXEL),
@@ -175,6 +266,7 @@ CASES = {
             "no match", HEADLESS.replace("<table>", '<table role="presentation">'), LONG
         ),
         case("no match", PROSE),
+        case("no match", HEADED, "@media print { thead { display: table-row-group } }"),
     ],
     "vault.spacing-step": [
         case("pass", "<p>Rooms</p>", "p { padding: 12px 6px; margin: 16px 0; }"),

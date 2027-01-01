@@ -110,6 +110,27 @@ def oklab(c):
     return lightness, ok_a, ok_b
 
 
+def oklab_rgb(c):
+    lightness, ok_a, ok_b = c
+    long_, medium, short = (
+        (lightness + a * ok_a + b * ok_b) ** 3
+        for a, b in (
+            (0.3963377774, 0.2158037573),
+            (-0.1055613458, -0.0638541728),
+            (-0.0894841775, -1.2914855480),
+        )
+    )
+    linear = (
+        4.0767416621 * long_ - 3.3077115913 * medium + 0.2309699292 * short,
+        -1.2684380046 * long_ + 2.6097574011 * medium - 0.3413193965 * short,
+        -0.0041960863 * long_ - 0.7034186147 * medium + 1.7076147010 * short,
+    )
+    return tuple(
+        round(255 * (12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055))
+        for v in (min(max(v, 0.0), 1.0) for v in linear)
+    )
+
+
 def oklch(c):
     lightness, ok_a, ok_b = oklab(c)
     return (
