@@ -599,13 +599,20 @@ VIEW_JS = r"""
   };
   const leftOf = (s) => s.getBoundingClientRect().left + s.clientLeft;
   const topOf = (s) => s.getBoundingClientRect().top + s.clientTop;
-  const within = (from, to, edge, window) => from >= edge - slack
-    && (to <= edge + window + slack || (to - from > window && from < edge + window));
+  const within = (from, to, edge, size) => from >= edge - slack
+    && (to <= edge + size + slack || (to - from > size && from < edge + size));
+  const bars = new Map();
+  const underBar = (el, s) => {
+    if (!bars.has(s)) bars.set(s, [...s.querySelectorAll('*')].filter((b) => css(b).position === 'sticky' && shown(b)));
+    const node = el instanceof Node ? el : el.parentElement, r = box(el.getBoundingClientRect());
+    return bars.get(s).some((b) => !b.contains(node) && !node.contains(b) && !empty(meet(r, box(b.getBoundingClientRect()))));
+  };
   const inView = (el) => {
     const r = el.getBoundingClientRect();
     return scrollers(el).every((s) => (!scrollsX(s) || within(r.left, r.right, leftOf(s), s.clientWidth))
-      && (!scrollsY(s) || within(r.top, r.bottom, topOf(s), s.clientHeight)));
+      && (!scrollsY(s) || within(r.top, r.bottom, topOf(s), s.clientHeight)) && !underBar(el, s));
   };
+  const toCentre = (from, length, edge, size) => from + Math.min(length, size) / 2 - edge - size / 2;
   const entries = window[name];
   const at = (k) => scrollers(entries[k].el).map((s) => [s.scrollLeft, s.scrollTop]).join();
   const untried = groups.flat().filter((k) => !view.tried.has(k));
@@ -619,8 +626,8 @@ VIEW_JS = r"""
       if (!view.was.has(s)) view.was.set(s, [s.scrollLeft, s.scrollTop]);
       const r = el.getBoundingClientRect();
       s.scrollBy({
-        left: scrollsX(s) ? r.left + Math.min(r.width, s.clientWidth) / 2 - leftOf(s) - s.clientWidth / 2 : 0,
-        top: scrollsY(s) ? r.top + Math.min(r.height, s.clientHeight) / 2 - topOf(s) - s.clientHeight / 2 : 0,
+        left: scrollsX(s) ? toCentre(r.left, r.width, leftOf(s), s.clientWidth) : 0,
+        top: scrollsY(s) ? toCentre(r.top, r.height, topOf(s), s.clientHeight) : 0,
         behavior: 'instant',
       });
     }

@@ -209,11 +209,10 @@ const scrolls = (e) => scrollsX(e) || scrollsY(e);
 // #1063
 const runsLeft = (cs) => (cs.direction === 'rtl') !== (/flex/.test(cs.display) && cs.flexDirection === 'row-reverse');
 const runsUp = (cs) => /flex/.test(cs.display) && cs.flexDirection === 'column-reverse';
-// #1084
-const slidIn = (from, to, edge, scrolled, whole, window, back) => {
-  const start = edge - scrolled - (back ? whole - window : 0);
+const slidIn = (from, to, edge, scrolled, whole, shows, back) => {
+  const start = edge - scrolled - (back ? whole - shows : 0);
   const a = Math.max(from, start), b = Math.min(to, start + whole);
-  const size = Math.min(b - a, window), at = Math.min(Math.max(a, edge), edge + window - size);
+  const size = Math.min(b - a, shows), at = Math.min(Math.max(a, edge), edge + shows - size);
   return b > a ? [at, at + size] : [a, a];
 };
 const broughtIn = (r, e) => {

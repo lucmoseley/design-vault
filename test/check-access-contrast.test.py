@@ -1013,15 +1013,17 @@ def named(found):
     return sorted(line.split(" > ")[-1] for line in found)
 
 
-class ScrolledControls(unittest.TestCase):  # #1063
-    @classmethod
-    def setUpClass(cls):
-        cls.out, cls.read, cls.scrolled = controls_measured("scrolled-controls")
-
+class Faulted(unittest.TestCase):
     def faulted(self, question):
         found = self.out[question]
         self.assertEqual(found.unmeasured, [])
         return sorted(f["subject"].split(" > ")[-1] for f in found.faults)
+
+
+class ScrolledControls(Faulted):  # #1063
+    @classmethod
+    def setUpClass(cls):
+        cls.out, cls.read, cls.scrolled = controls_measured("scrolled-controls")
 
     def test_icons_state_marks_and_photo_controls_are_scrolled_in_and_read(self):
         self.assertEqual(
@@ -1061,15 +1063,10 @@ class ScrolledControls(unittest.TestCase):  # #1063
         self.assertEqual(self.scrolled, [0] * 15)
 
 
-class ScrolledDownControls(unittest.TestCase):  # #1084
+class ScrolledDownControls(Faulted):  # #1084
     @classmethod
     def setUpClass(cls):
         cls.out, cls.read, cls.scrolled = controls_measured("scrolled-down")
-
-    def faulted(self, question):
-        found = self.out[question]
-        self.assertEqual(found.unmeasured, [])
-        return sorted(f["subject"].split(" > ")[-1] for f in found.faults)
 
     def test_each_reader_scrolls_a_control_below_the_fold_in_and_reads_it(self):
         self.assertEqual(
