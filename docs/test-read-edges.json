@@ -3706,6 +3706,7 @@
 			"test/proc.contract.test.js",
 			"test/ps.contract.test.js",
 			"test/retry-red-parts.test.js",
+			"test/run-lanes.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
