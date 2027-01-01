@@ -133,7 +133,8 @@ measure. It measures each question at both:
   chart whose marks show in none of its shots or are replaced by the page
   between them, cannot be measured. Each chart and its box keep their size
   while it is shot. A mark off to the side of a sideways-scrolling box is
-  scrolled into it, shot and read there, as are the controls, state marks and
+  scrolled into it, shot and read there, as are the text and edges
+  vault.contrast and vault.control-edges read and the controls, state marks and
   fills the other contrast readings take; one no scroll shows cannot be
   measured. With no chart declared, each canvas,
   and each outermost SVG holding a polyline or three or more paths, rects, lines, circles,
@@ -403,7 +404,16 @@ MEASURE_JS = (
   const resting = (window.__resting = restingStops());
   const restingIn = (el) => resting.some((r) => r.contains(el));
 
-  const textsIn = (top, skip) => {
+  // #1083
+  const aside = (window.__aside = []);
+  const textSpan = (el) => standIn(el, () => {
+    const all = document.createRange();
+    return spanOf([...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.data)).flatMap((n) => {
+      all.selectNodeContents(n);
+      return [...all.getClientRects()].map((r) => box(r));
+    }));
+  });
+  const textsIn = (top, skip, setAside) => {
     const replaced = [...document.querySelectorAll('video, canvas')].filter(shown).map((e) => box(e.getBoundingClientRect()));
     const texts = new Map();
     const walker = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
@@ -413,7 +423,14 @@ MEASURE_JS = (
       if (!/\S/.test(n.data) || !el || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'OPTION', 'TEXTAREA'].includes(el.tagName)) continue;
       if (!shown(n) || disabled(el) || skip(el) || !inScope(el)) continue;
       range.selectNodeContents(n);
-      const rects = [...range.getClientRects()].map((r) => visiblePart(el, box(r))).filter((r) => !empty(r));
+      if (setAside?.has(el)) continue;
+      const drawn = [...range.getClientRects()].map((r) => box(r));
+      if (setAside && drawn.some((r) => cutSideways(el, r))) {
+        setAside.set(el, textSpan(el));
+        texts.delete(el);
+        continue;
+      }
+      const rects = drawn.map((r) => visiblePart(el, r)).filter((r) => !empty(r));
       if (!rects.length) continue;
       if (!texts.has(el)) {
         const cs = css(el);
@@ -438,6 +455,10 @@ MEASURE_JS = (
       const hint = !/\S/.test(value) && /\S/.test(el.placeholder || '');
       if (!hint && !/\S/.test(value)) continue;
       const cs = css(el), ts = hint ? getComputedStyle(el, '::placeholder') : cs;
+      if (setAside && cutSideways(el, contentBox(el))) {
+        setAside.set(el, el);
+        continue;
+      }
       const content = visiblePart(el, contentBox(el));
       if (empty(content)) continue;
       const color = rgba(ts.color);
@@ -446,9 +467,12 @@ MEASURE_JS = (
     }
     return texts;
   };
-  const texts = textsIn(document.body, restingIn);
+  const asideTexts = new Map();
+  const texts = textsIn(document.body, restingIn, asideTexts);
+  for (const [el, as] of asideTexts) aside.push({ el: as, of: el, kind: 'text' });
   window.__restingTexts = (i) => [...textsIn(resting[i], () => false).values()];
-  window.__texts = [...texts].map(([el, t]) => ({ el, rects: t.rects }));
+  const entriesOf = (found) => [...found].map(([el, t]) => ({ el, rects: t.rects }));
+  window.__texts = entriesOf(texts);
 
   const TOKEN = /"(?:[^"\\]|\\.)*"|[\w-]+\((?:[^()"]|"(?:[^"\\]|\\.)*")*\)|\/|[\w-]+/g;
   const holdsText = (content) => {
@@ -477,15 +501,13 @@ MEASURE_JS = (
 
   const ROLES = '[role=checkbox], [role=radio], [role=switch]';
   const CONTROL = `input:not([type=hidden]), select, textarea, button, a[href], ${ROLES}`;
-  const controls = [];
-  window.__boxEls = [];
-  for (const el of document.querySelectorAll(`input, textarea, select, ${ROLES}`)) {
-    if (!shown(el) || disabled(el) || !inScope(el)) continue;
+  const boxesOf = (el) => {
+    if (!shown(el) || disabled(el) || !inScope(el)) return null;
     const kind = el.localName === 'input' ? el.type : el.localName;
     const own = (kind === 'checkbox' || kind === 'radio') && css(el).appearance === 'none';
-    if (el.localName === 'input' && !FIELD.test(kind) && !own) continue;
+    if (el.localName === 'input' && !FIELD.test(kind) && !own) return null;
     const r = box(el.getBoundingClientRect());
-    if (empty(r)) continue;
+    if (empty(r)) return null;
     const boxes = [{ subject: label(el), rect: r }], els = [el];
     for (let w = el.parentElement; w && w !== document.body && boxes.length <= WRAPPERS; w = w.parentElement) {
       const wr = box(w.getBoundingClientRect());
@@ -493,10 +515,35 @@ MEASURE_JS = (
       boxes.push({ subject: label(w), rect: wr });
       els.push(w);
     }
-    controls.push(boxes);
-    window.__boxEls.push(els);
-  }
+    return { el, boxes, els };
+  };
+  const controlsOf = (found) => {
+    window.__boxEls = found.map((c) => c.els);
+    return found.map((c) => c.boxes);
+  };
+  const fields = [...document.querySelectorAll(`input, textarea, select, ${ROLES}`)].map(boxesOf).filter(Boolean);
+  const cutOff = (c) => cutSideways(c.el, c.boxes[0].rect);
+  for (const c of fields.filter(cutOff)) aside.push({ el: c.el, of: c.el, kind: 'control' });
+  const controls = controlsOf(fields.filter((c) => !cutOff(c)));
 
+  window.__readAside = ([indexes, cutToo]) => {
+    const picked = (kind) => indexes.filter((k) => aside[k].kind === kind);
+    const wanted = new Set(picked('text').map((k) => aside[k].of));
+    const found = textsIn(document.body, (el) => !wanted.has(el));
+    window.__texts = entriesOf(found);
+    const whole = picked('control').map((k) => [k, boxesOf(aside[k].of)]).filter(([, c]) => c && (cutToo ? !empty(visiblePart(c.el, c.boxes[0].rect)) : !cutOff(c)));
+    return {
+      texts: [...found.values()],
+      controls: controlsOf(whole.map(([, c]) => c)),
+      read: [...picked('text').filter((k) => found.has(aside[k].of)), ...whole.map(([k]) => k)],
+      generated: picked('generated').map((k) => [k, aside[k].generated]),
+    };
+  };
+  window.__asideNamed = () => aside.map((a) => {
+    const text = a.kind === 'generated' ? window.__generated[a.generated].text : null;
+    return { kind: a.kind, subject: text ? text.subject : label(a.of),
+      logotype: text ? text.logotype : a.kind === 'text' ? logotype(a.of) : null };
+  });
   // #188
   const blank = document.createElement('iframe');
   blank.style.cssText = 'position: absolute !important; display: block !important; visibility: hidden !important; left: 0 !important; ' +
@@ -553,15 +600,25 @@ MEASURE_JS = (
 )
 
 GENERATED_JS = r"""
-(boxes) => {
+([boxes, wanted]) => {
   const replaced = [...document.querySelectorAll('video, canvas')].filter(shown).map((e) => box(e.getBoundingClientRect()));
   return window.__generated.flatMap((g, i) => {
     g.rects = boxes[i] === null ? [] : boxes[i].map((r) => visiblePart(g.el, r)).filter((r) => !empty(r));
+    if (wanted && !wanted.includes(i)) return [];
+    if (!wanted && boxes[i]?.some((r) => cutSideways(g.el, r))) {
+      const was = g.el.getBoundingClientRect(), span = spanOf(boxes[i]);
+      const el = standIn(g.el, () => {
+        const now = g.el.getBoundingClientRect();
+        return new DOMRect(span.x + now.left - was.left, span.y + now.top - was.top, span.width, span.height);
+      });
+      window.__aside.push({ el, of: g.el, kind: 'generated', generated: i });
+      return [];
+    }
     if (boxes[i] !== null && !g.rects.length) return [];
     window.__texts.push({ el: g.el, pseudo: g.pseudo, rects: g.rects });
     if (boxes[i] === null) return [{ ...g.text, why: g.text.why || 'is generated text whose box the browser does not give' }];
     const over = g.rects.some((r) => replaced.some((v) => !empty(meet(r, v))));
-    return [{ ...g.text, why: g.text.why || (over ? 'lies over a video or canvas' : null), rects: g.rects }];
+    return [{ ...g.text, why: g.text.why || (over ? 'lies over a video or canvas' : null), rects: g.rects, generated: i }];
   });
 }
 """
@@ -1644,10 +1701,15 @@ def pause_answer(context, url, carousels, spans, *, watch_ms=WATCH_MS):
 def judge(got, shots, measured, table):
     readings = []
     out = {qid: answering.unjudged() for qid, _ in answering.QUESTIONS}
-    shot = shots.shot
-    phased = got["phased"] or [(None, shots)]
+    views = [(got, shots), *got["aside"]]
+    placed = maths.phased_texts(got, got["phased"] or [(None, shots)])
     # #290
-    changed = [s.sizes for _, s in [(None, shots), *phased] if len(set(s.sizes)) > 1]
+    changed = [
+        s.sizes
+        for view, still in views
+        for _, s in [(None, still), *(view["phased"] or [])]
+        if len(set(s.sizes)) > 1
+    ]
     if changed:
         shown = ", ".join(f"{w}x{h}" for h, w in changed[0])
         out["vault.contrast"].notes.append(
@@ -1656,15 +1718,12 @@ def judge(got, shots, measured, table):
             "a fault may be a line beside the text, not behind it"
         )
     under = {}
-    for text in got["texts"] + [t for t, _ in got["focused"]]:
+    for text in [t for t, _ in placed] + [t for t, _ in got["focused"]]:
         if text.get("under"):
             under.setdefault(text["under"], []).append(text["subject"])
     for text, fault, why, worst in [
-        (
-            text,
-            *maths.shots_reading(text, phased, table.floors),
-        )
-        for text in got["texts"]
+        (text, *maths.shots_reading(text, phased, table.floors))
+        for text, phased in placed
     ] + [
         (text, *maths.phase_reading(text, phased_focus, table.floors))
         for text, phased_focus in got["focused"]
@@ -1702,16 +1761,34 @@ def judge(got, shots, measured, table):
             f"{', '.join(subjects)} lay under {bar} at load, so {'was' if len(subjects) == 1 else 'were'} "
             "read with it hidden, as a visitor scrolls clear of it"
         )
+    for a in got["unreached"]:
+        qid = "vault.control-edges" if a["kind"] == "control" else "vault.contrast"
+        if a["logotype"]:
+            out[qid].exempt.append(
+                {
+                    "subject": a["subject"],
+                    "detail": f"is exempt as a logotype by --logotype {a['logotype']!r}, and {contrasts.UNREACHED}",
+                }
+            )
+        else:
+            out[qid].unmeasured.append(f"{a['subject']} {contrasts.UNREACHED}")
     if any(
-        s.shape != shot.shape for s in [shots.again, *itertools.chain(*shots.behind)]
+        s.shape != still.shot.shape
+        for _, still in views
+        for s in [still.again, *itertools.chain(*still.behind)]
     ):
         out["vault.control-edges"].notes.append(
             "the page changed size between its edge shots, so each edge was read at the same place in shots of "
             "different sizes"
         )
-    for boxes, behind in zip(got["controls"], shots.behind, strict=True):
+    for boxes, behind, still in [
+        (found, under_each, view_shots)
+        for view, view_shots in views
+        for found, under_each in zip(view["controls"], view_shots.behind, strict=True)
+    ]:
+        shot = still.shot
         subject = boxes[0]["subject"]
-        if maths.moved(shot, shots.again, maths.reach(boxes[-1]["rect"])):
+        if maths.moved(shot, still.again, maths.reach(boxes[-1]["rect"])):
             out["vault.control-edges"].unmeasured.append(
                 f"{subject} lies on or beside something that moves by itself, so what is behind it cannot be read"
             )
@@ -1754,28 +1831,72 @@ def read_texts(page, logotype):
     got = page.evaluate(prelude.page_js(MEASURE_JS), logotype)
     if "bad" in got:
         raise BadSelectorError("--logotype", got["bad"])
+    pseudos = got["generated"]
+    got["texts"] += page.evaluate(
+        prelude.page_js(GENERATED_JS), [generated_boxes(page, pseudos), None]
+    )
+    _, shots = complete_view(page, got)
+    got["focused"] = focused_texts(page, got["hiddenStops"])
+    got["aside"], got["unreached"] = read_aside(page, pseudos)
+    return got, shots
+
+
+def generated_boxes(page, pseudos):
     devtools = page.context.new_cdp_session(page)
-    generated = pseudo_boxes.generated_boxes(
+    found = pseudo_boxes.generated_boxes(
         devtools.send,
-        [
-            (f"window.__generated[{i}].el", pseudo)
-            for i, pseudo in enumerate(got["generated"])
-        ],
+        [(f"window.__generated[{i}].el", pseudo) for i, pseudo in enumerate(pseudos)],
     )
     devtools.detach()
-    got["texts"] += page.evaluate(prelude.page_js(GENERATED_JS), generated)
+    return found
+
+
+def complete_view(page, got):
     for text, (under, why) in zip(
         got["texts"],
         page.evaluate(prelude.page_js(UNDER_JS), [t["why"] for t in got["texts"]]),
         strict=True,
     ):
         text["under"], text["why"] = under, why
+    for text, setting in zip(
+        got["texts"],
+        page.evaluate(prelude.labelled_js(contrasts.SETTINGS_JS)),
+        strict=True,
+    ):
+        text["setting"] = tuple(setting)
     barred = any(t["under"] for t in got["texts"])
     shots = screenshot(page, got["texts"], got["controls"], barred)
     got["phased"] = phased_shots(page, got["texts"], barred)
-    got["focused"] = focused_texts(page, got["hiddenStops"])
     lies_over(page, got["texts"], barred)
     return got, shots
+
+
+def read_aside(page, pseudos):  # #1083
+    named = page.evaluate("() => window.__asideNamed()")
+    views, read = [], set()
+    every = list(range(len(named)))
+
+    def batches():
+        for (view,) in contrasts.scrolled_views(page, "__aside", [every], read):
+            yield view["judge"], False
+        yield [k for k in every if k not in read], True
+
+    for indexes, cut_too in batches():
+        if not indexes:
+            continue
+        got = page.evaluate("(a) => window.__readAside(a)", [indexes, cut_too])
+        if got["generated"]:
+            entry_of = {i: k for k, i in got["generated"]}
+            found = page.evaluate(
+                prelude.page_js(GENERATED_JS),
+                [generated_boxes(page, pseudos), list(entry_of)],
+            )
+            got["texts"] += found
+            read.update(entry_of[t["generated"]] for t in found if "generated" in t)
+        read.update(got["read"])
+        if got["texts"] or got["controls"]:
+            views.append(complete_view(page, got))
+    return views, [a for k, a in enumerate(named) if k not in read]
 
 
 def lies_over(page, texts, barred):
