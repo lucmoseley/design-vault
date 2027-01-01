@@ -40,4 +40,7 @@ const refusedWithout = (heading) => (r, pattern) => {
   assert.doesNotMatch(r.out, heading);
 };
 
-module.exports = { runGate, gateScratch, refusedWithout };
+const buildKeptRule = ({ id, writes, against, answeredBy = "code", yieldsTo = "level 1" }) =>
+  `### demo.${id}\n- applies-when: any; the page\n- question: Does demo.${id} hold?\n- answered-by: ${answeredBy}\n- writes: ${writes}\n- yields-to: ${yieldsTo}\n- source: the client's brief; strength: kept against ${against}, the client 2027-01-01\n- era: timeless\n- owner: demo\n`;
+
+module.exports = { buildKeptRule, runGate, gateScratch, refusedWithout };
