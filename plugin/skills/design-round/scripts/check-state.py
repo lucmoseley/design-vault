@@ -1506,9 +1506,14 @@ def check_states(run, line, ans):
 
 
 def _inverse(page, el, lum):
-    surface = rgb(page.evaluate("(el) => __st.background(el)", el))
-    ground = rgb(page.evaluate("(el) => __st.background(el.parentElement)", el))
-    ink = rgb(page.evaluate("(el) => getComputedStyle(el).color", el))
+    read = page.evaluate(
+        "(el) => el.isConnected ? [__st.background(el),"
+        " __st.background(el.parentElement), getComputedStyle(el).color] : null",
+        el,
+    )
+    if read is None:
+        return None
+    surface, ground, ink = map(rgb, read)
     if (colour_space.luminance(surface) > lum) == (
         colour_space.luminance(ground) > lum
     ):
@@ -3572,11 +3577,17 @@ def check_live_region(run, line, ans):
 def _toast_faults(page, button, shown, *, sel, ms):
     at = info(page, button)
     toasts = [
-        (t, info(page, t), page.evaluate("(t) => !!__st.liveOf(t)", t))
+        (
+            t,
+            info(page, t),
+            page.evaluate("(t) => t.isConnected ? !!__st.liveOf(t) : null", t),
+        )
         for t in _toasts(page, shown, sel)
     ]
     faults, met = {}, 0
     for t, where, live in toasts:
+        if live is None:
+            continue
 
         def fault(kind, what, where=where):
             faults[(where["path"], kind)] = (where, what)

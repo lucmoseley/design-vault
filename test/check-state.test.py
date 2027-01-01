@@ -1305,6 +1305,19 @@ class AToastBesideASwappingQuote(OwnChangesRun):  # #1073
         f = self.found(TIPPED + LIGHT_TIP, "vault.inverse-surface")
         self.assertEqual({m["where"].split()[0] for m in f["misses"]}, {"p#h"}, f)
 
+    def test_a_toast_a_swap_took_away_is_not_read(self):
+        with self.browser.new_page() as page:
+            page.add_init_script(state.TAP_JS)
+            page.goto(OWN_CHANGES.as_uri())
+            button = page.query_selector("button")
+            gone = page.evaluate_handle(
+                "() => { const p = document.createElement('p'); p.className = 'toast';"
+                " p.textContent = 'Quote'; return p; }"
+            ).as_element()
+            self.assertEqual(state._wrong_colours(page, [gone], 0.5, "toast")[0], {})
+            got = state._toast_faults(page, button, [gone], sel=".toast", ms=0)
+        self.assertEqual(got, ({}, 0))
+
     def test_the_fixtures_pass_still_late_and_swapping(self):
         for fragment in ("", "#late", "#swap"):
             for record in LIVE_RECORDS:
