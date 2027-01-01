@@ -12,6 +12,8 @@ const { after, test } = require("node:test");
 
 const ROOT = path.join(__dirname, "..");
 const SECONDS = require("./suite-seconds.json");
+const { idleMachine } = require("./idle-machine");
+const { allShEnv, buildScratchVault } = require("./scratch-vault");
 const { keyOf } = require("./suite-key.js");
 const { plan, planSides } = require("./select-suites.js");
 const SCRIPTS = "plugin/skills/design-round/scripts";
@@ -38,7 +40,7 @@ const assertChooses = (chosen, { runs = [], skips = [] }, label) => {
 };
 const PART_SECONDS = 120;
 const WHOLE = new Set(["test/check-load-vitals.test.py"]);
-const suiteOf = (unit) => unit.replace(/ --part=.*/, "");
+const suiteOf = (unit) => unit.replace(/ --part=.*| --test-shard=\S+/, "");
 const within = (inner, outer, label) => assert.deepEqual(inner.filter((s) => !outer.includes(s)), [], label);
 
 test("the lander's --shard=k/n runs each unit in exactly one shard, their recorded seconds within one unit of each other (#462, #992, #1005)", () => {
@@ -57,14 +59,34 @@ test("the lander's --shard=k/n runs each unit in exactly one shard, their record
   assert.ok(Math.max(...loads) - Math.min(...loads) <= heaviest, `shard seconds ${loads} differ by more than one unit`);
 });
 
-test("a Python suite recorded past 120 s is cut into parts of 120 s or less unless its timing cases go red in parts, and no other suite is (#1005)", () => {
+test("a suite recorded past 120 s is cut into parts of 120 s or less, node's by --test-shard, unless its timing cases go red in parts, and no other suite is (#1005, #1051)", () => {
   const units = parseRuns(allSh(["--plan", "--shard=1/1"]).stdout);
   for (const suite of SUITES) {
-    const n = suite.startsWith("python3 ") && !WHOLE.has(keyOf(suite)) ? Math.max(1, Math.ceil(SECONDS[keyOf(suite)] / PART_SECONDS)) : 1;
-    const expected = n === 1 ? [suite] : Array.from({ length: n }, (_, i) => `${suite} --part=${i + 1}/${n}`);
+    const cut = (suite.startsWith("python3 ") || suite === NODE) && !WHOLE.has(keyOf(suite));
+    const n = cut ? Math.max(1, Math.ceil(SECONDS[keyOf(suite)] / PART_SECONDS)) : 1;
+    const part = (k) => (suite === NODE ? suite.replace("node --test", `node --test --test-shard=${k}/${n}`) : `${suite} --part=${k}/${n}`);
+    const expected = n === 1 ? [suite] : Array.from({ length: n }, (_, i) => part(i + 1));
     assert.deepEqual(units.filter((u) => suiteOf(u) === suite).sort(), expected.sort());
   }
   assert.ok(units.length > SUITES.length, "no suite is long enough to check a cut");
+});
+
+test("a shard holding a share of node's files checks the node suite's needs before it runs (#1051)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vault-node-share-"));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
+  const root = buildScratchVault(path.join(dir, "vault"), {
+    "plan-shard.js": `console.log(${JSON.stringify(NODE.replace("node --test", "node --test --test-shard=2/3"))})`,
+  });
+  const needing = read("all.sh").replace(NODE, `${NODE}\tchromium`);
+  assert.notEqual(needing, read("all.sh"));
+  fs.writeFileSync(path.join(root, "test", "all.sh"), needing);
+  fs.writeFileSync(path.join(dir, "python3"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const env = allShEnv({ ...idleMachine(dir), PATH: `${dir}${path.delimiter}${process.env.PATH}` });
+  const r = spawnSync("bash", ["test/all.sh", "--shard=1/1"], { cwd: root, env, encoding: "utf8" });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /MISSING the Python package playwright, for node --test --test-shard=2\/3 .* — install: /);
+  assert.match(r.stderr, /no suite was run/);
 });
 
 test("a shard holding a part checks its suite's needs before any part runs (#1005)", () => {
