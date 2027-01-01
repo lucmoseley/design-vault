@@ -4,6 +4,7 @@
 #   VAULT_ALL_SUITES=1 bash test/all.sh       every suite, inside a commit too
 #   bash test/all.sh [--plan] <test file>…    only those files: a .test.js one under node --test, any other by its suite
 #   bash test/all.sh [--plan] --shard=k/n     the kth of n shares of the list, evened by test/suite-seconds.json, a long suite cut into parts
+#   In an Actions job, a long suite named after its --shard run reds runs only the parts red there.
 #   --plan prints what would run and runs nothing. A red prints `FAIL <path>` per failing file.
 #   A missing tool fails the run naming its install step.
 
@@ -187,6 +188,16 @@ if (($#)) && ((!${#named[@]})); then
   echo "no named file has a suite to run"
   exit 0
 fi
+# #1077
+red_suites_file=${RUNNER_TEMP:+$RUNNER_TEMP/vault-red-suites}
+if (($#)) && [[ -s $red_suites_file ]]; then
+  parts=()
+  for suite in "${named[@]}"; do
+    mapfile -t red < <(grep -F -- "$suite --part=" "$red_suites_file")
+    if ((${#red[@]})); then parts+=("${red[@]}"); else parts+=("$suite"); fi
+  done
+  named=("${parts[@]}")
+fi
 in_commit=0
 if ((!$#)) && [[ (-n ${GIT_INDEX_FILE:-} || -n ${WFC_GATE_SEAT:-}) && -z ${VAULT_ALL_SUITES:-} ]] &&
   staged="$(git diff --cached --name-only --no-renames)"; then
@@ -295,5 +306,6 @@ process.stdout.write(String(require(`${core}/scripts/lib/suite-ceiling.js`).ceil
     echo "the suite ceiling will not read from workflow-core or is already spent, so this run is not judged against it before it starts"
   fi
 fi
-bash "$vault/test/run-lanes.sh" "${run[@]}" || exit 1
+[[ -n $shard ]] || red_suites_file=''
+VAULT_RED_SUITES=$red_suites_file bash "$vault/test/run-lanes.sh" "${run[@]}" || exit 1
 if (($#)); then echo "${#run[@]} named suite(s) passed"; elif [[ -n $shard ]]; then echo "${#run[@]} suites of shard $shard passed"; else echo "${#run[@]} of ${#suites[@]} suites passed"; fi
