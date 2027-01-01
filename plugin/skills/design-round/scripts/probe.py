@@ -3006,17 +3006,16 @@ def pages(browser, url, *, widths, heights, timeout, given):
             key = tuple(sorted(conditions.device(width).items()))
             if key not in open_:
                 open_[key] = stack.enter_context(
-                    conditions.open_page(
+                    reveal.open_watched(
                         browser,
                         url,
                         width=width,
                         timeout=timeout,
-                        init_scripts=(reveal.WATCH_JS,),
                         **given,
                     )
                 )
             page = open_[key]
-            loops = reveal.load_revealed(page, url, width, heights)
+            loops = reveal.load_revealed(page, url, width, heights).looping
             conditions.refuse_failed_faces(page)
             # #833
             page.request_gc()
