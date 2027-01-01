@@ -7,6 +7,10 @@
   body { margin: 0; background: #ffffff; font: 16px sans-serif; }
   .box { width: 366px; margin: 12px; overflow-x: auto; }
   .row { width: 1207px; }
+  .over { position: relative; width: 390px; height: 40px; }
+  .over img { position: absolute; inset: 0; width: 390px; height: 40px; }
+  .over .box { position: relative; margin: 0; width: 390px; }
+  .beside { display: flex; width: 700px; height: 40px; }
   .card { overflow: hidden; width: 390px; }
   .bare { border: 0; padding: 0; background: none; font: inherit; }
   .shot { position: relative; width: 160px; height: 40px; }
@@ -30,6 +34,9 @@
 <div class="box"><div class="row"><div style="margin-left:900px;width:160px"><input type="checkbox" class="tick dark" aria-label="dark tick" id="dark-tick"></div></div></div>
 <div class="box"><div class="row"><div style="margin-left:900px;width:160px"><label><input type="checkbox" hidden id="labelled-tick"><span class="tick pale" style="display:block"></span>pale label</label></div></div></div>
 <div class="box"><div class="row"><div style="margin-left:900px;width:160px"><span id="faint-words" style="background:#eeeeee;color:#ffffff">faint words</span></div></div></div>
+<div class="box" style="display:flex;flex-direction:row-reverse"><button class="bare" id="start-icon" aria-label="start icon"><svg width="20" height="20"><rect width="20" height="20" fill="#000000"/></svg></button><span style="margin-right:1000px"><button class="bare" id="reversed-icon" aria-label="reversed icon"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></span></div>
+<div class="over"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='white'/%3E%3C/svg%3E" alt=""><div class="box"><div class="row" style="display:flex"><span style="margin-left:900px"><button class="bare" id="hero-chip" style="position:relative;color:#eeeeee">hero chip</button></span></div></div></div>
+<div class="beside"><div class="box" style="width:300px;margin:0"><div class="row" style="display:flex"><span style="margin-left:420px"><button class="bare" id="tab-beside-video" style="position:relative;color:#eeeeee">tab beside video</button></span></div></div><video style="width:400px;height:40px"></video></div>
 <div class="box"><div class="row"><div style="margin-left:900px;width:160px"><button id="shadow-edge" style="border:0;box-shadow:0 0 4px #000;background:#ffffff">shadow edge</button></div></div></div>
 </main>
 </body>

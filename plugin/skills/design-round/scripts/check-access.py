@@ -133,7 +133,9 @@ measure. It measures each question at both:
   chart whose marks show in none of its shots or are replaced by the page
   between them, cannot be measured. Each chart and its box keep their size
   while it is shot. A mark off to the side of a sideways-scrolling box is
-  scrolled into it, shot and read there. With no chart declared, each canvas,
+  scrolled into it, shot and read there, as are the controls, state marks and
+  fills the other contrast readings take; one no scroll shows cannot be
+  measured. With no chart declared, each canvas,
   and each outermost SVG holding a polyline or three or more paths, rects, lines, circles,
   ellipses or polygons, longer than an icon and not hidden as decoration,
   cannot be measured, and its reason says no chart was declared;

@@ -224,6 +224,7 @@ const SHAPES = 'path, rect, circle, ellipse, line, polyline, polygon';
 const solid = (p) => p !== 'none' && !/url\(/.test(p);
 const rectOf = (el) => visiblePart(el, box(el.getBoundingClientRect()));
 const reachable = (el) => !empty(reachablePart(el));
+const register = (name, el, rect = () => rectOf(el), look = () => ({})) => window[name].push({ el, rect, look }) - 1;
 """
 
 MARK_JS = (
@@ -260,31 +261,24 @@ MARK_JS = (
     return null;
   };
 
-  const photo = [], iconOnly = [];
+  const controls = [];
   window.__contrastControls = [];
-  const registered = (el, rect = () => rectOf(el)) => window.__contrastControls.push({ el, rect }) - 1;
   for (const el of document.querySelectorAll(CONTROL)) {
-    if (!shown(el) || disabled(el) || !inScope(el)) continue;
-    if (!reachable(el)) continue;
-    const ground = under(el);
+    if (!shown(el) || disabled(el) || !inScope(el) || !reachable(el)) continue;
     const bare = !drawsText(el) && icons(el).length > 0;
-    if (!ground && !bare) continue;
-    const at = registered(el);
-    if (bare) {
+    const look = () => {
+      if (bare) el.setAttribute('data-contrast-glyph', '');
+      const ground = under(el);
+      if (!ground) return {};
+      if (ground !== 'image') return { photo: { why: `lies over a ${ground}, which a script draws` } };
+      const cs = css(el);
+      const kind = painted(cs.backgroundColor) || cs.backgroundImage !== 'none' ? 'fill'
+        : SIDES.some((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`])) ? 'border' : null;
       el.setAttribute('data-contrast-glyph', '');
-      iconOnly.push({ subject: label(el), at });
-    }
-    if (!ground) continue;
-    if (ground !== 'image') {
-      photo.push({ subject: label(el), why: `lies over a ${ground}, which a script draws` });
-      continue;
-    }
-    const cs = css(el);
-    const kind = painted(cs.backgroundColor) || cs.backgroundImage !== 'none' ? 'fill'
-      : SIDES.some((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`])) ? 'border' : null;
-    el.setAttribute('data-contrast-glyph', '');
-    if (kind) el.setAttribute('data-contrast-box', kind);
-    photo.push({ subject: label(el), at, box: kind, why: null });
+      if (kind) el.setAttribute('data-contrast-box', kind);
+      return { photo: { box: kind, why: null } };
+    };
+    controls.push({ subject: label(el), bare, index: register('__contrastControls', el, undefined, look) });
   }
 
   const dotRows = (root) => {
@@ -340,7 +334,7 @@ MARK_JS = (
     if (!parts.length) continue;
     const union = () => parts.map(rectOf).filter((r) => !empty(r))
       .reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], [Infinity, Infinity, -Infinity, -Infinity]);
-    states.push({ subject: label(el), at: registered(parts[0], union) });
+    states.push({ subject: label(el), index: register('__contrastControls', parts[0], union) });
     window.__contrastStates.push({ el, checked: native ? el.checked : el.getAttribute('aria-checked') });
   }
 
@@ -428,7 +422,7 @@ MARK_JS = (
     forced.push({ subject: label(el), by });
     window.__contrastForced.push(el);
   }
-  return { photo, iconOnly, dots, strayDots, slides, states, charts: chartsOut, strayCharts, forced, scoped: !!window.__scope };
+  return { controls, dots, strayDots, slides, states, charts: chartsOut, strayCharts, forced, scoped: !!window.__scope };
 }
 """.replace("FILL_SIDE", str(FILL_SIDE)).replace("FILL_ALPHA", str(FILL_ALPHA))
 )
@@ -465,8 +459,7 @@ FILLS_JS = (
         .find((c) => c[3] > 0 && c.slice(0, 3).join() !== ground);
       if (!paint) continue;
     } else paint = rgba(rgba(cs.webkitTextFillColor)[3] > 0 ? cs.webkitTextFillColor : cs.color);
-    const at = window.__contrastFills.push({ el, rect: () => rectOf(el) }) - 1;
-    fills.push({ at, order: k, subject: label(el), text: [...paint.slice(0, 3), paint[3] * opacity(el) / opacity(f.el)], fill: f.c.slice(0, 3),
+    fills.push({ index: register('__contrastFills', el), order: k, subject: label(el), text: [...paint.slice(0, 3), paint[3] * opacity(el) / opacity(f.el)], fill: f.c.slice(0, 3),
       size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10), icon });
   }
   return fills;
@@ -594,10 +587,10 @@ SIGNATURE_JS = r"""
 
 # #1061
 VIEW_JS = r"""
-([name, charts, shown, slack]) => {
+([name, groups, read, slack]) => {
   const atRest = !window.__contrastView;
-  const view = window.__contrastView ??= { tried: new Set(), was: new Map(), at: new Map() };
-  shown.forEach((k) => view.tried.add(k));
+  const view = window.__contrastView ??= { tried: new Set(), was: new Map(), seenAt: new Map() };
+  read.forEach((k) => view.tried.add(k));
   const scrollers = (el) => {
     const out = [];
     for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement)
@@ -610,14 +603,14 @@ VIEW_JS = r"""
     return scrollers(el).every((s) => r.left >= leftOf(s) - slack
       && (r.right <= leftOf(s) + s.clientWidth + slack || (r.width > s.clientWidth && r.left < leftOf(s) + s.clientWidth)));
   };
-  const marks = window[name];
-  const at = (k) => scrollers(marks[k].el).map((s) => s.scrollLeft).join();
-  const untried = charts.flat().filter((k) => !view.tried.has(k));
+  const entries = window[name];
+  const at = (k) => scrollers(entries[k].el).map((s) => s.scrollLeft).join();
+  const untried = groups.flat().filter((k) => !view.tried.has(k));
   if (!untried.length) return null;
   const moved = new Set(), brought = new Set();
-  const left = (k) => marks[k].el.getBoundingClientRect().left;
+  const left = (k) => entries[k].el.getBoundingClientRect().left;
   for (const k of atRest ? [] : untried.sort((a, b) => left(a) - left(b))) {
-    const el = marks[k].el, boxes = scrollers(el);
+    const el = entries[k].el, boxes = scrollers(el);
     if (boxes.some((s) => moved.has(s))) continue;
     for (const s of boxes) {
       if (!view.was.has(s)) view.was.set(s, s.scrollLeft);
@@ -625,17 +618,17 @@ VIEW_JS = r"""
       s.scrollBy({ left: r.left + Math.min(r.width, s.clientWidth) / 2 - leftOf(s) - s.clientWidth / 2, behavior: 'instant' });
     }
     view.tried.add(k);
-    if (view.at.get(k)?.has(at(k))) continue;
+    if (view.seenAt.get(k)?.has(at(k))) continue;
     boxes.forEach((s) => moved.add(s));
     brought.add(k);
   }
-  return charts.map((indexes) => {
-    const judge = indexes.filter((k) => brought.has(k) || (!view.tried.has(k) && inView(marks[k].el)));
+  return groups.map((indexes) => {
+    const judge = indexes.filter((k) => brought.has(k) || (!view.tried.has(k) && inView(entries[k].el)));
     for (const k of judge) {
-      view.at.set(k, (view.at.get(k) ?? new Set()).add(at(k)));
-      if (!scrollers(marks[k].el).length) view.tried.add(k);
+      view.seenAt.set(k, (view.seenAt.get(k) ?? new Set()).add(at(k)));
+      if (!scrollers(entries[k].el).length) view.tried.add(k);
     }
-    const c = judge.length && indexes.some((k) => scrollers(marks[k].el).length) && marks[judge[0]].el.closest('[data-contrast-chart]');
+    const c = judge.length && indexes.some((k) => scrollers(entries[k].el).length) && entries[judge[0]].el.closest('[data-contrast-chart]');
     return { judge, rect: c ? visiblePart(c, box(c.getBoundingClientRect())) : null };
   });
 }
@@ -650,8 +643,8 @@ UNVIEW_JS = """
 
 RECTS_JS = r"""
 ([name, indexes]) => indexes.map((k) => {
-  const r = window[name][k].rect();
-  return empty(r) ? null : r;
+  const entry = window[name][k], rect = entry.rect();
+  return empty(rect) ? null : { rect, ...entry.look() };
 })
 """
 
@@ -664,10 +657,12 @@ def _views(page, name, groups, shown):
     page.evaluate(UNVIEW_JS)
 
 
-def _rect_views(page, name, indexes, read):  # #1063
+def _rect_views(page, name, entries, read):  # #1063
+    indexes = sorted({e["index"] for e in entries})
     for (view,) in _views(page, name, [indexes], read):
-        shown = page.evaluate(prelude.labelled_js(RECTS_JS), [name, view["judge"]])
-        yield {k: r for k, r in zip(view["judge"], shown, strict=True) if r}
+        seen = page.evaluate(prelude.labelled_js(RECTS_JS), [name, view["judge"]])
+        seen = dict(zip(view["judge"], seen, strict=True))
+        yield [{**e, **seen[e["index"]]} for e in entries if seen.get(e["index"])]
 
 
 def shoot(page, rects, pad=0):
@@ -940,24 +935,30 @@ def _thin_notes(page, table, texts):
 
 def _fill_faults(page, parts, table):
     charts = [parts["chart"]] if "chart" in parts else []
+    placed, missed = set(), {}
 
     def held():
         for phase in prelude.phases_or_none(page):
             entries = page.evaluate(prelude.labelled_js(FILLS_JS), charts)
-            read = set()
-            for rects in _rect_views(
-                page, "__contrastFills", [e["at"] for e in entries], read
-            ):
-                shown = [
-                    {**e, "rect": rects[e["at"]]} for e in entries if e["at"] in rects
-                ]
+            read, viewed = set(), set()
+            for shown in _rect_views(page, "__contrastFills", entries, read):
                 if not shown:
                     continue
                 ground = shoot(page, [e["rect"] for e in shown])
-                read.update(e["at"] for e in shown if fill_drawn(ground, e))
+                viewed.update(e["order"] for e in shown)
+                read.update(e["index"] for e in shown if fill_drawn(ground, e))
                 yield phase, shown, ground
+            placed.update(viewed)
+            missed.update(
+                {e["order"]: e["subject"] for e in entries if e["order"] not in viewed}
+            )
 
-    return fill_faults(held(), table)
+    faults = fill_faults(held(), table)
+    return faults, [
+        f"{subject} {UNREACHED}"
+        for order, subject in missed.items()
+        if order not in placed
+    ]
 
 
 def fill_faults(phased, table):
@@ -1046,86 +1047,73 @@ def _sighting(c, shots, where):
 
 
 UNREACHED = "could not be scrolled into view, so it was not read"
+RESIZED = "changed the page's size between its shots, so it was not read"
 
 
-def _read_glyphs(page, photo, icons, where, *, cache):  # #1063
-    sighted = {k: _sighting(c, None, where) for k, c in enumerate(photo) if c["why"]}
-    figures, read, resized = {}, set(), False
-    wanted = sorted({c["at"] for c in [*photo, *icons] if "at" in c})
-    for rects in _rect_views(page, "__contrastControls", wanted, read):
-        on_photo = {
-            k: {**c, "rect": rects[c["at"]]}
-            for k, c in enumerate(photo)
-            if not c["why"] and c["at"] in rects
-        }
-        bare = {
-            k: {**c, "rect": rects[c["at"]]}
-            for k, c in enumerate(icons)
-            if c["at"] in rects
-        }
-        if not on_photo and not bare:
-            continue
-        shots = _shots(
-            page,
-            list(on_photo.values()),
-            [{**c, "why": None} for c in bare.values()],
-            cache=cache,
+def _keep(kept, index, seen):
+    if not isinstance(kept.get(index), Measured):
+        kept[index] = seen
+
+
+def _read_glyphs(page, controls, where, *, cache):
+    on_photo, icons, read, viewed = {}, {}, set(), set()
+    for shown in _rect_views(page, "__contrastControls", controls, read):
+        photo = [{**c, **c["photo"]} for c in shown if "photo" in c]
+        measurable = [c for c in photo if not c["why"]]
+        bare = [{**c, "why": None} for c in shown if c["bare"]]
+        shots = (
+            _shots(page, measurable, bare, cache=cache) if measurable or bare else None
         )
-        if shots is None:
-            resized = True
-            continue
         unread = set()
-        for k, c in on_photo.items():
-            seen = _sighting(c, shots, where)
-            if isinstance(seen, Unmeasured):
-                unread.add(c["at"])
-            sighted[k] = seen
-        for k, c in bare.items():
-            figures[k] = glyph_figure(shots.drawn, shots.glyph, c["rect"])
-            if figures[k] is None:
-                unread.add(c["at"])
-        read.update(rects.keys() - unread)
-    if resized:
-        return None
-    return (
-        [
-            sighted.get(k) or Unmeasured(c["subject"], where, UNREACHED)
-            for k, c in enumerate(photo)
-        ],
-        [
-            (
-                c["subject"],
-                figures.get(k),
-                "shows no icon the check can find" if k in figures else UNREACHED,
-            )
-            for k, c in enumerate(icons)
-        ],
-    )
+        for c in photo:
+            if shots is None and not c["why"]:
+                seen = Unmeasured(c["subject"], where, RESIZED)
+            else:
+                seen = _sighting(c, shots, where)
+            if isinstance(seen, Unmeasured) and not c["why"]:
+                unread.add(c["index"])
+            _keep(on_photo, c["index"], seen)
+        for c in bare:
+            figure = shots and glyph_figure(shots.drawn, shots.glyph, c["rect"])
+            if figure:
+                seen = Measured(c["subject"], where, figure)
+            else:
+                why = "shows no icon the check can find" if shots else RESIZED
+                seen = Unmeasured(c["subject"], where, why)
+                unread.add(c["index"])
+            _keep(icons, c["index"], seen)
+        viewed.update(c["index"] for c in shown)
+        read.update({c["index"] for c in shown} - unread)
+    for c in controls:
+        if c["index"] not in viewed:
+            kept = icons if c["bare"] else on_photo
+            kept[c["index"]] = Unmeasured(c["subject"], where, UNREACHED)
+    return [
+        [kept[c["index"]] for c in controls if c["index"] in kept]
+        for kept in (on_photo, icons)
+    ]
 
 
-def _read_states(page, states):  # #1063
-    ratios, read = {}, set()
-    wanted = [s["at"] for s in states]
-    for rects in _rect_views(page, "__contrastControls", wanted, read):
-        if not rects:
+def _read_states(page, states):
+    kept, read = {}, set()
+    for shown in _rect_views(page, "__contrastControls", states, read):
+        if not shown:
             continue
-        marks = list(rects.values())
+        marks = [s["rect"] for s in shown]
         on = shoot(page, marks)
         page.evaluate(prelude.labelled_js(STATE_JS), False)
         off = shoot(page, marks)
         page.evaluate(prelude.labelled_js(STATE_JS), True)
-        for k, rect in rects.items():
-            ratios[k] = state_figure(on, off, rect) if on.shape == off.shape else None
-            if ratios[k] is not None:
-                read.add(k)
+        for s in shown:
+            ratio = state_figure(on, off, s["rect"]) if on.shape == off.shape else None
+            if ratio is None:
+                why = "drew no change when its state was flipped, so its state mark was not found"
+                _keep(kept, s["index"], Unmeasured(s["subject"], None, why))
+            else:
+                kept[s["index"]] = Measured(s["subject"], None, ratio)
+                read.add(s["index"])
     return [
-        (
-            s["subject"],
-            ratios.get(s["at"]),
-            "drew no change when its state was flipped, so its state mark was not found"
-            if s["at"] in ratios
-            else UNREACHED,
-        )
+        kept.get(s["index"]) or Unmeasured(s["subject"], None, UNREACHED)
         for s in states
     ]
 
@@ -1174,13 +1162,8 @@ def _slide_sightings(page, mark, *, sightings, unread, cache):
                 f"{subject} never held still {where}, so that slide was not read"
             )
             return
-        found = _read_glyphs(page, mark()["photo"], [], where, cache=cache)
-        if found is None:
-            unread.append(
-                f"the page changed size between its shots {where}, so its controls were not read"
-            )
-        else:
-            sightings.extend(found[0])
+        controls = [{**c, "bare": False} for c in mark()["controls"]]
+        sightings.extend(_read_glyphs(page, controls, where, cache=cache)[0])
 
     decks = mark()["slides"]
     page.evaluate(KEEP_DECKS_JS)
@@ -1257,7 +1240,7 @@ def _photo_verdict(photo, sightings, table):
         measured = [s for s in seen if isinstance(s, Measured)]
         if not measured:
             continue
-        least = min(measured, key=lambda s: s.figure.ratio)
+        least = min(measured, key=lambda s: (s.figure.ratio, s.where is None))
         where, worst = least.where, least.figure
         if worst.ratio < table.photo:
             photo.faults.append(
@@ -1378,46 +1361,43 @@ def measure(page, table, *, parts, absent, texts, fresh):
     )
 
     cache = {}
-    glyphs = _read_glyphs(page, got["photo"], got["iconOnly"], None, cache=cache)
-    if glyphs is None:
-        for q in (photo, ladder):
-            q.unmeasured.append(
-                "the page changed size between its shots of controls, so their glyphs were not read"
-            )
-    else:
-        on_photo += glyphs[0]
-        for subject, f, why in glyphs[1]:
-            if f is None:
-                ladder.unmeasured.append(f"{subject} {why}")
-            elif f.ratio < table.icon:
-                ladder.faults.append(
-                    {
-                        "subject": subject,
-                        "detail": f"is named by its icon alone, at {f.ratio:.2f}:1 ({maths.hexed(f.colour)} against "
-                        f"{maths.hexed(f.next)} next to it); {table.icon:g}:1 needed",
-                    }
-                )
-            else:
-                readings.append(PartReading(subject, "icon", f.ratio))
-
-    for subject, ratio, why in _read_states(page, got["states"]):
-        if ratio is None:
-            ladder.unmeasured.append(f"{subject} {why}")
-        elif ratio < table.state:
+    sighted, icons = _read_glyphs(page, got["controls"], None, cache=cache)
+    on_photo += sighted
+    for s in icons:
+        if isinstance(s, Unmeasured):
+            ladder.unmeasured.append(f"{s.subject} {s.why}")
+        elif s.figure.ratio < table.icon:
+            f = s.figure
             ladder.faults.append(
                 {
-                    "subject": subject,
-                    "detail": f"marks its state by a change of {ratio:.2f}:1 between checked and unchecked; "
+                    "subject": s.subject,
+                    "detail": f"is named by its icon alone, at {f.ratio:.2f}:1 ({maths.hexed(f.colour)} against "
+                    f"{maths.hexed(f.next)} next to it); {table.icon:g}:1 needed",
+                }
+            )
+        else:
+            readings.append(PartReading(s.subject, "icon", s.figure.ratio))
+
+    for s in _read_states(page, got["states"]):
+        if isinstance(s, Unmeasured):
+            ladder.unmeasured.append(f"{s.subject} {s.why}")
+        elif s.figure < table.state:
+            ladder.faults.append(
+                {
+                    "subject": s.subject,
+                    "detail": f"marks its state by a change of {s.figure:.2f}:1 between checked and unchecked; "
                     f"{table.state:g}:1 needed",
                 }
             )
         else:
-            readings.append(PartReading(subject, "state mark", ratio))
+            readings.append(PartReading(s.subject, "state mark", s.figure))
 
     if texts is not None:
         ladder.notes.extend(_thin_notes(page, table, texts))
 
-    fills.faults.extend(_fill_faults(page, parts, table))
+    faults, unreached = _fill_faults(page, parts, table)
+    fills.faults.extend(faults)
+    fills.unmeasured.extend(unreached)
 
     measured_charts = [c for c in got["charts"] if not c["why"]]
     unneeded = parts.get("unneeded-mark")

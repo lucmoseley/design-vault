@@ -980,19 +980,19 @@ class ScrolledCharts(unittest.TestCase):  # #1061
         self.assertEqual(self.scrolled, [0, 0, 0, 0])
 
 
-class ScrolledControls(unittest.TestCase):  # #1063
-    @classmethod
-    def setUpClass(cls):
-        from playwright.sync_api import sync_playwright
+def controls_measured(name, **patched):
+    from playwright.sync_api import sync_playwright
 
-        name = "contrast-tier01-scrolled-controls.html"
-        url = pathlib.Path(FIXTURES, name).resolve().as_uri()
-        with sync_playwright() as p:
-            browser = p.chromium.launch()
-            try:
-                page = browser.new_page()
-                page.goto(url)
-                cls.out, readings = contrasts.measure(
+    url = pathlib.Path(FIXTURES, f"contrast-tier01-{name}.html").resolve().as_uri()
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            page = browser.new_page()
+            page.goto(url)
+            with mock.patch.multiple(
+                contrasts, **{"shoot": contrasts.shoot, **patched}
+            ):
+                out, readings = contrasts.measure(
                     page,
                     TABLE,
                     parts={},
@@ -1000,12 +1000,23 @@ class ScrolledControls(unittest.TestCase):  # #1063
                     texts=None,
                     fresh=None,
                 )
-                cls.scrolled = page.evaluate(
-                    "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft)"
-                )
-            finally:
-                browser.close()
-        cls.read = sorted((r.role, r.subject.split(" > ")[-1]) for r in readings)
+            scrolled = page.evaluate(
+                "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft)"
+            )
+        finally:
+            browser.close()
+    read = sorted((r.role, r.subject.split(" > ")[-1]) for r in readings)
+    return out, read, scrolled
+
+
+def named(found):
+    return sorted(line.split(" > ")[-1] for line in found)
+
+
+class ScrolledControls(unittest.TestCase):  # #1063
+    @classmethod
+    def setUpClass(cls):
+        cls.out, cls.read, cls.scrolled = controls_measured("scrolled-controls")
 
     def faulted(self, question):
         found = self.out[question]
@@ -1019,18 +1030,23 @@ class ScrolledControls(unittest.TestCase):  # #1063
                 "button#carded-icon",
                 "button#last-icon",
                 "button#pale-icon",
+                "button#reversed-icon",
                 "button#right-to-left-icon",
                 "input#labelled-tick",
                 "input#pale-tick",
             ],
         )
-        self.assertEqual(self.faulted("vault.controls-on-photo"), ["button#pale-word"])
+        self.assertEqual(
+            self.faulted("vault.controls-on-photo"),
+            ["button#hero-chip", "button#pale-word"],
+        )
         self.assertEqual(
             self.read,
             [
                 ("contrast on its photo", "button#dark-word"),
                 ("icon", "button#dark-icon"),
                 ("icon", "button#first-icon"),
+                ("icon", "button#start-icon"),
                 ("state mark", "input#dark-tick"),
             ],
         )
@@ -1041,19 +1057,43 @@ class ScrolledControls(unittest.TestCase):  # #1063
             self.faulted("vault.forced-colours-edge"), ["button#shadow-edge"]
         )
 
-    def test_a_control_no_view_shows_is_reported(self):
-        control = {"subject": "button#gone", "at": 0, "why": None, "box": None}
-        with mock.patch.object(contrasts, "_rect_views", lambda *_: iter(())):
-            photo, icons = contrasts._read_glyphs(
-                None, [control], [control], None, cache={}
-            )
-            states = contrasts._read_states(None, [control])
-        self.assertEqual([s.why for s in photo], [contrasts.UNREACHED])
-        self.assertEqual(icons, [("button#gone", None, contrasts.UNREACHED)])
-        self.assertEqual(states, [("button#gone", None, contrasts.UNREACHED)])
-
     def test_each_box_is_scrolled_back(self):
-        self.assertEqual(self.scrolled, [0] * 12)
+        self.assertEqual(self.scrolled, [0] * 15)
+
+
+class UnreadControls(unittest.TestCase):  # #1063
+    def test_a_control_no_view_shows_is_reported(self):
+        out, read, _ = controls_measured("unreached")
+        self.assertEqual(read, [])
+        unreached = contrasts.UNREACHED
+        self.assertEqual(
+            named(out["vault.contrast-ladder"].unmeasured),
+            [f"button#stuck-icon {unreached}", f"input#stuck-tick {unreached}"],
+        )
+        self.assertEqual(
+            named(out["vault.fill-text"].unmeasured),
+            [f"span#stuck-words {unreached}", f"svg {unreached}"],
+        )
+
+    def test_a_view_that_resizes_the_page_keeps_the_readings_of_the_others(self):
+        shoot = contrasts.shoot
+        taken = []
+
+        def grown(page, *args):
+            taken.append(args)
+            page.evaluate(
+                "n => { if ([...document.querySelectorAll('.box')].some((e) => e.scrollLeft)) {"
+                " const d = document.createElement('div'); d.style.height = `${n * 1000}px`; document.body.append(d); } }",
+                len(taken),
+            )
+            return shoot(page, *args)
+
+        out, read, _ = controls_measured("scrolled-controls", shoot=grown)
+        self.assertIn(("icon", "button#first-icon"), read)
+        self.assertIn(
+            f"button#pale-icon {contrasts.RESIZED}",
+            named(out["vault.contrast-ladder"].unmeasured),
+        )
 
 
 class MovingCharts(unittest.TestCase):  # #848

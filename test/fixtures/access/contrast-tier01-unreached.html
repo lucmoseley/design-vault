@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controls a snapping box never shows</title>
+<style>
+  body { margin: 0; background: #ffffff; font: 16px sans-serif; }
+  .box { width: 366px; margin: 12px; overflow-x: auto; scroll-snap-type: x mandatory; }
+  .row { width: 1207px; display: flex; }
+  .stop { scroll-snap-align: start; width: 1px; height: 20px; }
+  .far { margin-left: 900px; }
+</style>
+</head>
+<body>
+<main>
+<div class="box"><div class="row"><span class="stop"></span><button class="far" id="stuck-icon" aria-label="stuck icon" style="border:0;padding:0;background:none"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></div></div>
+<div class="box"><div class="row"><span class="stop"></span><input class="far" id="stuck-tick" type="checkbox" aria-label="stuck tick" style="appearance:none;width:20px;height:20px;margin-right:0;border:2px solid #000000"></div></div>
+<div class="box"><div class="row"><span class="stop"></span><span class="far" id="stuck-words" style="background:#eeeeee;color:#ffffff">faint words</span></div></div>
+</main>
+</body>
+</html>
