@@ -417,7 +417,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
 
   function swappedSuite(d, log) {
     const file = path.join(d, "swapped.js");
-    // a 10 s hold, past a sample slowed by a loaded runner: guess, #1051
+    // a 3 s hold, past the 1 s sample: guess, #728
     fs.writeFileSync(file, `const fs = require("node:fs");
 const { fakeProc } = require(${JSON.stringify(path.join(__dirname, "proc-fake"))});
 fs.appendFileSync(${JSON.stringify(log)}, "swapped start\\n");
