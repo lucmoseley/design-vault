@@ -2631,7 +2631,6 @@ def _written(page, spec, rows, authored):
 
 def _written_width(texts, computed, row):
     drawn = float(computed.removesuffix("px"))
-    # a `var()` in a box shorthand gives every side's width
     named = [
         width
         for text in texts
