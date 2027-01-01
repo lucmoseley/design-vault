@@ -142,18 +142,17 @@ import crash_exit  # noqa: E402
 crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
-import base64  # noqa: E402
 import concurrent.futures  # noqa: E402
 import collections  # noqa: E402
 import functools  # noqa: E402
 import importlib  # noqa: E402
-import io  # noqa: E402
 import itertools  # noqa: E402
 import json  # noqa: E402
 import math  # noqa: E402
 import re  # noqa: E402
 import time  # noqa: E402
 import siblings  # noqa: E402
+from fail_open import fail_open  # noqa: E402
 
 page_reading = siblings.load(HERE, "page-reading.py")
 
@@ -526,6 +525,14 @@ def sweep(player):
     player.play(300)
 
 
+def _await_faces(player, timeout):
+    player.until(
+        lambda: player.page.evaluate(conditions.FACES_SETTLED_JS),
+        timeout,
+        "its web faces never finished loading",
+    )
+
+
 def measure(at, launch=None):
     if launch and not set(stepped.ARGS) <= set(launch.args):
         raise ValueError("a launch given to measure() needs stepped.ARGS")
@@ -561,11 +568,7 @@ def measure(at, launch=None):
                 "shown": page_reading.NAMES_SHOWN,
             },
         )
-        player.until(
-            lambda: page.evaluate(conditions.FACES_SETTLED_JS),
-            at.timeout,
-            "its web faces never finished loading",
-        )
+        _await_faces(player, at.timeout)
         reasons += conditions.failed_faces(page)
         if reasons:
             raise runner.UnmeasurableError(reasons)
@@ -678,11 +681,9 @@ progress = siblings.load(HERE, "progress.py")
 TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
 CONTROL_CAP = 30  # guess, #318
-# #1096
 MEDIA_INIT = r"""
 (() => {
-  const seen = (window.__videos = new Set());
-  const note = (e) => { if (e.target instanceof HTMLVideoElement) seen.add(e.target); };
+  const note = (e) => { if (e.target instanceof HTMLVideoElement) window.__vaultPlayed?.(); };
   const listen = (root) => root.addEventListener('play', note, true);
   listen(document);
   const { attachShadow } = Element.prototype;
@@ -697,10 +698,6 @@ MEDIA_INIT = r"""
     return play.call(this);
   };
 })();
-"""
-VIDEO_JS = r"""
-() => [...(window.__videos || []), ...document.querySelectorAll('video')]
-  .some((v) => !v.paused || v.played.length > 0 || v.autoplay)
 """
 CELL_PX = 4  # guess under WCAG's 0.1° fine-pattern limit, about 4 px at 60 cm, #318
 SETTLE_MS = 3000  # guess, #318
@@ -744,16 +741,14 @@ class Opener:
     def stepping(self, viewport):
         ctx = runner.new_context(self.browser, viewport=viewport)
         self.contexts.append(ctx)
+        played = []
+        ctx.expose_binding("__vaultPlayed", lambda source: played.append(True))
         ctx.add_init_script(MEDIA_INIT)
         player = stepped.Stepped(ctx)
+        player.played = played
         player.page.set_default_timeout(self.at.timeout)
         player.load(self.at.url, runner.LOAD_TIMEOUT_MS)
-        # #1096
-        player.until(
-            lambda: player.page.evaluate(conditions.FACES_SETTLED_JS),
-            self.at.timeout,
-            "its web faces never settled",
-        )
+        _await_faces(player, self.at.timeout)
         conditions.refuse_failed_faces(player.page)
         return player
 
@@ -1014,38 +1009,50 @@ def carousel_check(open_page, at, values, phone):
 
 
 def _film(player, seconds):
-    return [player.picture() for _ in range(player.frames_in(seconds * 1000))]
+    pictures = []
+    try:
+        for _ in range(player.frames_in(seconds * 1000)):
+            pictures.append(player.picture())
+    except runner.HungCallError as exc:  # ruling:R1096-1
+        fail_open(exc, "only the pictures taken before a hung frame are judged")
+        return pictures, exc
+    return pictures, None
 
 
-def _read(pictures, size):
-    import numpy as np
-    from PIL import Image
-
-    cells = (size["width"] // CELL_PX, size["height"] // CELL_PX)
-    read, rgb, times, last = {}, [], [], None
-    for n, data in enumerate(pictures):
-        if data is None or data == last:
-            continue
-        last = data
-        if last not in read:
-            png = Image.open(io.BytesIO(base64.b64decode(last))).convert("RGB")
-            read[last] = np.asarray(png.resize(cells, Image.BOX), dtype=np.float64)
-        rgb.append(read[last])
-        times.append(n * stepped.FRAME_MS / 1000)
-    return (np.stack(rgb) / 255 if rgb else np.zeros((0,))), times
+def _has_video(player, hung):
+    if player.played or hung:
+        return bool(player.played)
+    nodes = [player.cdp.send("DOM.getDocument", {"depth": -1, "pierce": True})["root"]]
+    while nodes:
+        node = nodes.pop()
+        if (
+            node["nodeName"] == "VIDEO"
+            and "autoplay" in node.get("attributes", [])[::2]
+        ):
+            return True
+        nodes += node.get("children", []) + node.get("shadowRoots", [])
+        if "contentDocument" in node:
+            nodes.append(node["contentDocument"])
+    return False
 
 
 # #750
 def flash_check(open_page, at, values, phone):
     v = values["flash"]
     size = {"width": int(v["screen_w"]), "height": int(v["screen_h"])}
-    # #1096
     scroll = "(k) => { scrollTo({ top: k * innerHeight, behavior: 'instant' }); }"
     point = records.with_label(records.POINT_JS, page_reading.LABEL_JS)
     faults, flickers, passed, unseen = [], [], [], []
     k, screens = 0, 1
     while k < screens:
-        player = open_page.stepping(size)
+        try:
+            player = open_page.stepping(size)
+        except runner.HungCallError as exc:  # ruling:R1096-1
+            fail_open(exc, f"screen {k + 1} is not judged")
+            unseen.append(f"screen {k + 1} hung while loading frame by frame: {exc}")
+            if k + 1 < screens:
+                unseen.append(f"no screen after {k + 1} was filmed")
+            break
         page = player.page
         if k == 0:
             screens = page.evaluate(
@@ -1054,21 +1061,25 @@ def flash_check(open_page, at, values, phone):
         k += 1
         page.evaluate(scroll, k - 1)
         page.evaluate("() => { window.__filmed = true; }")
-        try:
-            pictures = _film(player, v["watch"])
-        except runner.HungCallError as exc:  # ruling:R1096-1
-            unseen.append(f"screen {k} hung during its film: {exc}")
-            break
-        if not page.evaluate("() => window.__filmed === true"):
+        pictures, hung = _film(player, v["watch"])
+        if hung:
+            unseen.append(
+                f"screen {k} hung during its film, so only what came before was judged: {hung}"
+            )
+            if k < screens:
+                unseen.append(f"no screen after {k} was filmed")
+        elif not page.evaluate("() => window.__filmed === true"):
             unseen.append(f"screen {k} left its page during its film")
-        if any(frame.evaluate(VIDEO_JS) for frame in page.frames):
+        if _has_video(player, hung):
             unseen.append(
                 f"screen {k} was filmed beside a playing video, which plays in "
                 "real time and not frame by frame"
             )
+            if hung:
+                break
             open_page.close()
             continue
-        rgb, times = _read(pictures, size)
+        rgb, times = records.read_pictures(pictures, size, CELL_PX, stepped.FRAME_MS)
         if not times:
             unseen.append(f"screen {k} gave no frame")
         if len(times) >= 2:
@@ -1078,7 +1089,9 @@ def flash_check(open_page, at, values, phone):
                 faults.append(
                     records.fault(
                         "flash",
-                        page.evaluate(point, [x + w / 2, y + h / 2]),
+                        f"the field at {x},{y}"
+                        if hung
+                        else page.evaluate(point, [x + w / 2, y + h / 2]),
                         f"{f['kind']} flashing: {f['transitions']} transitions within one second from "
                         f"{f['from_s']:.1f} s, over {f['share']:.0%} of the {v['field_w']:.0f}x{v['field_h']:.0f} px field at {x},{y} "
                         f"(screen {k})",
@@ -1086,7 +1099,11 @@ def flash_check(open_page, at, values, phone):
                         f"{v['share']:.0%} of a {v['field_w']:.0f}x{v['field_h']:.0f} px field",
                     )
                 )
-            if "flicker" in values:
+            if "flicker" in values and hung:
+                for flicker in records.flickers(kinds, times, CELL_PX, v)[0]:
+                    names = [f"the field at {x},{y}" for x, y in flicker["points"]]
+                    flickers += records.flicker_faults(flicker, names, k, v)
+            elif "flicker" in values:
                 steady, sliding = records.flickers(kinds, times, CELL_PX, v)
                 under = records.with_label(records.UNDER_JS, page_reading.LABEL_JS)
                 with sheets.held_css(page, "* { pointer-events: auto !important; }"):
@@ -1098,6 +1115,8 @@ def flash_check(open_page, at, values, phone):
                             f"{page_reading.listed(page.evaluate(under, sliding))} on screen {k}"
                         )
         open_page.close()
+        if hung:
+            break
     out = {"flash": records.Answer(faults, True, "; ".join(unseen) or None)}
     if "flicker" in values:
         why = list(unseen)
@@ -1508,7 +1527,6 @@ def run_records(at, launch=None):
 
     answered = []
     if filmed:
-        # #1096
         with concurrent.futures.ThreadPoolExecutor(1) as pool:
             answered = pool.submit(film).result()
     with conditions.chromium(at, launch=launch) as browser:

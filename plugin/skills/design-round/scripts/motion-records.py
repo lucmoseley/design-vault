@@ -1,4 +1,6 @@
 import collections
+import base64
+import io
 import itertools
 import math
 import os
@@ -127,6 +129,24 @@ def missing(mode, parts):
         if name not in parts:
             return f"no {name} part declared, by selector or null (--parts)"
     return None
+
+
+def read_pictures(pictures, size, px, frame_ms):
+    import numpy as np
+    from PIL import Image
+
+    cells = (size["width"] // px, size["height"] // px)
+    read, rgb, times, last = {}, [], [], None
+    for n, data in enumerate(pictures):
+        if data is None or data == last:
+            continue
+        last = data
+        if last not in read:
+            png = Image.open(io.BytesIO(base64.b64decode(last))).convert("RGB")
+            read[last] = np.asarray(png.resize(cells, Image.BOX), dtype=np.float64)
+        rgb.append(read[last])
+        times.append(n * frame_ms / 1000)
+    return (np.stack(rgb) / 255 if rgb else np.zeros((0,))), times
 
 
 def fault(mode, subject, detail, fix):
