@@ -1044,7 +1044,6 @@ class PageQuiet(unittest.TestCase):
 
 SHARED = None
 RUN_S = 120  # guess, #181
-HUNG_S = 0.5  # guess, #1081
 
 
 def shared_launch():
@@ -1736,8 +1735,8 @@ class GivenBrowser(unittest.TestCase):
 
         for work in (never, answered):
             stuck = shared_launch()
-            with self.assertRaisesRegex(AssertionError, f"ran past {HUNG_S} s"):
-                bounded(work, seconds=HUNG_S)
+            with self.assertRaisesRegex(AssertionError, "ran past 1 s"):
+                bounded(work, seconds=1)
             self.assertIsNot(shared_launch(), stuck, work.__name__)
             self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
 
@@ -1829,9 +1828,7 @@ class Sweep(unittest.TestCase):
                 "file://"
                 + os.path.abspath(os.path.join(FIXTURES, "scroll-reveal.html"))
             )
-            page.add_style_tag(
-                content="html { scroll-behavior: smooth }"
-            )
+            page.add_style_tag(content="html { scroll-behavior: smooth }")
             flow.sweep(page)
             shown = page.evaluate("() => document.querySelector('#late').className")
         self.assertEqual(shown, "in")
