@@ -2754,11 +2754,23 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/delegated-guard-appends.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/delegated-guard-buttons.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/parts/delegated-guard-child.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-guard-clears.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-guard-compares.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2775,6 +2787,22 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/parts/delegated-guard-nested.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-guard-panel.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-guard-redraws.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-guard-removes.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-guard-sections.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2819,6 +2847,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/parts/delegated-tests.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-two-listeners.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
