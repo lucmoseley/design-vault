@@ -71,7 +71,7 @@ CASES = {
             "pass",
             OVER % '<div class="plate"><a href="/a">Rooms</a></div>',
             HERO + ".plate { background: #fff }",
-            title="passes a link on a wrapper's solid plate",
+            title="passes a link on a wrapper's solid plate #1037",
         ),
         case(
             "pass",
@@ -79,7 +79,7 @@ CASES = {
             "</div></div>",
             HERO + ".plate { background: rgb(255 255 255 / 0.95) }"
             " button { background: none } .page { background: #fff }",
-            title="passes a near-solid plate between a button and the photo",
+            title="passes a near-solid plate between a button and the photo #1037",
         ),
         case(
             "fail",
@@ -93,14 +93,14 @@ CASES = {
             OVER % '<span class="tag">New</span>',
             HERO,
             **TAG,
-            title="fails a bare tag on a photo",
+            title="fails a bare tag on a photo #1037",
         ),
         case(
             "pass",
             OVER % '<span class="tag">New</span>',
             HERO + ".tag { background: #fff }",
             **TAG,
-            title="passes a filled tag on a photo",
+            title="passes a filled tag on a photo #1037",
         ),
         case(
             "no match",
@@ -264,7 +264,7 @@ CASES = {
             "fail",
             STRIPED,
             ".odd th { background: #ccc }",
-            title="fails a strong stripe painted on row header cells",
+            title="fails a strong stripe painted on row header cells #1037",
         ),
         case(
             "pass",
@@ -302,7 +302,7 @@ CASES = {
             "fail",
             "<main>Rooms</main>",
             "html { min-height: 100vh }",
-            title="fails a 100vh minimum height on the root element",
+            title="fails a 100vh minimum height on the root element #1037",
         ),
         case(
             "fail",
@@ -345,7 +345,7 @@ CASES = {
             "fail",
             TABLE,
             "td { font-size: 14px; font-variation-settings: 'wdth' 75 }",
-            title="fails table text both smaller and condensed by a width axis",
+            title="fails table text both smaller and condensed by a width axis #1037",
         ),
         case(
             "pass",
@@ -357,7 +357,7 @@ CASES = {
             "fail",
             TABLE,
             "td { font-size: 14px; font-family: 'Roboto Condensed', sans-serif }",
-            title="fails smaller table text in a condensed family",
+            title="fails smaller table text in a condensed family #1037",
         ),
         case(
             "fail",
@@ -391,14 +391,14 @@ CASES = {
             "fail",
             TABLE,
             "td { display: block }",
-            title="fails cells stacked inside rows not themselves restyled",
+            title="fails cells stacked inside rows not themselves restyled #1037",
         ),
         case(
             "pass",
             "<table><thead><tr><th scope='col'>Room</th></tr></thead><tbody><tr>"
             "<th scope='row'>Garden</th></tr></tbody></table>",
             STACK,
-            title="passes a stacked table whose head row holds column headers",
+            title="passes a stacked table whose head row holds column headers #1037",
         ),
         case("no match", TABLE, title="leaves out a table that is not stacked"),
         case(
@@ -428,7 +428,7 @@ CASES = {
             PILL,
             PILL_CSS + "border-radius: 50% }",
             **TAG,
-            title="passes a radius of 50 per cent",
+            title="passes a radius of 50 per cent #1037",
         ),
         case(
             "fail",
@@ -442,7 +442,7 @@ CASES = {
             PILL,
             PILL_CSS + "border-radius: 99px 0 0 99px }",
             **TAG,
-            title="fails a tag rounded on one side only",
+            title="fails a tag rounded on one side only #1037",
         ),
         case(
             "pass",
@@ -477,7 +477,7 @@ CASES = {
             "fail",
             HEADED.replace("<tr><th>Room</th></tr>", ""),
             LONG,
-            title="fails a long table with an empty thead",
+            title="fails a long table with an empty thead #1037",
         ),
         case(
             "fail",
@@ -488,15 +488,15 @@ CASES = {
         case(
             "no match",
             HEADLESS,
-            title="leaves out a headless table too short to break across pages",
+            title="leaves out a headless table too short to break across pages #1037",
         ),
         case(
             "no match",
             HEADLESS.replace("<table>", '<table role="presentation">'),
             LONG,
-            title="leaves out a long layout table",
+            title="leaves out a long layout table #1037",
         ),
-        case("no match", PROSE, title="leaves out a page with no data table"),
+        case("no match", PROSE, title="leaves out a page with no data table #1037"),
         case(
             "no match",
             HEADED,
@@ -527,43 +527,43 @@ CASES = {
             "pass",
             '<div style="display: flex; flex-direction: column; height: 101px"><p>A</p></div>',
             "p { margin: auto 0 0 }",
-            title="passes a vertical auto margin that takes up free space",
+            title="passes a vertical auto margin that takes up free space #1037",
         ),
         case(
             "fail",
             "<p>Rooms</p>",
             "p { padding-bottom: 10px }",
-            title="fails padding over 8px off the 4px step",
+            title="fails padding over 8px off the 4px step #1037",
         ),
         case(
             "fail",
             "<p>Rooms</p>",
             "p { padding-right: 5px }",
-            title="fails padding under 8px off the 2px step",
+            title="fails padding under 8px off the 2px step #1037",
         ),
         case(
             "fail",
             "<p>Rooms</p>",
             "p { margin-bottom: 18px }",
-            title="fails a bottom margin off the step",
+            title="fails a bottom margin off the step #1037",
         ),
         case(
             "fail",
             "<p>Rooms</p>",
             "p { margin-left: -10px }",
-            title="fails a negative margin off the step",
+            title="fails a negative margin off the step #1037",
         ),
         case(
             "fail",
             "<p>Rooms</p>",
             "p { margin-right: 7px }",
-            title="fails a right margin off the step",
+            title="fails a right margin off the step #1037",
         ),
         case(
             "fail",
             "<p>Rooms</p>",
             "body { padding: 5px }",
-            title="fails body padding off the step",
+            title="fails body padding off the step #1037",
         ),
         case("no match", "<p>Rooms</p>", title="leaves out a page that sets no space"),
     ],

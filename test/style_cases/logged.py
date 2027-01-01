@@ -149,7 +149,7 @@ CASES = {
             "pass",
             f"<p>{TEXT}</p>",
             AT_48,
-            title="passes unhyphenated body text at a normal measure outside the long word languages",
+            title="passes unhyphenated body text at a normal measure outside the long word languages #1037",
         ),
         case(
             "pass",

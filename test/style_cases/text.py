@@ -63,21 +63,25 @@ CASES = {
         case(
             "fail",
             p("text-align: justify", tag="figcaption"),
-            title="fails a justified figure caption",
+            title="fails a justified figure caption #1037",
         ),
         case(
             "fail",
             listed("", f'<div style="text-align: justify">{TALE}</div>'),
-            title="fails a justified block of text inside a list item",
+            title="fails a justified block of text inside a list item #1037",
         ),
         case(
             "pass",
             listed(
                 "text-align: justify", f'<div style="text-align: left">{TALE}</div>'
             ),
-            title="passes a justified list item whose only text sits in a left-aligned block",
+            title="passes a justified list item whose only text sits in a left-aligned block #1037",
         ),
-        case("fail", cell("text-align: justify"), title="fails a justified table cell"),
+        case(
+            "fail",
+            cell("text-align: justify"),
+            title="fails a justified table cell #1037",
+        ),
         case(
             "fail",
             p("text-align: left", AR, attrs=' dir="rtl" lang="ar"'),
@@ -99,7 +103,7 @@ CASES = {
         case(
             "pass",
             f"<section>{P}{p('text-align: left')}</section>",
-            title="passes a left declaration beside the default in one section",
+            title="passes a left declaration beside the default in one section #1037",
         ),
         case(
             "fail",
@@ -109,12 +113,12 @@ CASES = {
         case(
             "fail",
             f"<section>{P}{p('text-align: right', 'Sea side')}</section>",
-            title="fails a right-aligned one-line block beside left-aligned text",
+            title="fails a right-aligned one-line block beside left-aligned text #1037",
         ),
         case(
             "fail",
             f'<section><h2 style="text-align: right">Rooms</h2>{P}</section>',
-            title="fails a right-aligned heading over left-aligned text",
+            title="fails a right-aligned heading over left-aligned text #1037",
         ),
         case(
             "pass",
@@ -163,17 +167,17 @@ CASES = {
         case(
             "fail",
             p("text-align: justify; hyphens: manual"),
-            title="fails justified text with manual hyphenation",
+            title="fails justified text with manual hyphenation #1037",
         ),
         case(
             "fail",
             p("text-align: justify; hyphens: auto; letter-spacing: 1px", tag="div"),
-            title="fails letter spacing in a justified div",
+            title="fails letter spacing in a justified div #1037",
         ),
         case(
             "fail",
             cell("text-align: justify; letter-spacing: 1px; hyphens: auto"),
-            title="fails letter spacing in a justified table cell",
+            title="fails letter spacing in a justified table cell #1037",
         ),
         case(
             "pass",
@@ -182,12 +186,12 @@ CASES = {
                 "静かな部屋",
                 attrs=' lang="ja"',
             ),
-            title="passes letter spacing in justified Japanese text",
+            title="passes letter spacing in justified Japanese text #1037",
         ),
         case(
             "fail",
             p("text-align: justify; hyphens: auto", attrs=' lang=""'),
-            title="fails justified text whose language is set empty",
+            title="fails justified text whose language is set empty #1037",
         ),
         case("no match", P, title="leaves out text that is not justified"),
     ],
@@ -210,7 +214,7 @@ CASES = {
         case(
             "fail",
             p("hyphens: auto", tag="div"),
-            title="fails a hyphenated div with no character limits",
+            title="fails a hyphenated div with no character limits #1037",
         ),
         case("no match", P, title="leaves out text without automatic hyphenation"),
     ],
@@ -228,7 +232,7 @@ CASES = {
         case(
             "fail",
             p(HYPHENS, SHY(["aaa"] * 6), tag="div"),
-            title="fails a run of hyphenated lines in a div",
+            title="fails a run of hyphenated lines in a div #1037",
         ),
         case("no match", P, title="leaves out text without automatic hyphenation"),
     ],
@@ -244,17 +248,17 @@ CASES = {
         case(
             "fail",
             p("hyphens: auto; hyphenate-character: '='", tag="div"),
-            title="fails a replaced hyphenation character in a div",
+            title="fails a replaced hyphenation character in a div #1037",
         ),
         case(
             "fail",
             p("hyphenate-character: '='", SHY(["harb", "our"])),
-            title="fails a replaced character on soft hyphen breaks",
+            title="fails a replaced character on soft hyphen breaks #1037",
         ),
         case(
             "pass",
             p("", SHY(["harb", "our"])),
-            title="passes the default character on soft hyphen breaks",
+            title="passes the default character on soft hyphen breaks #1037",
         ),
         case("no match", P, title="leaves out text that is never hyphenated"),
     ],
@@ -277,7 +281,7 @@ CASES = {
         case(
             "fail",
             '<div role="heading" aria-level="2" style="hyphens: auto">Rooms</div>',
-            title="fails automatic hyphenation on an element with the heading role",
+            title="fails automatic hyphenation on an element with the heading role #1037",
         ),
         case("no match", P, title="leaves out a page with no heading"),
     ],
@@ -300,7 +304,7 @@ CASES = {
         case(
             "fail",
             '<h2 style="text-wrap: pretty; text-align: center">Rooms</h2>',
-            title="fails a centred heading set pretty",
+            title="fails a centred heading set pretty #1037",
         ),
         case(
             "pass",
@@ -310,7 +314,7 @@ CASES = {
         case(
             "fail",
             "<table><caption>Rooms</caption><tr><td>Loft</td></tr></table>",
-            title="fails a table caption with no wrap style",
+            title="fails a table caption with no wrap style #1037",
         ),
         case(
             "pass",
@@ -320,12 +324,12 @@ CASES = {
         case(
             "fail",
             p("width: 90px; text-wrap: balance", tag="blockquote"),
-            title="fails a balanced quotation over six lines",
+            title="fails a balanced quotation over six lines #1037",
         ),
         case(
             "pass",
             p("width: 90px; text-wrap: pretty", tag="blockquote"),
-            title="passes a pretty quotation over six lines",
+            title="passes a pretty quotation over six lines #1037",
         ),
         case(
             "fail",
@@ -335,24 +339,24 @@ CASES = {
         case(
             "pass",
             '<blockquote style="text-wrap: balance"><p>Quiet rooms.</p></blockquote>',
-            title="passes a balanced short quotation holding a paragraph",
+            title="passes a balanced short quotation holding a paragraph #1037",
         ),
         case(
             "fail",
             listed(
                 "text-wrap: pretty", '<div style="text-wrap: balance">Sea side</div>'
             ),
-            title="fails a balanced block inside a pretty list item",
+            title="fails a balanced block inside a pretty list item #1037",
         ),
         case(
             "pass",
             '<nav><ul><li><a href="#a">Rooms</a></li></ul></nav><h2 style="text-wrap: balance">A</h2>',
-            title="passes an unstyled navigation item beside a balanced heading",
+            title="passes an unstyled navigation item beside a balanced heading #1037",
         ),
         case(
             "pass",
             '<div contenteditable style="text-wrap: stable"><p>Sea</p></div><h2 style="text-wrap: balance">A</h2>',
-            title="passes an editable region's paragraph beside a balanced heading",
+            title="passes an editable region's paragraph beside a balanced heading #1037",
         ),
         case("no match", NONE, title="leaves out a page with no text"),
     ],
@@ -389,12 +393,12 @@ CASES = {
         case(
             "fail",
             '<div contenteditable><p style="text-wrap: pretty">Sea</p></div>',
-            title="fails a pretty paragraph inside an editable region",
+            title="fails a pretty paragraph inside an editable region #1037",
         ),
         case(
             "no match",
             '<div contenteditable="false" style="text-wrap: pretty">Sea</div>',
-            title="leaves out a region marked not editable",
+            title="leaves out a region marked not editable #1037",
         ),
         case("no match", P, title="leaves out a page with nothing editable"),
         case(
@@ -423,7 +427,7 @@ CASES = {
         case(
             "fail",
             f'<div style="column-width: 100px">{P * 40}</div>',
-            title="fails width-set columns taller than one screen",
+            title="fails width-set columns taller than one screen #1037",
         ),
         case(
             "fail",
@@ -433,7 +437,7 @@ CASES = {
         case(
             "fail",
             f'<div style="column-width: 100px"><h2>Rooms</h2>{P}</div>',
-            title="fails a heading that does not span width-set columns",
+            title="fails a heading that does not span width-set columns #1037",
         ),
         case(
             "pass",
@@ -459,13 +463,15 @@ CASES = {
         case(
             "fail",
             p("padding-right: 20px"),
-            title="fails right padding on a plain paragraph",
+            title="fails right padding on a plain paragraph #1037",
         ),
         case(
             "fail", p("margin-left: 20px"), title="fails a left margin on a paragraph"
         ),
         case(
-            "fail", p("margin-right: 20px"), title="fails a right margin on a paragraph"
+            "fail",
+            p("margin-right: 20px"),
+            title="fails a right margin on a paragraph #1037",
         ),
         case(
             "fail",
@@ -480,12 +486,12 @@ CASES = {
         case(
             "pass",
             p("max-width: 20ch; margin: 0 auto"),
-            title="passes auto margins centring a capped paragraph",
+            title="passes auto margins centring a capped paragraph #1037",
         ),
         case(
             "pass",
             p("max-width: 20ch; margin-inline: auto"),
-            title="passes logical auto margins centring a capped paragraph",
+            title="passes logical auto margins centring a capped paragraph #1037",
         ),
         case(
             "no match",
@@ -505,12 +511,12 @@ CASES = {
         case(
             "pass",
             p("padding: 8px 16px; background: #eee"),
-            title="passes side padding on a paragraph with its own fill",
+            title="passes side padding on a paragraph with its own fill #1037",
         ),
         case(
             "pass",
             p("padding-left: 16px; border-left: 4px solid"),
-            title="passes side padding on a paragraph with its own side rule",
+            title="passes side padding on a paragraph with its own side rule #1037",
         ),
         case("no match", NONE, title="leaves out a page with no paragraph"),
     ],
@@ -524,16 +530,16 @@ CASES = {
         ),
         case("fail", p("max-width: 600px"), title="fails a cap in pixels"),
         case("fail", p("max-width: 60%"), title="fails a percentage cap under 100"),
-        case("fail", p("width: 600px"), title="fails a fixed width with no cap"),
+        case("fail", p("width: 600px"), title="fails a fixed width with no cap #1037"),
         case(
             "fail",
             p("max-width: 600px", tag="div"),
-            title="fails a pixel cap on a div of text",
+            title="fails a pixel cap on a div of text #1037",
         ),
         case(
             "pass",
             p("max-width: 100%") + p("max-width: 34em"),
-            title="passes a cap of 100 percent beside a cap in em",
+            title="passes a cap of 100 percent beside a cap in em #1037",
         ),
         case(
             "pass",
@@ -593,31 +599,31 @@ CASES = {
             "fail",
             cell("text-align: right", "+44 20 7946 0000"),
             CELLS,
-            title="fails a right-aligned international phone number",
+            title="fails a right-aligned international phone number #1037",
         ),
         case(
             "fail",
             cell("text-align: right", "020 7946 0000"),
             CELLS,
-            title="fails a right-aligned phone number opening with zero",
+            title="fails a right-aligned phone number opening with zero #1037",
         ),
         case(
             "fail",
             cell("text-align: right", "2026-05-01"),
             CELLS,
-            title="fails a right-aligned date in digits",
+            title="fails a right-aligned date in digits #1037",
         ),
         case(
             "fail",
             cell("text-align: right", "1 May 2026"),
             CELLS,
-            title="fails a right-aligned date naming its month",
+            title="fails a right-aligned date naming its month #1037",
         ),
         case(
             "fail",
             cell("text-align: right", "SW1A 1AA"),
             CELLS,
-            title="fails a right-aligned postcode",
+            title="fails a right-aligned postcode #1037",
         ),
         case("no match", P, title="leaves out a page with no table"),
     ],
@@ -643,7 +649,7 @@ CASES = {
         case(
             "pass",
             listed("list-style-type: '• '"),
-            title="passes a bullet and space written as the marker",
+            title="passes a bullet and space written as the marker #1037",
         ),
         case(
             "pass",
@@ -656,7 +662,7 @@ CASES = {
         case(
             "fail",
             listed("list-style: none", inside='<svg width="9" height="9"></svg>'),
-            title="fails an icon marker that screen readers are not kept from",
+            title="fails an icon marker that screen readers are not kept from #1037",
         ),
         case(
             "fail",
@@ -673,12 +679,12 @@ CASES = {
             "fail",
             listed("list-style: none"),
             'li::before { content: "✅ " }',
-            title="fails an emoji drawn before the item",
+            title="fails an emoji drawn before the item #1037",
         ),
         case(
             "fail",
             listed("list-style: none", "✅ Sea side"),
-            title="fails an emoji opening the item's text",
+            title="fails an emoji opening the item's text #1037",
         ),
         case(
             "fail",
@@ -688,7 +694,7 @@ CASES = {
         case(
             "fail",
             listed("list-style-image: linear-gradient(red, red)"),
-            title="fails an image as the marker",
+            title="fails an image as the marker #1037",
         ),
         case(
             "no match", "<ol><li>Sea side</li></ol>", title="leaves out an ordered list"
@@ -720,27 +726,27 @@ CASES = {
             '<p class="name">Ann McNamara</p>',
             ".name { font-variant: small-caps }",
             **NAME,
-            title="fails a name set in small capitals",
+            title="fails a name set in small capitals #1037",
         ),
         case(
             "pass",
             '<input autocomplete="name" aria-label="Name">',
-            title="passes a name field that keeps the typed case",
+            title="passes a name field that keeps the typed case #1037",
         ),
         case(
             "fail",
             '<input autocomplete="name" aria-label="Name" style="text-transform: uppercase">',
-            title="fails a name field transformed to upper case",
+            title="fails a name field transformed to upper case #1037",
         ),
         case(
             "fail",
             '<input autocomplete="shipping family-name" aria-label="Name" autocapitalize="characters">',
-            title="fails a name field that capitalises every character",
+            title="fails a name field that capitalises every character #1037",
         ),
         case(
             "fail",
             '<input autocomplete="given-name" aria-label="Name" pattern="[A-Z ]+">',
-            title="fails a name field whose pattern takes only capitals",
+            title="fails a name field whose pattern takes only capitals #1037",
         ),
         case("no match", P, title="leaves out a page with no name or name field"),
     ],
@@ -770,14 +776,14 @@ CASES = {
             '<span class="badge">Sold out</span>',
             ".badge { text-transform: lowercase }",
             **BADGE,
-            title="fails a badge transformed to lower case",
+            title="fails a badge transformed to lower case #1037",
         ),
         case(
             "fail",
             '<span class="badge">Sold out</span>',
             ".badge { font-variant-caps: all-small-caps }",
             **BADGE,
-            title="fails a badge set in all small capitals",
+            title="fails a badge set in all small capitals #1037",
         ),
         case(
             "no match",
@@ -802,7 +808,7 @@ CASES = {
         case(
             "pass",
             "<textarea></textarea>",
-            title="passes a text area at the default spellcheck",
+            title="passes a text area at the default spellcheck #1037",
         ),
         case(
             "pass",
@@ -812,7 +818,7 @@ CASES = {
         case(
             "pass",
             "<div contenteditable>Sea</div>",
-            title="passes an editable region at the default spellcheck",
+            title="passes an editable region at the default spellcheck #1037",
         ),
         case(
             "fail",
@@ -827,7 +833,7 @@ CASES = {
         case(
             "fail",
             '<form spellcheck="false"><textarea></textarea></form>',
-            title="fails a text area that inherits spellcheck off from its form",
+            title="fails a text area that inherits spellcheck off from its form #1037",
         ),
         case(
             "pass",
@@ -837,7 +843,7 @@ CASES = {
         case(
             "pass",
             '<textarea spellcheck="false" style="font-family: monospace"></textarea>',
-            title="passes spellcheck off on a text area set in monospace",
+            title="passes spellcheck off on a text area set in monospace #1037",
         ),
         case(
             "pass",
@@ -879,12 +885,12 @@ CASES = {
         case(
             "fail",
             "<p><u style='text-decoration-skip-ink: none'>gypsy</u></p>",
-            title="fails an underline element that never skips ink",
+            title="fails an underline element that never skips ink #1037",
         ),
         case(
             "fail",
             "<div style='text-decoration: underline; text-decoration-skip-ink: none'>gypsy</div>",
-            title="fails a styled underline on a div that never skips ink",
+            title="fails a styled underline on a div that never skips ink #1037",
         ),
         case(
             "pass",
@@ -895,13 +901,13 @@ CASES = {
         case(
             "fail",
             '<p lang="ja"><u>静かな部屋</u></p>',
-            title="fails a Japanese underline left at the default",
+            title="fails a Japanese underline left at the default #1037",
         ),
         case(
             "no match",
             P,
             "p { text-decoration-skip-ink: none }",
-            title="leaves out text with no underline",
+            title="leaves out text with no underline #1037",
         ),
     ],
     "vault.link-red-green": [
@@ -1033,17 +1039,17 @@ CASES = {
             "fail",
             "<div>Sea</div>",
             "div { -webkit-text-stroke: 2px }",
-            title="fails an outlined div at the default paint order",
+            title="fails an outlined div at the default paint order #1037",
         ),
         case(
             "fail",
             SVG_TEXT.format("stroke: red"),
-            title="fails stroked SVG text at the default paint order",
+            title="fails stroked SVG text at the default paint order #1037",
         ),
         case(
             "pass",
             SVG_TEXT.format("stroke: red; paint-order: stroke fill"),
-            title="passes stroked SVG text painted stroke first",
+            title="passes stroked SVG text painted stroke first #1037",
         ),
         case(
             "no match",
@@ -1067,7 +1073,7 @@ CASES = {
         case(
             "fail",
             "<p><ruby>漢<rt style='ruby-position: under'>kan</rt></ruby></p>",
-            title="fails an annotation alone set under its base",
+            title="fails an annotation alone set under its base #1037",
         ),
         case("no match", P, title="leaves out a page with no ruby"),
     ],
@@ -1111,17 +1117,17 @@ CASES = {
         case(
             "fail",
             "<table><tr><th style='white-space: pre'>Sea</th></tr></table>",
-            title="fails a table heading cell that preserves spaces",
+            title="fails a table heading cell that preserves spaces #1037",
         ),
         case(
             "fail",
             listed("", "<div style='white-space: pre'>Sea</div>"),
-            title="fails a block inside a list item that preserves spaces",
+            title="fails a block inside a list item that preserves spaces #1037",
         ),
         case(
             "fail",
             "<p>He said <q style='white-space: pre'>Sea</q></p>",
-            title="fails an inline quotation that preserves spaces",
+            title="fails an inline quotation that preserves spaces #1037",
         ),
         case(
             "pass",
@@ -1161,27 +1167,27 @@ CASES = {
         case(
             "fail",
             p("margin-left: 20px"),
-            title="fails a margin on the physical left only",
+            title="fails a margin on the physical left only #1037",
         ),
         case(
             "fail",
             p("padding: 0 24px 0 0"),
-            title="fails padding on the physical right only",
+            title="fails padding on the physical right only #1037",
         ),
         case(
             "fail",
             '<div style="border-left: 4px solid">Sea</div>',
-            title="fails a border on the physical left only",
+            title="fails a border on the physical left only #1037",
         ),
         case(
             "pass",
             p("text-align: left", attrs=' dir="ltr" lang="en"'),
-            title="passes left alignment on text marked left to right",
+            title="passes left alignment on text marked left to right #1037",
         ),
         case(
             "fail",
             p("", AR, attrs=' lang="ar"'),
-            title="fails a right-to-left language with no dir",
+            title="fails a right-to-left language with no dir #1037",
         ),
         case(
             "pass",
@@ -1191,12 +1197,12 @@ CASES = {
         case(
             "fail",
             p("direction: rtl", AR, attrs=' lang="ar"'),
-            title="fails a direction set by CSS without dir",
+            title="fails a direction set by CSS without dir #1037",
         ),
         case(
             "fail",
             f'<div dir="rtl" lang="ar"><p lang="en">{TALE}</p></div>',
-            title="fails a left-to-right language that inherits right-to-left direction",
+            title="fails a left-to-right language that inherits right-to-left direction #1037",
         ),
         case(
             "pass",
@@ -1210,7 +1216,7 @@ CASES = {
         case(
             "pass",
             PHOTO.format("transform: rotate(180deg)"),
-            title="passes a photograph turned half round in the plane",
+            title="passes a photograph turned half round in the plane #1037",
         ),
         case(
             "fail",
@@ -1220,17 +1226,17 @@ CASES = {
         case(
             "fail",
             PHOTO.format("transform: rotateY(180deg)"),
-            title="fails a photograph flipped by a 3D rotation transform",
+            title="fails a photograph flipped by a 3D rotation transform #1037",
         ),
         case(
             "fail",
             PHOTO.format("rotate: y 180deg"),
-            title="fails a photograph flipped by the rotate property",
+            title="fails a photograph flipped by the rotate property #1037",
         ),
         case(
             "fail",
             PHOTO.format("scale: -1 1"),
-            title="fails a photograph flipped by the scale property",
+            title="fails a photograph flipped by the scale property #1037",
         ),
         case(
             "fail",
@@ -1241,24 +1247,24 @@ CASES = {
         case(
             "fail",
             f'<figure style="scale: -1 1">{PHOTO.format("")}</figure>',
-            title="fails a photograph inside a mirrored figure",
+            title="fails a photograph inside a mirrored figure #1037",
         ),
         case(
             "fail",
             '<svg role="img" aria-label="Harbour" width="90" height="60" style="scale: -1 1">'
             '<path d="M0 0h9v9z"/></svg>',
-            title="fails a mirrored svg that has a name",
+            title="fails a mirrored svg that has a name #1037",
         ),
         case(
             "no match",
             CHEVRON.format("transform: scaleX(-1)"),
-            title="leaves out a mirrored svg with no name",
+            title="leaves out a mirrored svg with no name #1037",
         ),
         case(
             "no match",
             '<img class="icon" alt="" width="16" height="16" style="scale: -1 1">',
             **ICON,
-            title="leaves out a mirrored image declared an icon",
+            title="leaves out a mirrored image declared an icon #1037",
         ),
         case("no match", P, title="leaves out a page with no art"),
     ],

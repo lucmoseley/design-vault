@@ -2978,6 +2978,10 @@ class Guard(unittest.TestCase):
     def test_every_case_is_of_a_record_the_table_answers_1037(self):
         self.assertLessEqual(set(CASES), set(table_ids()))
 
+    def test_every_case_is_its_own_test_1060(self):
+        tests = unittest.defaultTestLoader.getTestCaseNames(Cases)
+        self.assertEqual(len(tests), sum(map(len, CASES.values())))
+
     def test_a_case_without_a_title_is_refused_by_record_1060(self):
         untitled = {"vault.x": [style_cases.case("pass", "", title=" ")]}
         with self.assertRaisesRegex(ValueError, "vault.x has no title"):

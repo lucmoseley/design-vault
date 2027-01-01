@@ -47,7 +47,7 @@ CASES = {
             f"{P}<blockquote>{WORDS}</blockquote>",
             "p { font-family: 'DejaVu Serif', serif }"
             ' blockquote { font-family: "DejaVu Serif", Georgia, serif }',
-            title="passes stacks that differ only in their fallbacks after one first family",
+            title="passes stacks that differ only in their fallbacks after one first family #1037",
         ),
         case(
             "fail",
@@ -87,14 +87,14 @@ CASES = {
         case(
             "pass",
             "<h2>Rooms <strong>by the sea</strong></h2><p>Quiet.</p>",
-            title="passes a still heavier run inside a heading, which is not emphasis",
+            title="passes a still heavier run inside a heading, which is not emphasis #1037",
         ),
-        case("fail", P, title="fails a page set in a single weight"),
+        case("fail", P, title="fails a page set in a single weight #1037"),
         case(
             "fail",
             "<h2>Rooms</h2><p>Quiet.</p>",
             "p { font-weight: 500 } body { font-weight: 500 }",
-            title="fails body text under 18px set at 500 instead of 400",
+            title="fails body text under 18px set at 500 instead of 400 #1037",
         ),
         case(
             "fail",
@@ -142,31 +142,31 @@ CASES = {
         case(
             "no match",
             "<h2>Rooms <strong>by the sea</strong></h2>",
-            title="leaves out bold inside a heading",
+            title="leaves out bold inside a heading #1037",
         ),
         case(
             "pass",
             STATES,
             "[aria-current] { font-weight: 700 }",
-            title="passes a current page marked 300 units heavier",
+            title="passes a current page marked 300 units heavier #1037",
         ),
         case(
             "fail",
             STATES,
             "[aria-current] { font-weight: 500 }",
-            title="fails a current page marked only 100 units heavier",
+            title="fails a current page marked only 100 units heavier #1037",
         ),
         case(
             "pass",
             TABS,
             TAB_CSS + " [aria-selected=true] { font-weight: 700 }",
-            title="passes a selected tab marked 300 units heavier",
+            title="passes a selected tab marked 300 units heavier #1037",
         ),
         case(
             "fail",
             TABS,
             TAB_CSS + " [aria-selected=true] { font-weight: 600 }",
-            title="fails a selected tab marked only 200 units heavier",
+            title="fails a selected tab marked only 200 units heavier #1037",
         ),
         case(
             "no match",
@@ -194,13 +194,16 @@ CASES = {
             "fail",
             P,
             "p { font: 300 17px serif }",
-            title="fails light weight under 18px",
+            title="fails light weight under 18px #1037",
         ),
         case(
             "fail", P, "p { font: 800 14px serif }", title="fails an 800 weight at 14px"
         ),
         case(
-            "fail", P, "p { font: 900 16px serif }", title="fails a 900 weight at 16px"
+            "fail",
+            P,
+            "p { font: 900 16px serif }",
+            title="fails a 900 weight at 16px #1037",
         ),
         case(
             "fail",
@@ -214,7 +217,7 @@ CASES = {
             P,
             "p { font: 700 20px serif } @media (prefers-color-scheme: dark)"
             " { p { font-weight: 800 } }",
-            title="leaves out bold text over 18.66px that changes weight on a dark ground",
+            title="leaves out bold text over 18.66px that changes weight on a dark ground #1037",
         ),
         case(
             "fail",
@@ -258,7 +261,7 @@ CASES = {
         case(
             "fail",
             '<p lang="ja">朝食は7時からです</p>',
-            title="fails Japanese text left open to synthesis",
+            title="fails Japanese text left open to synthesis #1037",
         ),
         case("no match", NONE, title="leaves out a page with no text to draw"),
     ],
@@ -281,7 +284,7 @@ CASES = {
             "no match",
             "<code>ls -l</code>",
             "code { font-family: monospace; font-kerning: none }",
-            title="leaves out monospace code with kerning off",
+            title="leaves out monospace code with kerning off #1037",
         ),
         case("no match", NONE, title="leaves out a page with no text to kern"),
     ],
@@ -308,7 +311,7 @@ CASES = {
             "fail",
             P,
             "p { font-family: Kitsch-serif }",
-            title="fails a family name that merely ends like a generic",
+            title="fails a family name that merely ends like a generic #1037",
         ),
         case("no match", NONE, title="leaves out a page with no text to take a stack"),
         case(
@@ -379,7 +382,7 @@ CASES = {
             P,
             '@font-face { font-family: "Own"; src: local("DejaVu Sans") }'
             " p { font-family: Own, sans-serif }",
-            title="leaves out a face loaded from the reader's own machine",
+            title="leaves out a face loaded from the reader's own machine #1037",
         ),
         case("no match", P, title="leaves out a page that loads no web font"),
     ],
@@ -484,7 +487,7 @@ CASES = {
             "fail",
             '<div aria-live="polite">45 left</div>',
             "div { font-variant-numeric: tabular-nums oldstyle-nums }",
-            title="fails old-style figures in a live region even when tabular",
+            title="fails old-style figures in a live region even when tabular #1037",
         ),
         case(
             "pass",
@@ -501,7 +504,7 @@ CASES = {
             "fail",
             "<p>Prices include VAT 20 per cent on every room.</p>",
             "p { font-variant-numeric: oldstyle-nums }",
-            title="fails old-style figures beside capitals",
+            title="fails old-style figures beside capitals #1037",
         ),
         case(
             "fail",
@@ -532,7 +535,7 @@ CASES = {
         case(
             "fail",
             "<p>A <u>quiet</u> room.</p>",
-            title="fails text marked with the u element",
+            title="fails text marked with the u element #1037",
         ),
         case(
             "fail",
@@ -542,12 +545,12 @@ CASES = {
         case(
             "fail",
             "<p>A <em><strong>quiet</strong></em> room.</p>",
-            title="fails bold nested inside italic",
+            title="fails bold nested inside italic #1037",
         ),
         case(
             "no match",
             "<h2>Rooms <em>by the sea</em></h2>",
-            title="leaves out italic inside a heading",
+            title="leaves out italic inside a heading #1037",
         ),
         case("no match", P, title="leaves out text with no emphasis"),
     ],
@@ -579,7 +582,7 @@ CASES = {
             "pass",
             "<div><strong>98%</strong><p>Rooms taken in June.</p></div>",
             "strong { font-size: 48px }",
-            title="passes a larger figure standing on its own line",
+            title="passes a larger figure standing on its own line #1037",
         ),
         case(
             "fail",
@@ -677,7 +680,7 @@ CASES = {
             "no match",
             '<nav><ul><li><a href="/a">Rooms</a></li></ul></nav>',
             SANS + " li { font-size: 14px }",
-            title="leaves out small text in a navigation list",
+            title="leaves out small text in a navigation list #1037",
         ),
         case("no match", NONE, title="leaves out a page with no text to size"),
         case(
@@ -737,13 +740,13 @@ CASES = {
             "fail",
             "<ul><li>Press <kbd>Q</kbd></li></ul>",
             "kbd { font: inherit; font-size: 0.85em }",
-            title="fails shrunken keyboard text in a list item",
+            title="fails shrunken keyboard text in a list item #1037",
         ),
         case(
             "fail",
             "<blockquote>Run <samp>ok</samp></blockquote>",
             "samp { font: inherit; font-size: 0.85em }",
-            title="fails shrunken sample output in a quotation",
+            title="fails shrunken sample output in a quotation #1037",
         ),
         case(
             "no match",
@@ -765,20 +768,20 @@ CASES = {
             P,
             ":root { --step: clamp(1rem, 0.9rem + 0.5vw, 1.25rem) }"
             " p { font-size: var(--step) }",
-            title="passes a fluid clamp reached through a variable",
+            title="passes a fluid clamp reached through a variable #1037",
         ),
         case(
             "pass",
             P,
             "p { font-size: 1rem } @media (width >= 40em) { p { font-size: 1.25rem } }",
-            title="passes rem sizes stepped at a breakpoint",
+            title="passes rem sizes stepped at a breakpoint #1037",
         ),
         case("fail", P, "p { font-size: 4vw }", title="fails a size in vw alone"),
         case(
             "fail",
             P,
             "p { font-size: clamp(1rem, 4vw, 2rem) }",
-            title="fails a clamp whose preferred value is vw alone",
+            title="fails a clamp whose preferred value is vw alone #1037",
         ),
         case(
             "fail",
@@ -790,7 +793,7 @@ CASES = {
             "fail",
             "<div>Rooms</div>",
             "body { font-size: 2vw }",
-            title="fails a body size in vw inherited by a div",
+            title="fails a body size in vw inherited by a div #1037",
         ),
         case(
             "no match", P, "p { font-size: 1.125rem }", title="leaves out a fixed size"
@@ -814,13 +817,13 @@ CASES = {
             "fail",
             P,
             ":root { --lead: 24px } p { line-height: var(--lead) }",
-            title="fails a px line height reached through a variable",
+            title="fails a px line height reached through a variable #1037",
         ),
         case(
             "fail",
             P,
             "body { line-height: 24px }",
-            title="fails a px line height inherited from the body",
+            title="fails a px line height inherited from the body #1037",
         ),
         case(
             "fail",
@@ -847,14 +850,14 @@ CASES = {
             "pass",
             f"{P}<h2>Rooms</h2>{P}",
             "h2 { margin: 0; padding-top: 40px } p { margin: 0 }",
-            title="passes space above a heading made by padding",
+            title="passes space above a heading made by padding #1037",
         ),
         case(
             "fail",
             f"<section>{P}<h2>Rooms</h2>{P}</section>",
             "section { display: flex; flex-direction: column; gap: 24px }"
             " h2, p { margin: 0 }",
-            title="fails equal flex gaps around a heading",
+            title="fails equal flex gaps around a heading #1037",
         ),
         case(
             "no match",
@@ -929,26 +932,26 @@ CASES = {
             "h2",
             "letter-spacing: 0.06em",
             "FAQ",
-            title="passes a short heading typed in capitals and opened",
+            title="passes a short heading typed in capitals and opened #1037",
         ),
         tracked(
             "fail",
             "h2",
             "letter-spacing: 0",
             "OPENING HOURS",
-            title="fails a heading typed in capitals and left unopened",
+            title="fails a heading typed in capitals and left unopened #1037",
         ),
         tracked(
             "pass",
             "h2",
             "text-transform: uppercase; letter-spacing: 0.06em",
-            title="passes a heading set in capitals by style and opened",
+            title="passes a heading set in capitals by style and opened #1037",
         ),
         tracked(
             "fail",
             "p",
             "font-variant-caps: small-caps",
-            title="fails small capitals left unopened",
+            title="fails small capitals left unopened #1037",
         ),
         tracked(
             "fail",
@@ -972,7 +975,7 @@ CASES = {
             "fail",
             "h3",
             "font-size: 20px; letter-spacing: 0.02em",
-            title="fails a heading at text size opened above zero",
+            title="fails a heading at text size opened above zero #1037",
         ),
         tracked(
             "pass",
