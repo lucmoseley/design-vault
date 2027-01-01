@@ -18,6 +18,10 @@ define $unoutlined = ^none\b|\s0px$
 define $no-outline = where style:outline-style+outline-width matches $unoutlined where style:border-bottom-width = 0px
 define $not-pill = where style:border-top-left-radius per height < 0.5
 define $gradient = where style:background-image matches gradient\(
+define $normal-size = where style:font-size < 18.66px
+define $mid-size = where style:font-size >= 18.66px where style:font-size < 24px
+define $mid-size-light = $mid-size where style:font-weight < 700
+define $mid-size-bold = $mid-size where style:font-weight >= 700
 # 0.179 is where white and black text tie, vault.fill-text
 define $on-dark = where ground as luminance < 0.179
 define $on-light = where ground as luminance >= 0.179
@@ -45,7 +49,8 @@ define $not-in-cell = $judged-apart, figcaption, caption
 define $not-in-text-cell = $not-in-cell, dt, th
 define $cell = css:dt, td, th, :is(dt, td, th) :not(:is(dt, td, th) :is($not-in-cell), :is(dt, td, th) :is($not-in-cell) *)
 define $text-cell = css:td, td :not(td :is($not-in-text-cell), td :is($not-in-text-cell) *)
-define $item = css:li, li :not(li :is($not-in-cell, dt, table), li :is($not-in-cell, dt, table) *)
+define $item-selector = li, li :not(li :is($not-in-cell, dt, table), li :is($not-in-cell, dt, table) *)
+define $item = css:$item-selector
 define $own-prose = css:p, dd, blockquote
 # closed compounds, in most Germanic languages but English and in Uralic ones: https://aclanthology.org/J13-4009.pdf
 define $other-tongue = where lang not matches ^(de|nl|af|sv|da|nb|nn|no|is|fi|et|hu)\b
@@ -117,9 +122,9 @@ vault.colour-pair | css:html, body, body * where authored:color matches . | grou
 vault.colour-pair | css:html, body, body * where authored:background-color matches . where style:background-color as alpha > 0 | colour-set | = 1
 vault.image-fallback-colour | css:body, body * where style:background-image matches url\( where text matches \S | style:background-color as alpha | > 0
 define $over-picture = css:body, body * where own-text = 1 where on-background-image = 1
-vault.image-fallback-colour | $over-picture where style:font-size < 18.66px | contrast | >= 4.5
-vault.image-fallback-colour | $over-picture where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | contrast | >= 4.5
-vault.image-fallback-colour | $over-picture where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight >= 700 | contrast | >= 3
+vault.image-fallback-colour | $over-picture $normal-size | contrast | >= 4.5
+vault.image-fallback-colour | $over-picture $mid-size-light | contrast | >= 4.5
+vault.image-fallback-colour | $over-picture $mid-size-bold | contrast | >= 3
 vault.image-fallback-colour | $over-picture where style:font-size >= 24px | contrast | >= 3
 vault.image-wash | css:body * where over-image = 1 where text matches ^$ where style:background-color as alpha > 0 | style:background-color as alpha | < 0.9
 vault.image-wash | css:body * where over-image = 1 where text matches ^$ $gradient | style:background-image | not matches ^linear-gradient\((?:[^(),]+, )?(?:(?:rgb\([^()]*\)|rgba\([^()]*, 0\.9\d*\))(?: [\d.]+(?:%|px))*(?:, |\)))+(?:$|, url\()
@@ -135,9 +140,9 @@ vault.ground-step | $greys $on-dark-page $on-light | page-contrast | <= 1.3
 vault.ground-step | $greys where fill-distance > 0 | fill-distance | >= 3
 vault.price-ground | css:body *:not(button, button *, [role=button], [role=button] *) where text matches (?i)^\s*(?:(?:from|only|was|now)\s+)?(?:[£$€]\s?\d[\d.,]*|\d[\d.,]*\s?[£$€])(?:\s*(?:/|per\b|a\b|each\b)\s*[a-z]*)?\s*$ | ground as oklch-l | = parent ground as oklch-l
 define $priced = css:body *:not(button, button *, [role=button], [role=button] *) where own-text = 1 where text matches [£$€]\s?\d
-vault.price-ground | $priced where style:font-size < 18.66px | contrast | >= 4.5
-vault.price-ground | $priced where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | contrast | >= 4.5
-vault.price-ground | $priced where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight >= 700 | contrast | >= 3
+vault.price-ground | $priced $normal-size | contrast | >= 4.5
+vault.price-ground | $priced $mid-size-light | contrast | >= 4.5
+vault.price-ground | $priced $mid-size-bold | contrast | >= 3
 vault.price-ground | $priced where style:font-size >= 24px | contrast | >= 3
 vault.footer-ground | part:owner-block | ground as luminance | < self footer-ground:owner-block as luminance
 vault.region-fill | css::is(nav, aside, [role=navigation], [role=complementary], [role=toolbar]):not(header *, [role=banner] *) where in-part:service-bar = 0 where in-part:brand-bar = 0 | ground as oklch-c | < 0.05
@@ -172,9 +177,9 @@ under each scheme
 vault.color-scheme | css:body $on-dark | root style:color-scheme | matches \bdark\b
 vault.color-scheme | css:body $on-light where ground-set = 1 | root style:color-scheme | matches normal|\blight\b
 vault.text-on-dark | $prose $on-dark where ground as oklch-l <= 0.22 | style:color | != rgb(255, 255, 255)
-vault.text-on-dark | $readable $on-dark where style:font-size < 18.66px | contrast | >= 7
-vault.text-on-dark | $readable $on-dark where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | contrast | >= 7
-vault.text-on-dark | $readable $on-dark where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight >= 700 | contrast | >= 4.5
+vault.text-on-dark | $readable $on-dark $normal-size | contrast | >= 7
+vault.text-on-dark | $readable $on-dark $mid-size-light | contrast | >= 7
+vault.text-on-dark | $readable $on-dark $mid-size-bold | contrast | >= 4.5
 vault.text-on-dark | $readable $on-dark where style:font-size >= 24px | contrast | >= 4.5
 define $small-on-dark = $on-dark where style:font-size < 24px
 vault.text-on-dark | part:status-error $small-on-dark | style:color as oklch-c | < 0.05
@@ -183,14 +188,14 @@ vault.text-on-dark | part:status-success $small-on-dark | style:color as oklch-c
 vault.text-on-dark | part:status-information $small-on-dark | style:color as oklch-c | < 0.05
 vault.dark-ground | css:html, body, main $on-dark where style:background-color as alpha = 1 where ground as oklch-l > 0.001 | ground as oklch-l | between 0.18 and 0.22
 vault.dark-ground | css:html:not(:has(video)), body:not(:has(video)), main:not(:has(video)) $on-dark where style:background-color as alpha = 1 where ground as oklch-l <= 0.001 | ground as oklch-l | between 0.18 and 0.22
-vault.dark-ground | css:section, footer $on-dark where style:background-color as alpha = 1 where backdrop as luminance >= 0.179 where ground as oklch-c < 0.05 | ground as oklch-l | between 0.18 and 0.22
-vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-c | >= 0.08
-vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-c | >= 0.08
+vault.dark-ground | css:section, footer $on-dark where style:background-color as alpha = 1 $over-light where ground as oklch-c < 0.05 | ground as oklch-l | between 0.18 and 0.22
+vault.text-colour-strength | $hued-line $normal-size | style:color as oklch-c | >= 0.08
+vault.text-colour-strength | $hued-line $mid-size-light | style:color as oklch-c | >= 0.08
 # guess, #948 ruling:R948-1
-vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-l | <= 0.59
-vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-l | <= 0.59
+vault.text-colour-strength | $hued-line $normal-size | style:color as oklch-l | <= 0.59
+vault.text-colour-strength | $hued-line $mid-size-light | style:color as oklch-l | <= 0.59
 vault.text-colour-strength | $hued-line where style:font-size >= 24px | contrast | >= 3
-vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight >= 700 | contrast | >= 3
+vault.text-colour-strength | $hued-line $mid-size-bold | contrast | >= 3
 vault.native-accent | $browser-drawn-widget where style:accent-color != auto | accent-contrast | >= 3
 vault.native-accent | $browser-drawn-progress where style:accent-color != auto | accent-contrast | >= 3
 vault.selection-colour | $selected | selection-set | = both
@@ -368,7 +373,7 @@ vault.centred-text | $item where style:text-align = center where passage-lines >
 vault.centred-text | $cell where style:text-align = center where passage-lines >= 1 | passage-lines | $centred-lines
 vault.centred-text | $caption where style:text-align = center where passage-lines >= 1 | passage-lines | $centred-lines
 vault.centred-text | css:blockquote where style:text-align = center | lines | $centred-lines
-define $aligned-blocks = css:p, blockquote, dd, figcaption, h1, h2, h3, h4, h5, h6, li, li :not(li :is($not-in-cell, dt, table), li :is($not-in-cell, dt, table) *)
+define $aligned-blocks = css:p, blockquote, dd, figcaption, h1, h2, h3, h4, h5, h6, $item-selector
 vault.alignment-count | $aligned-blocks where own-lines >= 1 where centred-lines not in 1 or 2 or 3 | distinct text-edge within css:section, article, aside, main, header, footer, nav, form | <= 1
 define $justified = css:body * where own-text = 1 where style:text-align = justify
 define $spaced = where lang not matches ^(ja|zh|th|lo|km|my)\b
@@ -605,8 +610,8 @@ vault.table-print-header | css:thead where parent screens > 1 | style:display | 
 vault.table-print-header | css:table:not([role=presentation], [role=none], :has(> thead > tr > :is(th, td))) where screens > 1 | tag | != table
 
 compare scheme=light scheme=dark
-vault.type-weight | $text where style:font-size < 18.66px | style:font-weight | same
-vault.type-weight | $text where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:font-weight | same
+vault.type-weight | $text $normal-size | style:font-weight | same
+vault.type-weight | $text $mid-size-light | style:font-weight | same
 
 across pages
 vault.switch-on | $switch | distinct switch:on as hex | <= 1

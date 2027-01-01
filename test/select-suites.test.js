@@ -209,6 +209,20 @@ test("a file in a test/ directory a suite reads runs that suite: child.py puts t
   assert.deepEqual(ran([unquoted]), ran(["test/child.py"]));
 });
 
+const CASE_FILES = ["test/style_cases/colour.py", "test/style_cases/__init__.py"];
+const caseReaders = () => SUITES.filter((s) => !s.startsWith("python3 ") || /test\/(check-style|siblings)\.test\.py/.test(s));
+
+test("a staged case file, or its package's __init__.py, runs the suite that imports the package (#1060)", () => {
+  for (const file of CASE_FILES) assert.deepEqual(ran([file]), caseReaders(), file);
+});
+
+test("a deleted case file runs the suite that imported its package at HEAD (#1060)", () => {
+  const [gone] = CASE_FILES;
+  const p = plan(SUITES, [gone], { gone: [gone], rev: "HEAD", before: ALL_SH });
+  assert.equal(p.all, undefined);
+  assert.deepEqual(p.suites.filter((s) => !s.why).map((s) => s.suite), caseReaders());
+});
+
 test("a deleted path no suite read at HEAD runs every suite (#488)", () => {
   const gone = "test/gone-helper.py";
   assert.match(plan(SUITES, [gone], { gone: [gone], rev: "HEAD", before: ALL_SH }).all ?? "", /^test\/gone-helper\.py is staged, and no suite is known to read it/);
