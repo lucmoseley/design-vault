@@ -1,4 +1,4 @@
-# #1081
+# #1089
 import bisect
 import contextlib
 import datetime
@@ -1735,8 +1735,8 @@ class GivenBrowser(unittest.TestCase):
 
         for work in (never, answered):
             stuck = shared_launch()
-            with self.assertRaisesRegex(AssertionError, "ran past 1 s"):
-                bounded(work, seconds=1)
+            with self.assertRaisesRegex(AssertionError, "ran past 0.5 s"):
+                bounded(work, seconds=0.5)
             self.assertIsNot(shared_launch(), stuck, work.__name__)
             self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
 
@@ -1829,7 +1829,7 @@ class Sweep(unittest.TestCase):
                 + os.path.abspath(os.path.join(FIXTURES, "scroll-reveal.html"))
             )
             page.add_style_tag(
-                content="html { scroll-behavior: smooth } #late { margin-top: 9000px }"
+                content="html { scroll-behavior: smooth } #late { margin-top: 2000px }"
             )
             flow.sweep(page)
             shown = page.evaluate("() => document.querySelector('#late').className")
