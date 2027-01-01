@@ -1902,6 +1902,7 @@ class ScrollReveals(unittest.TestCase):  # #929
             {
                 "an interval": "setInterval(show, 90)",
                 "a chain": "setTimeout(function poll() { show(); setTimeout(poll, 100); }, 100)",
+                "a poll a timer starts": "setTimeout(() => setInterval(show, 90), 0)",
             }.items(),
             (0, PAST_DUE_MS),
         ):

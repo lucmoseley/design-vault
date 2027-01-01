@@ -176,8 +176,14 @@ WATCHED_JS = (
   if (held.watched) return true;
   const now = performance.now();
   const last = now + (neverDrawn(new Set()).some(inFlow) ? waitMost : pollMost);
-  const pending = held.firstRuns.filter(({ due, ran }) => !ran && due <= last).map(({ due }) => due);
-  if (pending.length) await held.wait(Math.max(now, ...pending) - now + timerLate);
+  let asked = 0;
+  while (!held.watched) {
+    const pending = held.firstRuns.slice(asked).filter(({ due, ran }) => !ran && due <= last).map(({ due }) => due);
+    if (!pending.length) break;
+    asked = held.firstRuns.length;
+    const from = performance.now();
+    await held.wait(Math.max(from, ...pending) - from + timerLate);
+  }
   return held.watched;
 }
 """
