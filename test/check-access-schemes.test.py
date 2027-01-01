@@ -104,6 +104,7 @@ def setUpModule():
         ),
         "edge": lambda: run("edge", "edge"),
         "root": lambda: run("root", "root", CHART),
+        "scrolled": lambda: run("scrolled", "scrolled", NONE),
         "edge-declared": lambda: run("edge-declared", "edge", NONE),
         "details": lambda: run("details", "details", NONE),
         "held": lambda: run("held", details_with_dark_values(), NONE),
@@ -303,6 +304,14 @@ class Faults(unittest.TestCase):
         for plant in ("mask-plant", "gradient-plant"):
             for theme in ("light", "dark"):
                 self.assertIn(f"with a {theme} contrast theme", found[plant])
+
+    def test_a_mark_scrolled_out_of_view_is_scrolled_to_and_read(self):
+        found = faults("scrolled", FORCED)
+        for plant in ("side-icon", "down-icon", "covered-icon"):
+            self.assertIn("with a dark contrast theme", found[plant])
+        for plant in ("side-tab", "side-tick", "side-labelled"):
+            self.assertIn("is a state drawn at", found[plant])
+        self.assertEqual(DONE["scrolled"][2][FORCED]["unmeasured"], [])
 
     def test_a_state_and_an_opt_out_are_named_as_such(self):
         found = faults("fault", FORCED)
@@ -758,6 +767,14 @@ class Marks(unittest.TestCase):
         self.assertEqual(self.shown(disc, ("text", None, [10, 10, 30, 30])), [1])
         self.assertEqual(self.shown(disc, ("icon", "named", [10, 10, 30, 30])), [1])
         self.assertEqual(self.shown(disc, ("text", None, [50, 0, 80, 20])), [0, 1])
+
+    def test_marks_read_at_different_scroll_positions_are_not_compared(self):
+        listed = [{"kind": k, "where": "named"} for k in ("icon", "text")]
+        disc = self.seen([0, 0, 40, 40])
+        words = self.seen([10, 10, 30, 30])._replace(frame="1,0", slid=True)
+        self.assertEqual(schemes.shown_marks(listed, [disc, words]), [0, 1])
+        same = disc._replace(frame="1,0")
+        self.assertEqual(schemes.shown_marks(listed, [same, words]), [1])
 
     def test_the_box_round_every_other_mark_is_the_plots_ground(self):
         plot = ("chart mark", None, [0, 0, 100, 100])
