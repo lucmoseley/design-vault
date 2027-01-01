@@ -77,6 +77,12 @@ else if (reply.fail) {
     const same = reply.sameFault.map((words) => rows.filter((r) => r.fault.includes(words)).map((r) => r.id));
     const alone = rows.filter((r) => !same.flat().includes(r.id)).map((r) => [r.id]);
     answer(`\`\`\`json\n${JSON.stringify({ groups: [...same, ...alone].map((findings) => ({ fault: "x", findings })) })}\n\`\`\``);
+  } else if (reply.names) {
+    const ids = (file, words) => JSON.parse(fs.readFileSync(file, "utf8")).filter((r) => r.fault.includes(words)).map((r) => r.id);
+    const matches = Object.fromEntries(JSON.parse(fs.readFileSync("faults.json", "utf8")).map((r) => [r.id, {}]));
+    for (const [fault, finding, level] of reply.names)
+      for (const k of ids("faults.json", fault)) for (const f of ids("findings.json", finding)) matches[k][f] = level;
+    answer(`\`\`\`json\n${JSON.stringify({ matches })}\n\`\`\``);
   } else if ("structured" in reply) answer(JSON.stringify(reply.structured), { structured: reply.structured });
   else answer(reply.text);
 }
