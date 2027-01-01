@@ -132,7 +132,7 @@ measure. It measures each question at both:
   chart on a canvas or image, a mark painted with a gradient or pattern, or a
   chart whose marks show in none of its shots or are replaced by the page
   between them, cannot be measured. Each chart and its box keep their size
-  while it is shot. A mark off to the side of a sideways-scrolling box is
+  while it is shot. A mark outside what a scrolling box shows is
   scrolled into it, shot and read there, as are the text and edges
   vault.contrast and vault.control-edges read and the controls, state marks and
   fills the other contrast readings take; one no scroll shows cannot be
@@ -425,7 +425,7 @@ MEASURE_JS = (
       range.selectNodeContents(n);
       if (setAside?.has(el)) continue;
       const drawn = [...range.getClientRects()].map((r) => box(r));
-      if (setAside && drawn.some((r) => cutSideways(el, r))) {
+      if (setAside && drawn.some((r) => cutByScroll(el, r))) {
         setAside.set(el, textSpan(el));
         texts.delete(el);
         continue;
@@ -455,7 +455,7 @@ MEASURE_JS = (
       const hint = !/\S/.test(value) && /\S/.test(el.placeholder || '');
       if (!hint && !/\S/.test(value)) continue;
       const cs = css(el), ts = hint ? getComputedStyle(el, '::placeholder') : cs;
-      if (setAside && cutSideways(el, contentBox(el))) {
+      if (setAside && cutByScroll(el, contentBox(el))) {
         setAside.set(el, el);
         continue;
       }
@@ -522,7 +522,7 @@ MEASURE_JS = (
     return found.map((c) => c.boxes);
   };
   const fields = [...document.querySelectorAll(`input, textarea, select, ${ROLES}`)].map(boxesOf).filter(Boolean);
-  const cutOff = (c) => cutSideways(c.el, c.boxes[0].rect);
+  const cutOff = (c) => cutByScroll(c.el, c.boxes[0].rect);
   for (const c of fields.filter(cutOff)) aside.push({ el: c.el, of: c.el, kind: 'control' });
   const controls = controlsOf(fields.filter((c) => !cutOff(c)));
 
@@ -605,7 +605,7 @@ GENERATED_JS = r"""
   return window.__generated.flatMap((g, i) => {
     g.rects = boxes[i] === null ? [] : boxes[i].map((r) => visiblePart(g.el, r)).filter((r) => !empty(r));
     if (wanted && !wanted.includes(i)) return [];
-    if (!wanted && boxes[i]?.some((r) => cutSideways(g.el, r))) {
+    if (!wanted && boxes[i]?.some((r) => cutByScroll(g.el, r))) {
       const was = g.el.getBoundingClientRect(), span = spanOf(boxes[i]);
       const el = standIn(g.el, () => {
         const now = g.el.getBoundingClientRect();

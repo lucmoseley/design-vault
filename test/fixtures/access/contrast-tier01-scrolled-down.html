@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controls below the fold of a scrolling box</title>
+<style>
+  body { margin: 0; background: #ffffff; font: 16px sans-serif; }
+  .box { width: 366px; height: 100px; margin: 12px; overflow-y: auto; }
+  .both { overflow: auto; }
+  .down { margin-top: 500px; }
+  .bare { border: 0; padding: 0; background: none; font: inherit; }
+  .shot { position: relative; width: 160px; height: 40px; }
+  .shot img { position: absolute; inset: 0; width: 160px; height: 40px; }
+  .tick { appearance: none; width: 20px; height: 20px; margin: 0; border: 2px solid #000000; }
+  .tick.pale:checked { background: #eeeeee; }
+  .tick.dark:checked { background: #000000; }
+</style>
+</head>
+<body>
+<main>
+<div class="box"><div class="down"><button class="bare" id="pale-icon" aria-label="pale icon"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></div></div>
+<div class="box"><div class="down"><button class="bare" id="dark-icon" aria-label="dark icon"><svg width="20" height="20"><rect width="20" height="20" fill="#000000"/></svg></button></div></div>
+<div class="box"><div class="down"><div class="shot"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='white'/%3E%3C/svg%3E" alt=""><button class="bare" id="pale-word" style="position:relative;color:#eeeeee">pale word</button></div></div></div>
+<div class="box"><div class="down"><div class="shot"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='white'/%3E%3C/svg%3E" alt=""><button class="bare" id="dark-word" style="position:relative;color:#000000">dark word</button></div></div></div>
+<div class="box"><div class="down"><input type="checkbox" class="tick pale" aria-label="pale tick" id="pale-tick"></div></div>
+<div class="box"><div class="down"><input type="checkbox" class="tick dark" aria-label="dark tick" id="dark-tick"></div></div>
+<div class="box"><div class="down"><span id="faint-words" style="background:#eeeeee;color:#ffffff">faint words</span></div></div>
+<div class="box"><div class="down"><button id="shadow-edge" style="border:0;box-shadow:0 0 4px #000;background:#ffffff">shadow edge</button></div></div>
+<div class="box" style="display:flex;flex-direction:column-reverse"><button class="bare" id="start-icon" aria-label="start icon"><svg width="20" height="20"><rect width="20" height="20" fill="#000000"/></svg></button><div style="margin-bottom:500px;flex:none"><button class="bare" id="reversed-icon" aria-label="reversed icon"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></div></div>
+<div class="box both"><div class="down" style="margin-left:900px;width:160px"><button class="bare" id="corner-icon" aria-label="corner icon"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></div></div>
+<div class="box"><div style="padding:90px 0 500px"><button class="bare" id="straddling-icon" aria-label="straddling icon"><svg width="20" height="20" style="display:block"><rect width="20" height="10" fill="#eeeeee"/><rect y="10" width="20" height="10" fill="#000000"/></svg></button></div></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Text and control edges below the fold</title>
+<style>
+  body { margin: 0; padding: 20px; background: #fff; color: #222; font: 16px sans-serif; }
+  .box { width: 300px; height: 100px; overflow-y: auto; margin-bottom: 20px; }
+  .down { margin-top: 500px; }
+  p { margin: 0; }
+  .faint { color: #ddd; }
+  input { width: 120px; padding: 6px; font: inherit; background: #fff; border: 1px solid #222; }
+  .pale { border-color: #ddd; }
+  .noted::before { content: "Generated note"; color: #ddd; display: block; margin-top: 500px; }
+</style>
+</head>
+<body>
+  <div class="box"><p class="down faint" id="low-faint">Faint words far down</p></div>
+  <div class="box"><div class="noted" id="noted"></div></div>
+  <div class="box"><div class="down"><input class="pale" id="low-pale" aria-label="pale"></div></div>
+  <div class="box"><pre id="lines" style="margin:0;color:#222">one
+two
+three
+four
+five
+six
+seven
+eight
+nine
+<span class="faint" id="tenth">ten, faint</span></pre></div>
+  <div class="box"><div style="padding: 88px 0 500px; background: linear-gradient(#fff 100px, #222 100px)"><p id="straddling" style="line-height: 24px">Words whose lower half is on dark ground</p></div></div>
+</body>
+</html>
