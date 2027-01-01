@@ -13,6 +13,14 @@
   #made::before { content: "Generated words running a long way past the first width of the box they sit in, and on past the second"; }
   input { width: 900px; font: inherit; border: 1px solid #222; color: #222; background: linear-gradient(to right, #fff 0 600px, #222 600px); }
   .snaps { scroll-snap-type: x mandatory; }
+  .flat { height: 0; }
+  .barred { height: 100px; white-space: normal; }
+  .barred .bar { position: sticky; top: 0; height: 30px; background: #fff; z-index: 2; }
+  .barred p { line-height: 20px; background: linear-gradient(#fff 0 100px, #222 100px 120px, #fff 120px); }
+  .cut { width: 200px; overflow: hidden; }
+  .cut p { width: max-content; background: linear-gradient(to right, #fff 0 220px, #222 220px 290px, #fff 290px); }
+  textarea { resize: none; width: 300px; height: 100px; font: inherit; color: #222; border: 1px solid #222; background: linear-gradient(#fff 0 200px, #222 200px) local; }
+  pre { width: 300px; overflow: auto; height: 150px; font-size: 16px; line-height: 20px; }
   .stop { display: inline-block; scroll-snap-align: start; width: 1px; }
 </style>
 </head>
@@ -26,5 +34,25 @@
   <div class="box"><p id="clean">Dark words on white all the way along a line that is far longer than the first width of the box holding it</p></div>
   <div class="box"><p id="long-thin" style="color: #666; font-weight: 300">Thin words on white all the way along a line that is far longer than the first width of the box holding it</p></div>
   <div class="box snaps"><span class="stop"></span><span id="held">Dark words in a box that snaps back to its start, so what lies past the first width cannot be shown</span></div>
+  <div class="box flat"><p>Dark words in a box closed to nothing, which run on and on past the first width it would have</p></div>
+  <div class="box barred"><div class="bar"></div><p id="under-bar">word number 1 and more words word number 2 and more words word number 3 and more words word number 4 and more words word number 5 and more words word number 6 and more words word number 7 and more words word number 8 and more words word number 9 and more words word number 10 and more words word number 11 and more words word number 12 and more words word number 13 and more words word number 14 and more words word number 15 and more words word number 16 and more words word number 17 and more words word number 18 and more words word number 19 and more words word number 20 and more words word number 21 and more words word number 22 and more words word number 23 and more words word number 24 and more words word number 25 and more words word number 26 and more words word number 27 and more words word number 28 and more words word number 29 and more words word number 30 and more words word number 31 and more words word number 32 and more words word number 33 and more words word number 34 and more words word number 35 and more words word number 36 and more words word number 37 and more words word number 38 and more words word number 39 and more words</p></div>
+  <div class="cut"><div class="box"><p id="cut-off">Dark words that run on and on past the first width of their box and go on further still along the line</p></div></div>
+  <textarea id="area" aria-label="area">word number 1 and more words word number 2 and more words word number 3 and more words word number 4 and more words word number 5 and more words word number 6 and more words word number 7 and more words word number 8 and more words word number 9 and more words word number 10 and more words word number 11 and more words word number 12 and more words word number 13 and more words word number 14 and more words word number 15 and more words word number 16 and more words word number 17 and more words word number 18 and more words word number 19 and more words word number 20 and more words word number 21 and more words word number 22 and more words word number 23 and more words word number 24 and more words word number 25 and more words word number 26 and more words word number 27 and more words word number 28 and more words word number 29 and more words word number 30 and more words word number 31 and more words word number 32 and more words word number 33 and more words word number 34 and more words word number 35 and more words word number 36 and more words word number 37 and more words word number 38 and more words word number 39 and more words</textarea>
+  <pre id="code">const total = add(1, 2);
+const words = "Dark words that run on and on past the first width of their box and go on further still";
+
+return total;
+return total;
+return total;
+return total;
+return total;
+return total;
+return total;
+return total;
+return total;
+return total;
+return total;
+return total;
+</pre>
 </body>
 </html>

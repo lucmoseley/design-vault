@@ -591,8 +591,6 @@ VIEW_JS = r"""
   const atRest = !window.__contrastView;
   const view = window.__contrastView ??= { tried: new Set(), was: new Map(), seenAt: new Map() };
   read.forEach((k) => view.tried.add(k));
-  const leftOf = (s) => s.getBoundingClientRect().left + s.clientLeft;
-  const topOf = (s) => s.getBoundingClientRect().top + s.clientTop;
   const within = (from, to, edge, size) => from >= edge - slack
     && (to <= edge + size + slack || (to - from > size && from < edge + size));
   const bars = new Map();
@@ -603,8 +601,11 @@ VIEW_JS = r"""
   };
   const inView = (el) => {
     const r = el.getBoundingClientRect();
-    return scrollersOf(el).every((s) => (!scrollsX(s) || within(r.left, r.right, leftOf(s), s.clientWidth))
-      && (!scrollsY(s) || within(r.top, r.bottom, topOf(s), s.clientHeight)) && !underBar(el, s));
+    return scrollersOf(el).every((s) => {
+      const [left, top, right, bottom] = roomIn(s, el);
+      return (!scrollsX(s) || within(r.left, r.right, left, right - left))
+        && (!scrollsY(s) || within(r.top, r.bottom, top, bottom - top)) && !underBar(el, s);
+    });
   };
   const toCentre = (from, length, edge, size) => from + Math.min(length, size) / 2 - edge - size / 2;
   const entries = window[name];
@@ -618,10 +619,10 @@ VIEW_JS = r"""
     if (boxes.some((s) => moved.has(s))) continue;
     for (const s of boxes) {
       if (!view.was.has(s)) view.was.set(s, [s.scrollLeft, s.scrollTop]);
-      const r = el.getBoundingClientRect();
+      const r = el.getBoundingClientRect(), [left, top, right, bottom] = roomIn(s, el);
       s.scrollBy({
-        left: scrollsX(s) ? toCentre(r.left, r.width, leftOf(s), s.clientWidth) : 0,
-        top: scrollsY(s) ? toCentre(r.top, r.height, topOf(s), s.clientHeight) : 0,
+        left: scrollsX(s) ? toCentre(r.left, r.width, left, right - left) : 0,
+        top: scrollsY(s) ? toCentre(r.top, r.height, top, bottom - top) : 0,
         behavior: 'instant',
       });
     }
@@ -903,42 +904,43 @@ def _chart_faults(chart, shots, table, judge):
     return out, exempt, readings, shown
 
 
-def _thin_notes(page, table, texts):
+def thin_notes(page, table, texts):
     got, shots = texts
     placed = maths.phased_texts(got, got["phased"] or [(None, shots)])
-    readable = [t for t, _ in placed if not t["logotype"] and not t["why"]]
+    readable = [(t, p) for t, p in placed if not t["logotype"] and not t["why"]]
     if not readable:
         return []
     stems = {}
-    if any(t["weight"] >= table.thin_weight for t in readable):
+    if any(t["weight"] >= table.thin_weight for t, _ in readable):
         for s in face.profile(page):
             stems[s["family"], s["size"], s["weight"], s["style"], s["stretch"]] = s[
                 "stem"
             ]
+
+    def is_thin(text):
+        stem = stems.get(text["setting"])
+        return text["weight"] < table.thin_weight or (
+            stem is not None and stem < table.thin_stem
+        )
+
+    judged = [(t, p) for t, p in readable if is_thin(t)]
     notes = []
-    judged = [(t, p) for t, p in placed if not t["logotype"] and not t["why"]]
-    for (text, fault, _, _), (_, missed, _, _) in zip(
+    for read, aimed in zip(
         maths.element_readings(judged, table.floors),
         maths.element_readings(judged, table.aim),
         strict=True,
     ):
-        stem = stems.get(text["setting"])
-        thin = text["weight"] < table.thin_weight or (
-            stem is not None and stem < table.thin_stem
+        text = read.text
+        if read.fault or not aimed.fault:
+            continue
+        why = (
+            f"weight {text['weight']}"
+            if text["weight"] < table.thin_weight
+            else f"stem {stems[text['setting']]:.3f} em"
         )
-        if not thin:
-            continue
-        if fault:
-            continue
-        if missed:
-            why = (
-                f"weight {text['weight']}"
-                if text["weight"] < table.thin_weight
-                else f"stem {stem:.3f} em"
-            )
-            notes.append(
-                f"{text['subject']}, a thin face ({why}), aims higher: it {missed.replace('needed', 'aimed at')}"
-            )
+        notes.append(
+            f"{text['subject']}, a thin face ({why}), aims higher: it {aimed.fault.replace('needed', 'aimed at')}"
+        )
     return notes
 
 
@@ -1403,7 +1405,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
             readings.append(PartReading(s.subject, "state mark", s.figure))
 
     if texts is not None:
-        ladder.notes.extend(_thin_notes(page, table, texts))
+        ladder.notes.extend(thin_notes(page, table, texts))
 
     faults, unreached = _fill_faults(page, parts, table)
     fills.faults.extend(faults)

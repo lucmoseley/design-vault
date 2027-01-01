@@ -1243,21 +1243,25 @@ class PhasedReading(unittest.TestCase):  # #685
                 self.assertEqual(len(out["vault.contrast"].notes), notes)
 
 
+def judged_page(browser, fixture, logotype):
+    access = siblings.load(SCRIPTS, "check-access.py")
+    page = browser.new_page()
+    page.goto(fixture_page(fixture))
+    got, shots = access.read_texts(page, logotype)
+    out, _ = access.judge(got, shots, {}, TABLE)
+    thin = contrasts.thin_notes(page, contrasts.reading_table(TABLE), (got, shots))
+    accents = siblings.load(SCRIPTS, "access-schemes.py").text_accents(
+        got, got["phased"] or [(None, shots)], TABLE
+    )
+    return page, out, accents, thin
+
+
 class ScrolledContrast(Browsed):  # #1083
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        access = siblings.load(SCRIPTS, "check-access.py")
-        page = cls.browser.new_page()
-        page.goto(fixture_page("contrast-scrolled-text.html"))
-        got, shots = access.read_texts(page, [".brand"])
-        cls.out, _ = access.judge(got, shots, {}, TABLE)
-        phased = got["phased"] or [(None, shots)]
-        cls.accents = siblings.load(SCRIPTS, "access-schemes.py").text_accents(
-            got, phased, TABLE
-        )
-        cls.thin = contrasts._thin_notes(
-            page, contrasts.reading_table(TABLE), (got, shots)
+        page, cls.out, cls.accents, cls.thin = judged_page(
+            cls.browser, "contrast-scrolled-text.html", [".brand"]
         )
         cls.scrolled = page.evaluate(
             "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft)"
@@ -1359,16 +1363,8 @@ class Boxfuls(Browsed):  # #1090
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        access = siblings.load(SCRIPTS, "check-access.py")
-        page = cls.browser.new_page()
-        page.goto(fixture_page("contrast-boxfuls.html"))
-        got, shots = access.read_texts(page, [])
-        cls.out, _ = access.judge(got, shots, {}, TABLE)
-        cls.accents = siblings.load(SCRIPTS, "access-schemes.py").text_accents(
-            got, got["phased"] or [(None, shots)], TABLE
-        )
-        cls.thin = contrasts._thin_notes(
-            page, contrasts.reading_table(TABLE), (got, shots)
+        page, cls.out, cls.accents, cls.thin = judged_page(
+            cls.browser, "contrast-boxfuls.html", []
         )
         cls.scrolled = page.evaluate(
             "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft || e.scrollTop)"
@@ -1385,8 +1381,11 @@ class Boxfuls(Browsed):  # #1090
                 "div#own",
                 "input#field",
                 "p#back-line",
+                "p#cut-off",
                 "p#long-line",
                 "p#tall",
+                "p#under-bar",
+                "textarea#area",
             ],
         )
 
@@ -1403,7 +1402,7 @@ class Boxfuls(Browsed):  # #1090
         )
 
     def test_each_box_is_scrolled_back(self):
-        self.assertEqual(self.scrolled, [0] * 9)
+        self.assertEqual(self.scrolled, [0] * 12)
 
 
 class HeldPhases(Browsed):  # #772
