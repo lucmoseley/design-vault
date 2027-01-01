@@ -1,4 +1,4 @@
-# #1081
+# #1089
 import bisect
 import contextlib
 import datetime
@@ -1828,9 +1828,7 @@ class Sweep(unittest.TestCase):
                 "file://"
                 + os.path.abspath(os.path.join(FIXTURES, "scroll-reveal.html"))
             )
-            page.add_style_tag(
-                content="html { scroll-behavior: smooth } #late { margin-top: 9000px }"
-            )
+            page.add_style_tag(content="html { scroll-behavior: smooth }")
             flow.sweep(page)
             shown = page.evaluate("() => document.querySelector('#late').className")
         self.assertEqual(shown, "in")

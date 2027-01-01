@@ -220,6 +220,14 @@ def _meet(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
+def phased_texts(got, phased):  # #1083
+    return [(t, phased) for t in got["texts"]] + [
+        (t, view["phased"] or [(None, shots)])
+        for view, shots in got["aside"]
+        for t in view["texts"]
+    ]
+
+
 def text_reading(shot, ink, text, floors, *, held=()):
     if text["why"]:
         return None, f"{text['subject']} {text['why']}", None

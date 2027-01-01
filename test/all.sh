@@ -277,9 +277,11 @@ need() {
 need node 'Node, from nodejs.org or nvm' command -v node
 need jq 'sudo apt install jq' command -v jq
 suites_needing() {
-  local suite list=()
+  local suite whole list=()
   for suite in "${run[@]}"; do
-    [[ " ${needs[${suite% --part=*}]:-} " == *" $1 "* ]] && list+=("${suite#python3 }")
+    whole=${suite% --part=*}
+    [[ $whole =~ ^(.*)\ --test-shard=[0-9]+/[0-9]+(.*)$ ]] && whole=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
+    [[ " ${needs[$whole]:-} " == *" $1 "* ]] && list+=("${suite#python3 }")
   done
   ((${#list[@]})) || return 1
   local out=${list[0]} i
