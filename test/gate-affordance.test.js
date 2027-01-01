@@ -11,7 +11,7 @@ const CRITIC = path.join(FIXTURES, "critic-a.json");
 const CANDIDATES = ["pill", "hidden", "minor", "split", "clean", "unlisted"];
 const PARTS = Object.fromEntries(CANDIDATES.map((c) => [c, path.join(FIXTURES, `parts-${c}.json`)]));
 
-const { writeSettle, buildBrokenCopy } = gateScratch("gate-affordance-");
+const { writeSettle, writeText, buildBrokenCopy } = gateScratch("gate-affordance-");
 
 const tally = ({ critics = [CRITIC], parts = PARTS, settles = [] } = {}) =>
   run("tally", "--asset", "web-surface", "--answered", ANSWERED, ...critics.flatMap((c) => ["--critic", c]),
@@ -203,4 +203,17 @@ test("the summary counts the parts still awaiting a settle critic or the founder
   const offKey = ["a card", "a tag"];
   assert.equal(summary({ offKey }), `${counts} Inside the faults: 2 part(s) for a settle critic.`, "parts named off the key count as one");
   assert.equal(summary({ offKey, settles: settles({ parts: { p1: still }, unlisted: still }) }), `${counts} Inside the faults: 2 part(s) for the founder.`);
+});
+
+test("a recorded answer that overrules vault.affordance covers how a part looks, never a link going nowhere (#1006)", () => {
+  const project = writeText("project.md", "### demo.look\n- applies-when: any; the page\n- question: Does demo.look hold?\n- answered-by: code\n- writes: affordance\n- yields-to: level 1\n- source: the client's brief; strength: kept against vault.affordance, the client 2027-01-01\n- era: timeless\n- owner: demo\n");
+  const answered = buildBrokenCopy(ANSWERED, ({ answers }) => {
+    for (const given of Object.values(answers)) given["demo.look"] = { answer: "pass", evidence: "one look, as the client asked" };
+  });
+  const dead = buildBrokenCopy(PARTS.clean, (d) => (d.parts[0].dead = "#rooms"));
+  const parts = Object.entries({ ...PARTS, clean: dead }).flatMap(([c, f]) => ["--parts", `${c}=${f}`]);
+  const r = run("tally", "--asset", "web-surface", "--answered", answered, "--critic", CRITIC, ...parts, GATE, project);
+  assert.equal(r.status, 0, r.out + r.err);
+  assert.equal(verdict(r.out, "pill", "vault.affordance")[1], "overruled");
+  assert.equal(verdict(r.out, "clean", "vault.affordance")[1], "fault");
 });
