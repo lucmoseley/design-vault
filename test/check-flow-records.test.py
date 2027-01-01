@@ -1651,12 +1651,58 @@ class Rest(unittest.TestCase):
             self.assertAlmostEqual(flow._rest(page, "p", "left")[-1], 60, delta=0.5)
 
 
+class SweptAnswers(unittest.TestCase):
+    def test_the_first_loads_are_swept_in_one_wait_1066(self):
+        log = []
+
+        class Page:
+            def __init__(self, name):
+                self.name = name
+
+            def evaluate(self, js, arg=None):
+                if js == motion_access.TIMERS_JS:
+                    return 0
+                if js == motion_access.BUSY_JS:
+                    return False
+                return [0, 700]
+
+            def wait_for_timeout(self, ms):
+                pass
+
+        def fake(name):
+            def load(open_page, at, values, phone):
+                log.append("load " + name)
+
+                def answer():
+                    log.append("answer " + name)
+                    return {name: True}
+
+                def read(page):
+                    log.append("read " + page.name)
+
+                return flow.FirstLoad(Page(name), read, answer)
+
+            return load
+
+        first, second, other = fake("a"), fake("b"), fake("c")
+        with unittest.mock.patch.object(flow, "SWEPT", (first, second)):
+            group, *rest = flow.grouped([second, other, first])
+        self.assertEqual(rest, [other])
+        got = group(types.SimpleNamespace(browser=None), None, {}, None)
+        self.assertEqual(got, {"a": True, "b": True})
+        self.assertEqual(
+            log,
+            ["load a", "read a", "load b", "read b", "read a", "read b"]
+            + ["answer b", "answer a"],
+        )
+
+
 class Filmed(unittest.TestCase):
     def test_a_filmed_record_is_kept_from_the_ones_run_side_by_side_901(self):
-        checks = [flow.motion_base_check, flow.flash_check, flow.drag_check]
+        checks = [flow.motion_base_load, flow.flash_check, flow.drag_check]
         self.assertEqual(
             flow.apart(checks),
-            ([flow.flash_check], [flow.motion_base_check, flow.drag_check]),
+            ([flow.flash_check], [flow.motion_base_load, flow.drag_check]),
         )
 
     def filmed(self, browser, html):
