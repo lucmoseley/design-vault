@@ -1663,7 +1663,16 @@ class GivenBrowser(unittest.TestCase):
             self.assertEqual(shared_launch().browser.contexts, [], page)
 
     def test_a_records_run_on_a_given_browser_leaves_it_with_no_context_749(self):
-        with tempfile.TemporaryDirectory() as out, self.own_launch_refused(()):
+        shared_launch(())
+        launched = runner.launched
+
+        def only_the_film(args=(), date=None):
+            if tuple(args) != flow.stepped.ARGS:
+                raise AssertionError("launched its own browser")
+            return launched(args, date)
+
+        refused = unittest.mock.patch.object(runner, "launched", only_the_film)
+        with tempfile.TemporaryDirectory() as out, refused:
             proc = in_process(["http://127.0.0.1:9/", "--out", out, "--records"])
         self.assertEqual(proc.returncode, 5, proc.stdout + proc.stderr)
         self.assertEqual(shared_launch(()).browser.contexts, [])

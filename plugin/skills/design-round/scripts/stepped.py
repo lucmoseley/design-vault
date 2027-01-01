@@ -20,6 +20,7 @@ ARGS = (
     "--disable-new-content-rendering-timeout",
 )
 FRAME_MS = 1000 / pace.FPS
+SKEW_US = 500  # measured: at 0, jittered times at step edges moved flips, #1096
 FETCH_WAIT_S = 5  # guess, #1095 ruling:R1095-1
 PROBE_S = runner.UNANSWERED_S - 2 * FETCH_WAIT_S - 2  # guess, #1095 ruling:R1095-1
 STUCK = (
@@ -33,7 +34,7 @@ class Stepped:
         self.page = context.new_page()
         self.cdp = context.new_cdp_session(self.page)
         paused = self.cdp.send("Emulation.setVirtualTimePolicy", {"policy": "pause"})
-        self.base = paused["virtualTimeTicksBase"]
+        self.base_us = round(paused["virtualTimeTicksBase"] * 1000)
         self.frames = 0
         self.policy = "pauseIfNetworkFetchesPending"
 
@@ -53,17 +54,29 @@ class Stepped:
             self.frame()
             played += FRAME_MS
 
+    def frames_in(self, ms):
+        return math.ceil(ms / FRAME_MS - pace.FRAME_SLACK)
+
     def play(self, ms):
-        for _ in range(math.ceil(ms / FRAME_MS - pace.FRAME_SLACK)):
+        for _ in range(self.frames_in(ms)):
             self.frame()
+
+    def ticks(self, skew_us):
+        since_us = round(self.frames * FRAME_MS * 1000) + skew_us
+        return (self.base_us + since_us + 0.5) / 1000
 
     def frame(self):
         self.frames += 1
-        self.cdp._sync(self._frame())
+        self.cdp._sync(self._frame(0, {}))
+
+    def picture(self):
+        self.frames += 1
+        drawn = self.cdp._sync(self._frame(SKEW_US, {"screenshot": {"format": "png"}}))
+        return drawn.get("screenshotData")
 
     # The order of Chromium's own test helper, headless/test/data/protocol/helpers/virtual-time-controller.js:
     # https://chromium.googlesource.com/chromium/src/+/main/headless/test/data/protocol/helpers/virtual-time-controller.js
-    async def _frame(self):
+    async def _frame(self, skew_us, asked):
         session = self.cdp._impl_obj
         spent = asyncio.get_running_loop().create_future()
 
@@ -87,11 +100,12 @@ class Stepped:
             await spent
             if self.policy == "advance":
                 await asyncio.sleep(began + FRAME_MS / 1000 - loop.time())
-            await send(
+            return await send(
                 "HeadlessExperimental.beginFrame",
                 {
-                    "frameTimeTicks": self.base + self.frames * FRAME_MS,
+                    "frameTimeTicks": self.ticks(skew_us),
                     "interval": FRAME_MS,
+                    **asked,
                 },
             )
 
@@ -112,7 +126,7 @@ class Stepped:
                 done, _ = await asyncio.wait({task}, timeout=FETCH_WAIT_S)
                 if not done:
                     raise runner.HungCallError(STUCK)
-            task.result()
+            return task.result()
         finally:
             task.cancel()
             session.remove_listener("Emulation.virtualTimeBudgetExpired", expired)
