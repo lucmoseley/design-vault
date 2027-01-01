@@ -1,6 +1,8 @@
+import contextlib
 import json
 import os
 import sys
+import typing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -412,7 +414,16 @@ class UnwatchedError(Exception):
         self.url = url
 
 
-def through(page):  # ruling:R929-1
+class Seen(typing.NamedTuple):
+    looping: int
+    unread: list
+
+    @property
+    def reasons(self):
+        return [f"{label}: {why}" for label, why in self.unread]
+
+
+def _scroll(page):  # ruling:R929-1
     watched = page.evaluate(WATCHED_JS, [POLL_MOST_MS, WAIT_MOST_MS, TIMER_LATE_MS])
     if watched is None:
         raise UnwatchedError(page.url)
@@ -450,22 +461,35 @@ def lost_with_role(page, role):
     return lost(page, f'[role="{role}"]' + (f", {native}" if native else ""))
 
 
-def unread_texts(page):
-    return page.evaluate(UNREAD_TEXTS_JS) + lost(page, None)
-
-
-def settle_revealed(page):
-    looping = conditions.settle_drawn(page)
-    return max(looping, through(page))
+def through(page):
+    looping = _scroll(page)
+    return Seen(looping, page.evaluate(UNREAD_TEXTS_JS) + lost(page, None))
 
 
 def load_revealed(page, url, width, heights, **view):
     looping = conditions.load_drawn(page, url, width, heights, **view)
-    return max(looping, through(page))
+    seen = through(page)
+    return seen._replace(looping=max(looping, seen.looping))
 
 
-def unread_reasons(page):
-    return [f"{label}: {why}" for label, why in unread_texts(page)]
+def open_watched(browser, url, *, init_scripts=(), **options):
+    return conditions.open_page(
+        browser, url, init_scripts=(WATCH_JS, *init_scripts), **options
+    )
+
+
+@contextlib.contextmanager
+def opened(browser, url, *, wait=None, **options):  # ruling:R1068-1
+    with open_watched(browser, url, **options) as page:
+        if wait:
+            page.wait_for_selector(wait, timeout=options["timeout"])
+        looping = conditions.settle_drawn(page)
+        seen = through(page)
+        yield page, seen._replace(looping=max(looping, seen.looping))
+
+
+def held_back(verdict, unread):  # ruling:R1068-1
+    return "not judged" if unread and verdict == "pass" else verdict
 
 
 def read_each_scoped(page, read):
@@ -473,8 +497,7 @@ def read_each_scoped(page, read):
 
     def scrolled(page):
         conditions.settle(page)
-        through(page)
-        late.extend(r for r in unread_reasons(page) if r not in late)
+        late.extend(r for r in through(page).reasons if r not in late)
         return read(page)
 
     readings, unopened = details.read_each_scoped(page, scrolled)

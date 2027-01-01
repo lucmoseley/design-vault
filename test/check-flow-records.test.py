@@ -1673,14 +1673,18 @@ class SweptAnswers(unittest.TestCase):
             def load(open_page, at, values, phone):
                 log.append("load " + name)
 
-                def answer():
-                    log.append("answer " + name)
+                def answer(last):
+                    log.append("answer " + last)
                     return {name: True}
 
                 def read(page):
                     log.append("read " + page.name)
 
-                return flow.FirstLoad(Page(name), read, answer)
+                def last(page):
+                    log.append("last " + page.name)
+                    return page.name
+
+                return flow.FirstLoad(Page(name), read, last, answer)
 
             return load
 
@@ -1692,9 +1696,44 @@ class SweptAnswers(unittest.TestCase):
         self.assertEqual(got, {"a": True, "b": True})
         self.assertEqual(
             log,
-            ["load a", "read a", "load b", "read b", "read a", "read b"]
+            ["load a", "read a", "load b", "read b", "last a", "last b"]
             + ["answer b", "answer a"],
         )
+
+    def test_a_page_left_waiting_is_read_no_more_1066(self):
+        class Page:
+            waited = False
+
+            def evaluate(self, js, arg=None):
+                if self.waited:
+                    raise AssertionError("read after its own dwell")
+                if js == motion_access.TIMERS_JS:
+                    return 0
+                if js == motion_access.BUSY_JS:
+                    return False
+                if js.startswith("(frames) => {"):
+                    return {"rules": [], "unread": [], "odd": [], "any": False} | {
+                        "scripted": []
+                    }
+                if "window.__entered.map" in js:
+                    return []
+                return [0, 700]
+
+            def wait_for_timeout(self, ms):
+                pass
+
+        at = types.SimpleNamespace(viewport_size=None, parts={})
+        loads = [
+            load(lambda *a, **k: Page(), at, {}, None)
+            for load in (flow.motion_base_load, flow.entrance_load)
+        ]
+        read_back = motion_access.sweep_together(
+            [(one.page, one.read, one.last) for one in loads], cap_ms=0
+        )
+        for one, last in zip(loads, read_back, strict=True):
+            one.page.waited = True
+            one.answer(last)
+        self.assertIs(flow.SWEPT[-1], flow.loop_end_load)
 
 
 class Filmed(unittest.TestCase):

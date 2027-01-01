@@ -764,18 +764,17 @@ class Schemes:
 
     @contextlib.contextmanager
     def loaded(self, **options):
-        with conditions.open_page(
+        with reveal.opened(
             self.browser,
             self.at.url,
             width=self.width,
             timeout=self.at.timeout,
             init_scripts=self.scripts,
             **options,
-        ) as page:
-            self.looping = max(self.looping, reveal.settle_revealed(page))
-            unread = reveal.unread_reasons(page)
+        ) as (page, seen):
+            self.looping = max(self.looping, seen.looping)
             for judged in self.out.values():
-                judged.unmeasured.extend(unread)
+                judged.unmeasured.extend(seen.reasons)
             yield page
 
     def read_page_and_panels(self, page, read):

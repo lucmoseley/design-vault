@@ -1850,15 +1850,14 @@ NAME_AT_LOAD_JS = "() => document.querySelectorAll('details').forEach((d) => { d
 
 
 def opened_states(browser, at, width, read, **options):
-    with conditions.open_page(
+    with reveal.opened(
         browser,
         at.url,
         width=width,
         timeout=at.timeout,
-        init_scripts=(reveal.WATCH_JS, LISTEN_JS),
+        init_scripts=(LISTEN_JS,),
         **options,
-    ) as page:
-        reveal.settle_revealed(page)
+    ) as (page, _):
         page.evaluate(prelude.labelled_js(NAME_AT_LOAD_JS))
 
         return reveal.read_each_scoped(page, read)
@@ -1885,22 +1884,21 @@ def read_scheme(page, at, table):
 def theme_answer(browser, at, width, *, light, answered, readings):
     out, shipped = answering.unjudged(), []
     for name, options in contrasts.SCHEMES:
-        with conditions.open_page(
+        with reveal.opened(
             browser,
             at.url,
             width=width,
             timeout=at.timeout,
-            init_scripts=(reveal.WATCH_JS, LISTEN_JS),
+            init_scripts=(LISTEN_JS,),
             **options,
-        ) as page:
-            reveal.settle_revealed(page)
+        ) as (page, seen):
             if contrasts.signature(page) == light:
                 continue
             shipped.append(name)
             table = contrasts.scheme_table(name, at.table)
             judged, measured, dark = read_scheme(page, at, table)
             found = [contrasts.scheme(name, judged, measured, answered)]
-            out.unmeasured.extend(reveal.unread_reasons(page))
+            out.unmeasured.extend(seen.reasons)
             if details.has_shut(page):
                 opened, unread = opened_states(
                     browser,
@@ -1957,21 +1955,20 @@ def scheme_answers(browser, at, name, width):
         at,
         width,
         read=lambda page: every_reading(page, at),
-        scripts=(reveal.WATCH_JS, LISTEN_JS),
+        scripts=(LISTEN_JS,),
     ).answer()
     return (name, found), looping
 
 
 def viewport_answers(browser, at, name, width):
-    with conditions.open_page(
+    with reveal.opened(
         browser,
         at.url,
         width=width,
         timeout=at.timeout,
-        init_scripts=(reveal.WATCH_JS, LISTEN_JS),
-    ) as page:
-        looping = reveal.settle_revealed(page)
-        unread = reveal.unread_reasons(page)
+        init_scripts=(LISTEN_JS,),
+    ) as (page, seen):
+        looping, unread = seen.looping, seen.reasons
         got, shots = read_texts(page, at.logotype)
         measured, contrast_readings = contrast_answers(page, at, (got, shots), at.table)
         light = contrasts.signature(page)
