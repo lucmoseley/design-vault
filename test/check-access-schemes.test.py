@@ -535,7 +535,7 @@ class Edges(unittest.TestCase):
         reasons = [u["reason"] for u in DONE["edge"][2][FORCED]["unmeasured"]]
         for start in (
             r"canvas#drawn may be a chart",
-            r"span#swapped shows on the page and is not found, or",
+            r"span#swapped shows on the page and is not found, cannot be scrolled into view, or",
             r"button#mute looks the same with its state turned off",
             r"p#own sets forced-color-adjust: none, and --parts does not say",
         ):
