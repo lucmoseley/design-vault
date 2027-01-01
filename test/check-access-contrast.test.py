@@ -1001,7 +1001,7 @@ def controls_measured(name, **patched):
                     fresh=None,
                 )
             scrolled = page.evaluate(
-                "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft)"
+                "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft || e.scrollTop)"
             )
         finally:
             browser.close()
@@ -1059,6 +1059,64 @@ class ScrolledControls(unittest.TestCase):  # #1063
 
     def test_each_box_is_scrolled_back(self):
         self.assertEqual(self.scrolled, [0] * 15)
+
+
+class ScrolledDownControls(unittest.TestCase):  # #1084
+    @classmethod
+    def setUpClass(cls):
+        cls.out, cls.read, cls.scrolled = controls_measured("scrolled-down")
+
+    def faulted(self, question):
+        found = self.out[question]
+        self.assertEqual(found.unmeasured, [])
+        return sorted(f["subject"].split(" > ")[-1] for f in found.faults)
+
+    def test_each_reader_scrolls_a_control_below_the_fold_in_and_reads_it(self):
+        self.assertEqual(
+            self.faulted("vault.contrast-ladder"),
+            [
+                "button#corner-icon",
+                "button#pale-icon",
+                "button#reversed-icon",
+                "input#pale-tick",
+            ],
+        )
+        self.assertEqual(self.faulted("vault.controls-on-photo"), ["button#pale-word"])
+        self.assertEqual(self.faulted("vault.fill-text"), ["span#faint-words"])
+        self.assertEqual(
+            self.faulted("vault.forced-colours-edge"), ["button#shadow-edge"]
+        )
+        self.assertEqual(
+            self.read,
+            [
+                ("contrast on its photo", "button#dark-word"),
+                ("icon", "button#dark-icon"),
+                ("icon", "button#start-icon"),
+                ("icon", "button#straddling-icon"),
+                ("state mark", "input#dark-tick"),
+            ],
+        )
+
+    def test_each_box_is_scrolled_back(self):
+        self.assertEqual(self.scrolled, [0] * 11)
+
+
+class ScrolledDownChart(unittest.TestCase):  # #1084
+    def test_marks_below_the_fold_are_scrolled_in_and_read(self):
+        out, readings = measured(
+            "contrast-tier01-scrolled-down-chart.html",
+            {"chart": "figure"},
+            {"carousel"},
+        )
+        found = out["vault.chart-contrast"]
+        self.assertEqual(found.unmeasured, [])
+        self.assertEqual(
+            sorted(f["subject"].split(" > ")[-1] for f in found.faults),
+            ["rect#pale-low", "rect#pale-sunk"],
+        )
+        self.assertEqual(
+            [r.subject.split(" > ")[-1] for r in readings], ["rect#dark-top"]
+        )
 
 
 class UnreadControls(unittest.TestCase):  # #1063

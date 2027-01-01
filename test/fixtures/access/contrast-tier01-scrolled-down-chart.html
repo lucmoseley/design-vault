@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chart marks below the fold of a scrolling box</title>
+<style>
+  body { margin: 0; background: #ffffff; font: 16px sans-serif; }
+  .box { width: 366px; height: 100px; margin: 12px; overflow-y: auto; }
+  figure { margin: 0; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<main>
+<div class="box"><figure><svg width="300" height="600"><rect id="dark-top" x="10" y="10" width="40" height="40" fill="#000000"/><rect id="pale-low" x="10" y="500" width="40" height="40" fill="#eeeeee"/></svg></figure></div>
+<div class="box"><div style="margin-top:500px"><figure><svg width="300" height="60"><rect id="pale-sunk" x="10" y="10" width="40" height="40" fill="#eeeeee"/></svg></figure></div></div>
+</main>
+</body>
+</html>

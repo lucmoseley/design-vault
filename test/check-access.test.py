@@ -1314,6 +1314,41 @@ class ScrolledContrast(Browsed):  # #1083
         self.assertEqual(self.scrolled, [0] * 16)
 
 
+class ScrolledDownContrast(Browsed):  # #1084
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        access = siblings.load(SCRIPTS, "check-access.py")
+        page = cls.browser.new_page()
+        page.goto(fixture_page("contrast-scrolled-down-text.html"))
+        got, shots = access.read_texts(page, [])
+        cls.out, _ = access.judge(got, shots, {}, TABLE)
+        cls.scrolled = page.evaluate(
+            "() => [...document.querySelectorAll('.box')].map((e) => e.scrollTop)"
+        )
+        page.close()
+
+    def faulted(self, question):
+        found = self.out[question]
+        self.assertEqual(found.unmeasured, [])
+        return sorted(f["subject"].split(" > ")[-1] for f in found.faults)
+
+    def test_faint_text_and_a_pale_edge_below_the_fold_are_faulted(self):
+        self.assertEqual(
+            self.faulted("vault.contrast"),
+            [
+                "div#noted::before",
+                "p#low-faint",
+                "p#straddling",
+                "span#tenth",
+            ],
+        )
+        self.assertEqual(self.faulted("vault.control-edges"), ["input#low-pale"])
+
+    def test_each_box_is_scrolled_back(self):
+        self.assertEqual(self.scrolled, [0] * 5)
+
+
 class HeldPhases(Browsed):  # #772
     LOOPS = """
 () => {

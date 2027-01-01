@@ -594,28 +594,35 @@ VIEW_JS = r"""
   const scrollers = (el) => {
     const out = [];
     for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement)
-      if (sideways(e)) out.push(e);
+      if (scrolls(e)) out.push(e);
     return out;
   };
   const leftOf = (s) => s.getBoundingClientRect().left + s.clientLeft;
+  const topOf = (s) => s.getBoundingClientRect().top + s.clientTop;
+  const within = (from, to, edge, window) => from >= edge - slack
+    && (to <= edge + window + slack || (to - from > window && from < edge + window));
   const inView = (el) => {
     const r = el.getBoundingClientRect();
-    return scrollers(el).every((s) => r.left >= leftOf(s) - slack
-      && (r.right <= leftOf(s) + s.clientWidth + slack || (r.width > s.clientWidth && r.left < leftOf(s) + s.clientWidth)));
+    return scrollers(el).every((s) => (!scrollsX(s) || within(r.left, r.right, leftOf(s), s.clientWidth))
+      && (!scrollsY(s) || within(r.top, r.bottom, topOf(s), s.clientHeight)));
   };
   const entries = window[name];
-  const at = (k) => scrollers(entries[k].el).map((s) => s.scrollLeft).join();
+  const at = (k) => scrollers(entries[k].el).map((s) => [s.scrollLeft, s.scrollTop]).join();
   const untried = groups.flat().filter((k) => !view.tried.has(k));
   if (!untried.length) return null;
   const moved = new Set(), brought = new Set();
-  const left = (k) => entries[k].el.getBoundingClientRect().left;
-  for (const k of atRest ? [] : untried.sort((a, b) => left(a) - left(b))) {
+  const place = (k) => entries[k].el.getBoundingClientRect();
+  for (const k of atRest ? [] : untried.sort((a, b) => place(a).left - place(b).left || place(a).top - place(b).top)) {
     const el = entries[k].el, boxes = scrollers(el);
     if (boxes.some((s) => moved.has(s))) continue;
     for (const s of boxes) {
-      if (!view.was.has(s)) view.was.set(s, s.scrollLeft);
+      if (!view.was.has(s)) view.was.set(s, [s.scrollLeft, s.scrollTop]);
       const r = el.getBoundingClientRect();
-      s.scrollBy({ left: r.left + Math.min(r.width, s.clientWidth) / 2 - leftOf(s) - s.clientWidth / 2, behavior: 'instant' });
+      s.scrollBy({
+        left: scrollsX(s) ? r.left + Math.min(r.width, s.clientWidth) / 2 - leftOf(s) - s.clientWidth / 2 : 0,
+        top: scrollsY(s) ? r.top + Math.min(r.height, s.clientHeight) / 2 - topOf(s) - s.clientHeight / 2 : 0,
+        behavior: 'instant',
+      });
     }
     view.tried.add(k);
     if (view.seenAt.get(k)?.has(at(k))) continue;
@@ -635,7 +642,7 @@ VIEW_JS = r"""
 """
 UNVIEW_JS = """
 () => {
-  for (const [s, left] of window.__contrastView?.was ?? []) s.scrollTo({ left, behavior: 'instant' });
+  for (const [s, [left, top]] of window.__contrastView?.was ?? []) s.scrollTo({ left, top, behavior: 'instant' });
   delete window.__contrastView;
 }
 """
