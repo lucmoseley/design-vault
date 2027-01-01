@@ -1526,7 +1526,7 @@ def _toasts(page, shown, sel):
     )
 
 
-def _report_repeated(run, line, ans, at, faults, met, again):
+def _report_repeated(run, line, ans, at, *, faults, met, again):
     kept = run.comes_again(faults, again, _same_part)
     for where, what in kept.values():
         ans.miss(line, where, what)
@@ -1569,7 +1569,9 @@ def check_inverse(run, line, ans):
                 at = info(page, el)
                 faults, met = _tip_faults(page, el, lum)
                 again = at_path(at["path"], lambda p, t, _: _tip_faults(p, t, lum)[0])
-                _report_repeated(run, line, ans, at, faults, met, again)
+                _report_repeated(
+                    run, line, ans, at, faults=faults, met=met, again=again
+                )
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
@@ -1577,7 +1579,7 @@ def check_inverse(run, line, ans):
         for i, button, at, shown in trial(run, page):
             faults, met = toast(page, button, shown)
             again = pressed_again(run, i, toast)
-            _report_repeated(run, line, ans, at, faults, met, again)
+            _report_repeated(run, line, ans, at, faults=faults, met=met, again=again)
 
 
 DEFAULT_JS = r"""(dialog) => {
@@ -3619,7 +3621,7 @@ def check_toast(run, line, ans):
         for i, button, at, shown in trial(run, page):
             faults, met = judge(page, button, shown)
             again = pressed_again(run, i, judge)
-            _report_repeated(run, line, ans, at, faults, met, again)
+            _report_repeated(run, line, ans, at, faults=faults, met=met, again=again)
 
 
 def _navigations(page):
