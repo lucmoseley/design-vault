@@ -25,6 +25,26 @@ as fields split by " | ": the record id, the check, and its value where it
 reads one; a value's items are split by "; ". Blank lines and lines
 starting with # are skipped.
 
+A page may change by itself. Where the reveal, persist, release, single-key,
+space or expanded check would report a miss or a review, the page is first
+opened afresh and watched with no input, and the input repeated on fresh
+pages: a change that does not come again is not reported, nor, for reveal and
+persist, one the page makes too; space apart, which listens for its player to
+play or pause.
+reveal and persist say a part the page changes itself is not judged, and
+release says so of a failed undo while any of the page changes.
+
+Where single-key, release or expanded finds a change the page also makes, the
+input is repeated on held pages instead: what the page had queued (timeouts,
+intervals, animation and idle callbacks, posted tasks) does nothing, its
+running animations are paused, and what the input queues still runs. Where
+the page changes even so (a worker, a socket) and the input's change does not
+come again, or the change is still coming in two watches after the input (the
+input restarted the page's loop or reset its timer), it is not judged. Not caught: an input that only sets a flag the
+page's own loop reads, on a part the page also changes; and a panel the page
+also shows and hides faster than about every 1.2 s, which its timer can toggle
+again before expanded reads it, so that no button is seen to show it.
+
   reveal          what resting the pointer on a part draws is drawn too when
                   the part, or the first focusable part inside it, takes
                   focus, and is drawn at load where no input can hover
@@ -151,6 +171,8 @@ starting with # are skipped.
                   focus on the button, sits in a live region, and where it
                   holds an action stays N ms and has that action elsewhere
   exit            a link to another site goes there, no dialog asking first
+                  and no other address held on the way for as long as settling
+                  waits on a still page
   time-limit      warn ms >= N; horizon ms H: under a fake clock, a page that
                   leaves itself for another document within H warns N ms or
                   more before, and one button in the warning restarts the
@@ -221,7 +243,10 @@ TABLE = os.path.join(HERE, "check-state.table")
 ITEMS = "; "
 VIEWPORT = dict(zip(("width", "height"), conditions.DESKTOP_WINDOW, strict=True))
 LEAVE_POLL_MS = 50  # guess, #868
+WATCH_MS = 1500  # measured: clears a swap every 700 ms, #1067
+REPEATS = 2  # measured: 2 clear a swap every 700 ms, #1067
 LEAVE_MARGIN_MS = 1000  # guess, #868
+STOP_SHORT_MS = 1000  # measured: warning heard in 128 of 128 runs, #1067
 VIEWS_SAID = 5  # guess, #868
 TRACK_CLICK = 0.25  # guess, #312
 TRACK_ENDS = (0.03, 0.97)  # guess, #312
@@ -334,6 +359,7 @@ MARK_PROPS = SHAPE_PROPS + [
 # measured, #806: an outset underline changed 0 pixels at 0 px and 180 at 8
 SHOT_MARGIN_PX = 8
 UNSEEN = "it moves by itself or sits off the screen"
+OWN = "the page changes it by itself, so an input's effect on it cannot be told apart"
 # guess, #806
 CYCLE_PARTS = (0, 0.25, 0.75)
 TARGET_PROPS = [
@@ -380,6 +406,20 @@ TAP_JS = r"""
     }
     return ["html", ...parts].join(" > ");
   };
+  const late = new WeakSet();
+  add.call(window, "load", () => new MutationObserver((rs) => rs.forEach((r) => r.addedNodes.forEach((n) => late.add(n))))
+    .observe(document, { subtree: true, childList: true }));
+  // #1067
+  const stable = (el) => {
+    const parts = [];
+    for (let e = el; e && e.nodeType === 1 && e !== document.documentElement; e = e.parentElement) {
+      let i = 1;
+      for (let s = e.previousElementSibling; s; s = s.previousElementSibling) if (s.localName === e.localName && late.has(s) === late.has(e)) i++;
+      parts.unshift(`${e.localName}:${late.has(e) ? "late-" : ""}${i}`);
+    }
+    return ["html", ...parts].join(" > ");
+  };
+  const find = (key) => [...document.querySelectorAll("*")].find((e) => stable(e) === key) || null;
   const fault = (el) => el?.closest?.("[data-fault]")?.getAttribute("data-fault") ?? null;
   const listens = (el, types) => types.some((t) => seen.get(el)?.has(t) || el.hasAttribute?.("on" + t));
   const all = () => [...document.querySelectorAll("body *")];
@@ -390,18 +430,23 @@ TAP_JS = r"""
     const r = el.getBoundingClientRect();
     return drawn(el) && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
   });
-  const note = (kind, what) => { if (log) log.push({ kind, what }); };
+  const note = (kind, what, el, detail = "") => {
+    if (log) log.push({ kind, what, key: `${kind}\t${el ? stable(el) : ""}\t${detail}` });
+  };
   const take = (records) => {
     for (const r of records) {
       if (r.type === "attributes" && skip && (skip.contains(r.target) || r.target.contains(skip))) continue;
-      note("markup", r.type === "childList" ? `changed what ${describe(r.target)} holds`
-        : r.type === "characterData" ? `changed the text of ${describe(r.target.parentElement)}`
-        : `set ${r.attributeName} on ${describe(r.target)}`);
+      if (r.type === "childList") {
+        const nodes = [...r.addedNodes, ...r.removedNodes].map((n) => n.nodeName);
+        note("markup", `changed what ${describe(r.target)} holds`, r.target, [...new Set(nodes)].sort().join());
+      } else if (r.type === "characterData") {
+        note("markup", `changed the text of ${describe(r.target.parentElement)}`, r.target.parentElement, "text");
+      } else note("markup", `set ${r.attributeName} on ${describe(r.target)}`, r.target, r.attributeName);
     }
   };
   const open = window.open;
-  window.open = function (...args) { note("window", "opened a window"); return open.apply(this, args); };
-  add.call(document, "submit", (e) => note("submit", `submitted ${describe(e.target)}`), true);
+  window.open = function (...args) { note("window", "opened a window", null); return open.apply(this, args); };
+  add.call(document, "submit", (e) => note("submit", `submitted ${describe(e.target)}`, e.target), true);
   add.call(document, "pointerover", (e) => overs?.push(e.target), true);
   const hoverSelectors = () => {
     const out = new Set();
@@ -438,8 +483,8 @@ TAP_JS = r"""
     return out;
   };
   window.__st = {
-    drawn, text, nameOf, describe, pathOf, fault, LIVE, DIALOGS,
-    info: (el) => ({ where: describe(el), fault: fault(el), path: pathOf(el) }),
+    drawn, text, nameOf, describe, pathOf, stable, find, fault, LIVE, DIALOGS,
+    info: (el) => ({ where: describe(el), fault: fault(el), path: stable(el) }),
     background(el) {
       for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
         const c = getComputedStyle(e).backgroundColor;
@@ -478,6 +523,10 @@ TAP_JS = r"""
     acts(kinds) {
       if (observer) take(observer.takeRecords());
       return [...new Set((log || []).filter((e) => !kinds || kinds.includes(e.kind)).map((e) => e.what))];
+    },
+    keyed() {
+      if (observer) take(observer.takeRecords());
+      return (log || []).map((e) => [e.key, e.what]);
     },
     dialogs: () => [...document.querySelectorAll(DIALOGS)].filter(drawn).length,
     dialogOpened: () => dialogsInView().some((el) => !dialogs0?.has(el)),
@@ -608,6 +657,44 @@ def guard(context, start):
     context.route(lambda url: _off_site(start, url), answer)
 
 
+def _watched(page):
+    page.evaluate("() => { window.__dpWatched = true; __st.watch(); __st.mark(); }")
+    page.wait_for_timeout(WATCH_MS)
+    return frozenset(
+        page.evaluate(
+            "() => window.__dpWatched ? [...__st.keyed().map(([key]) => key),"
+            " ...__st.revealed().map(__st.stable)] : []"
+        )
+    )
+
+
+def _still_coming(page, found, shared):
+    going = found
+    for _ in range(2):
+        if going:
+            after = _watched(page)
+            going = {k: w for k, w in going.items() if shared(k, w, after)}
+    return going
+
+
+def _under(changes, path):
+    return any(
+        at == path or at.startswith(path + " > ")
+        for at in (key.split("\t")[1] if "\t" in key else key for key in changes)
+    )
+
+
+def _same_key(key, _what, changes):
+    return key in changes
+
+
+def _same_panel(_key, lost, changes):
+    return _under(changes, lost.path)
+
+
+Lost = collections.namedtuple("Lost", "was now path")
+
+
 class Run:
     def __init__(self, browser, url, *, parts, absent, handover, timeout):
         self.browser = browser
@@ -617,6 +704,49 @@ class Run:
         self.handover = handover
         self.timeout = timeout
         self.devtools = browser.new_browser_cdp_session()
+        self._own = {}
+        self.holding = set()
+        self.unsure = False
+
+    def own(self, hold=False):
+        if hold not in self._own:
+            with self.page(hold=hold) as page:
+                self._own[hold] = _watched(page)
+        return self._own[hold]
+
+    def changes_itself(self, path):
+        return _under(self.own(), path)
+
+    def repeats(self, found, again, shared=None):
+        hold = shared is not None
+        restarted = False
+        for _ in range(REPEATS):
+            if not found:
+                break
+            own = self.own(hold)
+            with self.page(hover_sheets=True, hold=hold) as page:
+                now = again(page, own)
+                found = {key: what for key, what in now.items() if key in found}
+                if hold:
+                    going = _still_coming(page, found, shared)
+                    restarted = restarted or bool(going)
+                    found = {k: w for k, w in found.items() if k not in going}
+        return found, restarted
+
+    def comes_again(self, found, again, shared=None):
+        self.unsure = False
+        theirs = (
+            {k: w for k, w in found.items() if shared(k, w, self.own())}
+            if shared
+            else {}
+        )
+        ours = {k: w for k, w in found.items() if k not in theirs}
+        kept, _ = self.repeats(ours, again)
+        if theirs:
+            still, restarted = self.repeats(theirs, again, shared)
+            kept.update(still)
+            self.unsure = not kept and (restarted or bool(self.own(hold=True)))
+        return {key: kept[key] for key in found if key in kept}
 
     def tabs(self):
         # Playwright reports a tab once its first response loads, Chromium as it opens:
@@ -628,7 +758,7 @@ class Run:
         return self.tabs() - tabs
 
     @contextlib.contextmanager
-    def page(self, url=None, *, hover_sheets=False, **cond):
+    def page(self, url=None, *, hover_sheets=False, hold=False, **cond):
         with conditions.open_page(
             self.browser,
             url or self.url,
@@ -641,9 +771,15 @@ class Run:
             page.set_default_navigation_timeout(self.timeout)
             guard(page.context, self.url)
             pointer.settle(page)
+            if hold:
+                self.holding.add(page)
+                pointer.hold(page)
             if hover_sheets:
                 stash_sheets(page)
-            yield page
+            try:
+                yield page
+            finally:
+                self.holding.discard(page)
 
     def part(self, line, ans):
         name = line.value["part"]
@@ -719,6 +855,8 @@ def reload(run, page):
         expected(exc, "the page was leaving, so it is opened again")
         page.goto(run.url)
     pointer.settle(page)
+    if page in run.holding:
+        pointer.hold(page)
 
 
 def gone(page, url0):
@@ -754,11 +892,23 @@ def rgb(css):
     return tuple(nums[:3])
 
 
-def reveals(page, el):
+def reveals(page, el, skip=frozenset()):
     pointer.leave(page, el)
     page.evaluate("() => __st.mark()")
     pointer.hover(page, el)
-    return elements(page, "() => __st.revealed()")
+    pairs = page.evaluate_handle(
+        "() => __st.revealed().map((e) => ({ e, path: __st.stable(e) }))"
+    )
+    shown = []
+    for pair in _items(pairs):
+        path = pair.get_property("path").json_value()
+        if path not in skip:
+            shown.append((pair.get_property("e").as_element(), path))
+    return shown
+
+
+def gone_paths(page, shown):
+    return [path for el, path in shown if not drawn(page, el)]
 
 
 def names(page, els):
@@ -771,79 +921,116 @@ def undrawn(page, els):
     )
 
 
-def trial(run, page, *, keep=None, before=None, after=None):
+FIND_BUTTONS = (
+    "(keep) => __st.controls(['button']).filter((b) => (b.type !== 'submit' || !b.form) && !b.disabled"
+    " && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')"
+    " && (!keep || b.matches(keep)))"
+)
+
+
+def tried(run, page, i, *, keep=None, before=None, after=None):
     from playwright.sync_api import Error as PlaywrightError
 
-    find = (
-        "(keep) => __st.controls(['button']).filter((b) => (b.type !== 'submit' || !b.form) && !b.disabled"
-        " && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')"
-        " && (!keep || b.matches(keep)))"
-    )
-    for i in range(count(page, find, keep)):
-        reload(run, page)
-        button = nth(page, find, i, keep)
-        if button is None:
-            break
-        if before:
-            before(page)
-        page.evaluate("() => __st.mark()")
-        try:
-            pointer.click(page, button)
-            at, drawn = info(page, button), elements(page, "() => __st.revealed()")
-            got = after(page, button, drawn) if after else drawn
-        except pointer.PointerError as exc:
-            expected(exc, "nothing to judge")
-            continue
-        except PlaywrightError as exc:
-            if not left_since_mark(page):
-                raise
-            expected(exc, "the press left the page, so nothing to judge")
-            continue
-        yield button, at, got
+    reload(run, page)
+    button = nth(page, FIND_BUTTONS, i, keep)
+    if button is None:
+        return None
+    if before:
+        before(page)
+    page.evaluate("() => __st.mark()")
+    try:
+        pointer.click(page, button)
+        at, shown = info(page, button), elements(page, "() => __st.revealed()")
+        got = after(page, button, shown) if after else shown
+    except pointer.PointerError as exc:
+        expected(exc, "nothing to judge")
+        return None
+    except PlaywrightError as exc:
+        if not left_since_mark(page):
+            raise
+        expected(exc, "the press left the page, so nothing to judge")
+        return None
+    return button, at, got
+
+
+def trial(run, page, **steps):
+    for i in range(count(page, FIND_BUTTONS, steps.get("keep"))):
+        done = tried(run, page, i, **steps)
+        if done:
+            yield i, *done
+
+
+def _reveal_faults(page, el, skip=frozenset()):
+    shown = reveals(page, el, skip)
+    if not shown:
+        return {}, []
+    what = names(page, [e for e, _ in shown])
+    pointer.leave(page, el)
+    target = page.evaluate_handle("(el) => __st.focusable(el)", el).as_element()
+    faults = {}
+    if target is None:
+        faults["no focus"] = (
+            f"hover shows {what}, and nothing there takes focus to show it"
+        )
+    else:
+        page.keyboard.press("Shift")
+        target.focus()
+        pointer.settle(page)
+        missing = page.evaluate(
+            "(els) => els.filter((e) => !__st.drawn(e)).map(__st.describe)",
+            [e for e, path in shown],
+        )
+        if missing:
+            faults["focus"] = (
+                f"focus does not show {', '.join(missing)}, which hover shows"
+            )
+        pointer.blur(page)
+    return faults, [path for _, path in shown]
+
+
+HOVER_TARGETS = "() => __st.hoverTargets()"
+
+
+def at_path(path, judge):
+    def again(fresh, own):
+        target = fresh.evaluate_handle("(k) => __st.find(k)", path).as_element()
+        return (target and judge(fresh, target, own)) or {}
+
+    return again
 
 
 def check_reveal(run, line, ans):
     found = []
     with run.page(hover_sheets=True) as page:
-        for el in elements(page, "() => __st.hoverTargets()"):
+        for el in elements(page, HOVER_TARGETS):
             try:
-                shown = reveals(page, el)
+                at = info(page, el)
+                faults, paths = _reveal_faults(page, el)
+                if not paths:
+                    continue
+                kept = run.comes_again(
+                    faults,
+                    at_path(at["path"], lambda *a: _reveal_faults(*a)[0]),
+                )
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
                 continue
-            if not shown:
-                continue
-            at, what = info(page, el), names(page, shown)
-            pointer.leave(page, el)
-            target = page.evaluate_handle("(el) => __st.focusable(el)", el).as_element()
-            if target is None:
-                ans.miss(
-                    line,
-                    at,
-                    f"hover shows {what}, and nothing there takes focus to show it",
-                )
-            else:
-                page.keyboard.press("Shift")
-                target.focus()
-                pointer.settle(page)
-                missing = undrawn(page, shown)
-                if missing:
-                    ans.miss(
-                        line,
-                        at,
-                        f"focus does not show {', '.join(missing)}, which hover shows",
-                    )
-                pointer.blur(page)
-            found.append((at, [info(page, s)["path"] for s in shown]))
+            for what in kept.values():
+                ans.miss(line, at, what)
+            if faults and not kept and run.changes_itself(at["path"]):
+                ans.unjudged(line, at, OWN)
+            found.append((at, paths))
     if not found:
         return
     with run.page(pointer="coarse") as touch:
         for at, paths in found:
             hidden = touch.evaluate(
-                "(ps) => ps.filter((p) => !__st.drawn(document.querySelector(p)))",
+                "(ps) => ps.filter((p) => !__st.drawn(__st.find(p)))",
                 paths,
             )
+            if hidden:
+                hidden = [path for path in hidden if path not in run.own()]
             if hidden:
                 ans.miss(
                     line,
@@ -853,46 +1040,60 @@ def check_reveal(run, line, ans):
             ans.met(line)
 
 
+def _persist_faults(run, page, el, ms, *, skip=frozenset()):
+    shown = reveals(page, el, skip)
+    if not shown:
+        return None
+    faults = {}
+    page.keyboard.press("Escape")
+    pointer.settle(page)
+    closed = gone_paths(page, shown)
+    if closed and len(closed) < len(shown):
+        closed = [path for path in closed if path not in run.own()]
+    if not closed:
+        faults["escape"] = f"Escape leaves {names(page, [e for e, _ in shown])} up"
+    shown = reveals(page, el, skip)
+    if shown:
+        try:
+            pointer.hover(page, shown[0][0])
+            if gone_paths(page, shown[:1]):
+                faults["onto"] = "what hover shows goes as the pointer moves onto it"
+        except pointer.PointerError as exc:
+            expected(exc, "said as a miss")
+            faults["onto"] = f"the pointer cannot reach what hover shows: {exc}"
+    shown = reveals(page, el, skip)
+    page.wait_for_timeout(ms)
+    if gone_paths(page, shown):
+        faults["stays"] = (
+            f"what hover shows goes within {ms:.0f} ms with the pointer still on it"
+        )
+    return faults
+
+
 def check_persist(run, line, ans):
     ms = line.value["ms"]
     with run.page(hover_sheets=True) as page:
-        for el in elements(page, "() => __st.hoverTargets()"):
+        for el in elements(page, HOVER_TARGETS):
             try:
-                shown = reveals(page, el)
+                at = info(page, el)
+                faults = _persist_faults(run, page, el, ms)
+                if faults is None:
+                    continue
+                kept = run.comes_again(
+                    faults,
+                    at_path(
+                        at["path"],
+                        lambda f, t, own: _persist_faults(run, f, t, ms, skip=own),
+                    ),
+                )
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
                 continue
-            if not shown:
-                continue
-            at = info(page, el)
-            page.keyboard.press("Escape")
-            pointer.settle(page)
-            if not undrawn(page, shown):
-                ans.miss(line, at, f"Escape leaves {names(page, shown)} up")
-            shown = reveals(page, el)
-            if shown:
-                try:
-                    pointer.hover(page, shown[0])
-                    if undrawn(page, shown[:1]):
-                        ans.miss(
-                            line,
-                            at,
-                            "what hover shows goes as the pointer moves onto it",
-                        )
-                except pointer.PointerError as exc:
-                    expected(exc, "said as a miss")
-                    ans.miss(
-                        line, at, f"the pointer cannot reach what hover shows: {exc}"
-                    )
-            shown = reveals(page, el)
-            page.wait_for_timeout(ms)
-            if undrawn(page, shown):
-                ans.miss(
-                    line,
-                    at,
-                    f"what hover shows goes within {ms:.0f} ms with the pointer still on it",
-                )
+            for what in kept.values():
+                ans.miss(line, at, what)
+            if faults and not kept and run.changes_itself(at["path"]):
+                ans.unjudged(line, at, OWN)
             ans.met(line)
 
 
@@ -927,7 +1128,7 @@ def check_click_opens(run, line, ans):
             )
             for el in targets:
                 try:
-                    shown = reveals(page, el)
+                    shown = [e for e, _ in reveals(page, el)]
                 except pointer.PointerError as exc:
                     expected(exc, "said as not judged")
                     unreached(page, line, ans, el, exc=exc)
@@ -1310,9 +1511,9 @@ def _inverse(page, el, lum):
 def check_inverse(run, line, ans):
     lum = line.value["lum"]
     with run.page(hover_sheets=True) as page:
-        for el in elements(page, "() => __st.hoverTargets()"):
+        for el in elements(page, HOVER_TARGETS):
             try:
-                shown = reveals(page, el)
+                shown = [e for e, _ in reveals(page, el)]
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
@@ -1328,7 +1529,7 @@ def check_inverse(run, line, ans):
                     ans.miss(line, info(page, tip), f"a tooltip {wrong}")
                 ans.met(line)
         toast = run.parts.get("toast")
-        for _, _at, shown in trial(run, page):
+        for _, _, _at, shown in trial(run, page):
             toasts = elements(
                 page,
                 "([els, sel]) => els.filter((e) => (sel && e.matches(sel)) || __st.liveOf(e))",
@@ -1443,53 +1644,76 @@ PRESSABLE = (
 )
 
 
+def _press(run, page, el, words, *, own=frozenset()):
+    url0 = page.url
+    pointer.hover(page, el)
+    el.focus()
+    quick(page)
+    changing = [key.split("\t")[1] for key in own if "\t" in key]
+    was, undo0 = page.evaluate(SEEN_JS, changing), _named(page, words)
+    page.evaluate("(el) => __st.watch(el)", el)
+    tabs = run.tabs()
+    pointer.press(page, el)
+    acted = (
+        {"left": "loaded another page"}
+        if gone(page, url0)
+        else dict(page.evaluate("() => __st.keyed()"))
+    )
+    if run.opened_since(tabs):
+        acted["window"] = "opened a window"
+    undo = (
+        _control(page, words) if acted and not gone(page, url0) and not undo0 else None
+    )
+    if not gone(page, url0):
+        pointer.leave(page, el)
+    pointer.release(page)
+    quick(page)
+    changed = acted and (
+        gone(page, url0)
+        or run.opened_since(tabs)
+        or page.evaluate(SEEN_JS, changing) != was
+    )
+    return (acted if changed else {}), undo, was
+
+
 def check_release(run, line, ans):
     words = line.value["words"]
     with run.page() as page:
         for i in range(count(page, PRESSABLE)):
-            el, url0 = nth(page, PRESSABLE, i), page.url
+            el = nth(page, PRESSABLE, i)
             if el is None:
                 break
             at = info(page, el)
-            acted = []
+            acted = {}
+
+            def pressed(fresh, target, own):
+                did = _press(run, fresh, target, words, own=own)[0]
+                return {key: what for key, what in did.items() if key not in own}
+
             try:
-                pointer.hover(page, el)
-                el.focus()
-                quick(page)
-                was, undo0 = page.evaluate(SEEN_JS), _named(page, words)
-                page.evaluate("(el) => __st.watch(el)", el)
-                tabs = run.tabs()
-                pointer.press(page, el)
-                acted = (
-                    ["loaded another page"]
-                    if gone(page, url0)
-                    else page.evaluate("() => __st.acts()")
-                )
-                acted += ["opened a window"] * bool(run.opened_since(tabs))
-                undo = (
-                    _control(page, words)
-                    if acted and not gone(page, url0) and not undo0
-                    else None
-                )
-                if not gone(page, url0):
-                    pointer.leave(page, el)
-                pointer.release(page)
-                quick(page)
-                if acted and (
-                    gone(page, url0)
-                    or run.opened_since(tabs)
-                    or page.evaluate(SEEN_JS) != was
-                ):
-                    said = f"acts on the press, before release: {'; '.join(acted[:3])}"
-                    if undo is None:
+                acted, undo, was = _press(run, page, el, words)
+                if acted:
+                    undone = undo is not None and _undoes(page, undo, was)
+                    shown = None if undo is None or undone else describe(page, undo)
+                    kept = run.comes_again(
+                        acted, at_path(at["path"], pressed), _same_key
+                    )
+                    said = f"acts on the press, before release: {'; '.join(list(dict.fromkeys(kept.values()))[:3])}"
+                    if not kept:
+                        if run.unsure:
+                            ans.unjudged(line, at, OWN)
+                    elif undo is None:
                         ans.miss(line, at, said)
-                    elif not _undoes(page, undo, was):
-                        shown = describe(page, undo)
-                        ans.miss(
-                            line,
-                            at,
-                            f"{said}, and pressing the {shown} it shows does not undo it",
-                        )
+                    elif not undone:
+                        undoes = f"{said}, and pressing the {shown} it shows does not undo it"
+                        if run.own():
+                            ans.unjudged(
+                                line,
+                                at,
+                                f"{said}; whether the {shown} it shows undoes it cannot be read while the page changes by itself",
+                            )
+                        else:
+                            ans.miss(line, at, undoes)
             except pointer.PointerError as exc:
                 # #312
                 expected(exc, "said as not judged")
@@ -1500,7 +1724,10 @@ def check_release(run, line, ans):
             ans.met(line)
 
 
-SEEN_JS = r"""() => [document.body.innerText,
+SEEN_JS = r"""(own) => [(own || []).reduce((said, key) => {
+    const el = __st.find(key);
+    return el && el !== document.body ? said.replace(el.innerText ?? "", "") : said;
+  }, document.body.innerText),
   ...[...document.querySelectorAll('[aria-pressed], [aria-expanded], [aria-checked], [aria-selected], input')]
     .map((el) => [el.getAttribute('aria-pressed'), el.getAttribute('aria-expanded'),
       el.getAttribute('aria-checked'), el.getAttribute('aria-selected'), el.checked, el.value].join())]"""
@@ -1526,36 +1753,53 @@ def _named(page, words):
     return describe(page, el) if el else None
 
 
+def _press_key(run, page, key):
+    url0 = page.url
+    pointer.blur(page)
+    page.evaluate("() => __st.watch()")
+    tabs = run.tabs()
+    page.keyboard.press(key)
+    quick(page)
+    if gone(page, url0):
+        return {"left": "loads another page"}, None
+    acted = dict(page.evaluate("() => __st.keyed()"))
+    moved = page.evaluate(
+        "() => document.activeElement !== document.body && __st.info(document.activeElement)"
+    )
+    if run.opened_since(tabs):
+        acted["window"] = "opened a window"
+    if moved:
+        acted[f"focus\t{moved['path']}"] = f"moved focus to {moved['where']}"
+    return acted, moved or None
+
+
 def check_single_key(run, line, ans):
     words = line.value["words"]
     with run.page() as page:
-        url0 = page.url
         for key in KEYS:
-            pointer.blur(page)
-            page.evaluate("() => __st.watch()")
-            tabs = run.tabs()
-            page.keyboard.press(key)
-            quick(page)
-            if gone(page, url0):
+
+            def again(fresh, own, key=key):
+                did = _press_key(run, fresh, key)[0]
+                return {k: what for k, what in did.items() if k not in own}
+
+            acted, at = _press_key(run, page, key)
+            if not acted:
+                continue
+            kept = run.comes_again(acted, again, _same_key)
+            if run.unsure:
+                ans.unjudged(line, at, f"the key {key!r}: {OWN}")
+            if "left" in kept:
                 ans.miss(line, None, f"the key {key!r} loads another page")
                 page.goto(run.url)
                 pointer.settle(page)
                 continue
-            acted = page.evaluate("() => __st.acts()")
-            moved = page.evaluate(
-                "() => document.activeElement !== document.body && __st.info(document.activeElement)"
-            )
-            if run.opened_since(tabs):
-                acted.append("opened a window")
-            if moved:
-                acted.append(f"moved focus to {moved['where']}")
-            if acted:
-                at = moved or None
+            if kept:
                 setting = _named(page, words)
+                said = list(dict.fromkeys(kept.values()))
                 (ans.review if setting else ans.miss)(
                     line,
                     at,
-                    f"the key {key!r}, pressed with focus on the page, {'; '.join(acted[:3])}"
+                    f"the key {key!r}, pressed with focus on the page, {'; '.join(said[:3])}"
                     + (f"; {setting} may turn it off" if setting else ""),
                 )
                 reload(run, page)
@@ -1608,20 +1852,36 @@ PLAYERS_JS = r"""(sel) => {
 }"""
 
 
+# #1067
+TURNS_JS = """(m) => {
+  m.__stTurned = false;
+  for (const type of ["play", "pause"]) m.addEventListener(type, () => { m.__stTurned = true; }, { once: true });
+}"""
+
+
+def _players(page, sel):
+    return [
+        [h.as_element() for h in _items(p)]
+        for p in _items(page.evaluate_handle(PLAYERS_JS, sel))
+    ]
+
+
+def _space(page, players):
+    for media in players:
+        media.evaluate(TURNS_JS)
+    page.keyboard.press(" ")
+    pointer.settle(page)
+    return [m for m in players if m.evaluate("(m) => m.__stTurned")]
+
+
 def check_space(run, line, ans):
     sel = run.parts.get(line.value["part"])
     with run.page() as page:
-        pairs = [
-            [h.as_element() for h in _items(p)]
-            for p in _items(page.evaluate_handle(PLAYERS_JS, sel))
-        ]
+        pairs = _players(page, sel)
         for media, control in pairs:
             at = info(page, control)
-            paused = page.evaluate("(m) => m.paused", media)
             control.focus()
-            page.keyboard.press(" ")
-            pointer.settle(page)
-            if page.evaluate("(m) => m.paused", media) == paused:
+            if not _space(page, [media]):
                 ans.miss(
                     line,
                     at,
@@ -1630,17 +1890,21 @@ def check_space(run, line, ans):
             page.evaluate("(m) => m.pause()", media)
             ans.met(line)
         if pairs:
-            pointer.blur(page)
-            before = [page.evaluate("(m) => m.paused", m) for m, _ in pairs]
-            page.keyboard.press(" ")
-            pointer.settle(page)
-            for (media, _), was in zip(pairs, before, strict=True):
-                if page.evaluate("(m) => m.paused", media) != was:
-                    ans.miss(
-                        line,
-                        info(page, media),
-                        "Space with focus elsewhere plays or pauses it",
-                    )
+
+            def elsewhere(at_page, players):
+                pointer.blur(at_page)
+                return {
+                    info(at_page, m)["path"]: info(at_page, m)
+                    for m in _space(at_page, players)
+                }
+
+            def again(fresh, _own):
+                return elsewhere(fresh, [m for m, _ in _players(fresh, sel)])
+
+            for at in run.comes_again(
+                elsewhere(page, [m for m, _ in pairs]), again
+            ).values():
+                ans.miss(line, at, "Space with focus elsewhere plays or pauses it")
     if sel is None and line.value["part"] not in run.absent and not pairs:
         ans.unjudged(
             line,
@@ -3123,29 +3387,41 @@ PLAIN_BUTTON = (
 )
 
 
-PANELS_JS = """(els) => els.filter((e) => __st.text(e) && !e.closest(__st.DIALOGS)
+# #1067
+PANELS_JS = """(els) => els.flatMap(function parts(e) {
+  return e.querySelector(__st.LIVE) && ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+    && [...e.children].some((c) => __st.drawn(c) && __st.text(c) && !c.matches(__st.LIVE) && !c.querySelector(__st.LIVE))
+    ? [...e.children].filter(__st.drawn).flatMap(parts) : [e];
+}).filter((e) => __st.text(e) && !e.closest(__st.DIALOGS)
   && !__st.liveOf(e) && !e.closest('[role=tooltip]'))"""
-LOST_JS = """([panels, beside, fresh]) => panels.filter(({ el }) => !__st.drawn(el)).flatMap(({ el, parent, text }) => {
+LOST_JS = """([panels, beside, fresh]) => panels.filter(({ el }) => !__st.drawn(el)).flatMap(({ el, parent, text, path }) => {
   const there = fresh.filter((e) => e.parentElement === parent);
   if (there.some((e) => __st.text(e) === text)) return [];
-  return [[__st.describe(el), __st.describe(there.find((e) => !beside.get(parent)?.has(__st.text(e))))]];
+  return [[__st.describe(el), __st.describe(there.find((e) => !beside.get(parent)?.has(__st.text(e)))), path]];
 })"""
 
 
-def _lost_panels(page, button, shown):
-    drawn = elements(page, PANELS_JS, shown)
-    panels = elements(page, "(els) => els.filter((e) => !__st.stoodAtSnap(e))", drawn)
+def _lost_panels(page, button, shown, skip=frozenset()):
+    opened = elements(page, PANELS_JS, shown)
+    panels = elements(
+        page,
+        "([els, skip]) => els.filter((e) => !__st.stoodAtSnap(e) && !skip.includes(__st.stable(e)))",
+        [opened, list(skip)],
+    )
     if not panels:
-        return []
+        return {}
     before = page.evaluate_handle(
-        "(els) => els.map((el) => ({ el, parent: el.parentElement, text: __st.text(el) }))",
+        "(els) => els.map((el) => ({ el, parent: el.parentElement, text: __st.text(el), path: __st.stable(el) }))",
         panels,
     )
     beside = page.evaluate_handle("() => __st.textsByParent()")
     page.evaluate("() => __st.mark()")
     pointer.click(page, button)
     fresh = elements(page, PANELS_JS, elements(page, "() => __st.revealed()"))
-    return page.evaluate(LOST_JS, [before, beside, fresh])
+    lost = {}
+    for was, now, path in page.evaluate(LOST_JS, [before, beside, fresh]):
+        lost.setdefault("hidden" if now is None else "moved", Lost(was, now, path))
+    return lost
 
 
 def check_expanded(run, line, ans):
@@ -3195,14 +3471,25 @@ def check_expanded(run, line, ans):
         def snap(p):
             return p.evaluate("() => __st.snapTexts()")
 
-        for _, at, lost in trial(
-            run, page, keep=PLAIN_BUTTON, before=snap, after=_lost_panels
-        ):
-            hidden = [was for was, now in lost if now is None]
-            if hidden:
-                ans.miss(line, at, f"shows and hides {hidden[0]} with no aria-expanded")
-            elif lost:
-                was, now = lost[0]
+        steps = {"keep": PLAIN_BUTTON, "before": snap}
+        for i, _, at, lost in trial(run, page, after=_lost_panels, **steps):
+
+            def again(fresh, own, i=i):
+                after = functools.partial(_lost_panels, skip=own)
+                done = tried(run, fresh, i, after=after, **steps)
+                return done[2] if done else {}
+
+            kept = run.comes_again(lost, again, _same_panel)
+            if run.unsure:
+                ans.unjudged(line, at, OWN)
+            if "hidden" in kept:
+                ans.miss(
+                    line,
+                    at,
+                    f"shows and hides {kept['hidden'].was} with no aria-expanded",
+                )
+            elif kept:
+                was, now, _ = kept["moved"]
                 ans.review(
                     line,
                     at,
@@ -3229,7 +3516,7 @@ def check_live_region(run, line, ans):
         def snap(p):
             return p.evaluate("() => __st.snapLive()")
 
-        for _, at, _ in trial(run, page, before=snap):
+        for _, _, at, _ in trial(run, page, before=snap):
             _live_faults(page, found, at)
             ans.met(line)
         for sel in page.evaluate(FORMS_JS):
@@ -3248,7 +3535,7 @@ def check_toast(run, line, ans):
     ms = line.value["ms"]
     sel = run.parts.get(line.value["part"])
     with run.page() as page:
-        for button, at, shown in trial(run, page):
+        for _, button, at, shown in trial(run, page):
             toasts = elements(
                 page,
                 "([els, sel]) => els.filter((e) => __st.text(e) && ((sel && e.matches(sel)) || __st.liveOf(e)))",
@@ -3295,8 +3582,61 @@ def check_toast(run, line, ans):
                 ans.met(line)
 
 
-def _kept_from_its_site(run, page, href, *, asked, tabs, url0):
+def _navigations(page):
+    seen = []
+
+    def watch(tab):
+        tab.on(
+            "framenavigated",
+            lambda frame: (
+                frame == tab.main_frame
+                and seen.append((time.monotonic(), tab, frame.url))
+            ),
+        )
+        # #1067
+        tab.on(
+            "request",
+            lambda request: (
+                request.is_navigation_request()
+                and request.frame == tab.main_frame
+                and seen.append((time.monotonic(), tab, None))
+            ),
+        )
+
+    watch(page)
+    page.context.on("page", watch)
+    return seen
+
+
+def _stayed_at(navigations, host, url0):
+    for i, (when, tab, url) in enumerate(navigations):
+        if url is None:
+            continue
+        parts = urllib.parse.urlsplit(url)
+        if parts.netloc == host:
+            return None
+        if (
+            parts.scheme not in ("http", "https", "file")
+            or url.split("#")[0] == url0.split("#")[0]
+        ):
+            continue
+        left = next(
+            (
+                at
+                for at, other, to in navigations[i + 1 :]
+                if other is tab and to is None
+            ),
+            None,
+        )
+        if left is not None and (left - when) * 1000 >= pointer.QUIET_MS:
+            return url
+    return None
+
+
+def _kept_from_its_site(run, page, href, *, asked, tabs, url0, navigations):
     from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+    host = urllib.parse.urlsplit(href).netloc
 
     def elsewhere(p):
         return (
@@ -3305,17 +3645,20 @@ def _kept_from_its_site(run, page, href, *, asked, tabs, url0):
         )
 
     def arrived():
-        host = urllib.parse.urlsplit(href).netloc
         return any(
             urllib.parse.urlsplit(p.url).netloc == host for p in page.context.pages
         )
+
+    def reached():
+        first = _stayed_at(navigations, host, url0)
+        return first and f"it goes to {first} first, not to {href}"
 
     end = time.monotonic() + run.timeout / 1000
     while True:
         if asked:
             return f"leaving the site asks first: a {asked[0]} dialog"
         if arrived():
-            return None
+            return reached()
         pages = page.context.pages
         if len(pages) > len(run.opened_since(tabs)):
             other = next(filter(elsewhere, pages), None)
@@ -3328,7 +3671,11 @@ def _kept_from_its_site(run, page, href, *, asked, tabs, url0):
                         other.wait_for_load_state(timeout=run.timeout)
                 except PlaywrightTimeoutError as exc:
                     expected(exc, "the page reached is read")
-                return None if arrived() else f"it goes to {first} first, not to {href}"
+                return (
+                    reached()
+                    if arrived()
+                    else f"it goes to {first} first, not to {href}"
+                )
             if still_holds(page, "() => __st.dialogOpened()"):
                 return "leaving the site opens a warning dialog"
         if time.monotonic() >= end:
@@ -3365,6 +3712,7 @@ def check_exit(run, line, ans):
             try:
                 pointer.hover(page, link)
                 page.evaluate("() => __st.mark()")
+                navigations = _navigations(page)
                 pointer.click(page, link)
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
@@ -3375,7 +3723,13 @@ def check_exit(run, line, ans):
             except PlaywrightError as exc:
                 expected(exc, "the page reached is read")
             kept = _kept_from_its_site(
-                run, page, href, asked=asked, tabs=tabs, url0=url0
+                run,
+                page,
+                href,
+                asked=asked,
+                tabs=tabs,
+                url0=url0,
+                navigations=navigations,
             )
             if kept:
                 ans.miss(line, at, kept)
@@ -3542,9 +3896,13 @@ def _timed(run, run_for, press=None, then=0, *, stops=()):
 def check_time_limit(run, line, ans):
     warn, horizon = line.value["warn"], line.value["horizon"]
     seen = _timed(run, horizon)
-    if "load" in seen and len(seen["leaving"]) > 1:
+    if "load" in seen and seen["leaving"]:
+        # #1067
         asked = sorted(at - seen["load"][0] for at in seen["leaving"].values())
-        seen = _timed(run, horizon, stops=[at + LEAVE_MARGIN_MS for at in asked])
+        stops = [asked[0] - STOP_SHORT_MS]
+        if len(asked) > 1:
+            stops += [at + LEAVE_MARGIN_MS for at in asked]
+        seen = _timed(run, horizon, stops=stops)
     if "load" not in seen:
         ans.unjudged(line, None, "its load was not seen")
         return

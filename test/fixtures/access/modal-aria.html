@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>modal-aria</title>
+<style>
+  body { margin: 0; font: 20px/2 sans-serif; color: #222; background: #fff }
+  p { margin: 16px }
+  .shade { position: fixed; inset: 0; background: rgba(255, 255, 238, .9) }
+  .box { position: fixed; top: 40%; left: 16px; right: 16px; background: #fff; border: 2px solid #222 }
+</style>
+<main><p>Behind the backdrop</p></main>
+<div class="shade"></div>
+<div class="box" role="dialog" aria-modal="true" aria-label="Offer"><p>In the dialog</p><button>Close</button></div>
+</html>

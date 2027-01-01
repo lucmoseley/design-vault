@@ -126,3 +126,11 @@ Record: `vault.table-width`.
 - **Why.** A table is scanned down columns, not read along lines, so the prose line length does not bind it (Rutter). A column is sized by its data (Rutter), so a block set beside a table that makes its cells wrap takes room the data needed; calling that wrap a fault is a house reading. No source limits row height, so none is set. On a narrow screen, number tables read best scrolled sideways and directory lists stacked (USWDS).
 - **Trade-off.** A sideways scroll hides columns; keeping columns few avoids it (USWDS). The block that sat beside the table goes above or below it, pushing one of the two down.
 - **Clash.** `vault.reflow` forbids page-level sideways scroll, so the table scrolls inside its own box.
+
+### A value at the end of a row
+
+Record: `vault.row-value-alignment`.
+
+- **Why.** Aligned items read as related (Apple, Layout), so a value about the whole row sits with the arrow, and a value about one line sits on that line's baseline.
+- **Trade-off.** Two alignments in one list is less uniform than one, and telling which line a value belongs to takes judgement.
+- **Clash.** Primer's ActionList sets these marks at the top; the house, like Flutter's ListTile, centres them up to two lines.

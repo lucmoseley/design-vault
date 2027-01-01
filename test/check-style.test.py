@@ -54,10 +54,7 @@ import siblings  # noqa: E402
 style = siblings.load(SCRIPTS, "check-style.py")
 runner = siblings.load(SCRIPTS, "runner.py")
 conditions = siblings.load(SCRIPTS, "conditions.py")
-RAN = {}
-KEYS = {}
-WORK = []
-BROWSER = None
+browser = child.per_process(runner.chromium)
 
 
 def check(page, out):
@@ -76,31 +73,6 @@ def check(page, out):
         ],
         timeout=RUN_TIMEOUT_S,
     )
-
-
-def setUpModule():
-    work = tempfile.mkdtemp(prefix="check-style-")
-    WORK.append(work)
-    pages = {"fault": FAULT, "clean": CLEAN}
-    with concurrent.futures.ThreadPoolExecutor(len(pages)) as pool:
-        done = {
-            name: pool.submit(check, page, os.path.join(work, name))
-            for name, page in pages.items()
-        }
-    for name, job in done.items():
-        proc = job.result()
-        found = os.path.join(work, name, "style.json")
-        with open(found, encoding="utf8") as fh:
-            got = json.load(fh)
-        RAN[name] = (proc, got["findings"])
-        KEYS[name] = list(got)
-    global BROWSER
-    BROWSER = unittest.enterModuleContext(runner.chromium())
-
-
-def tearDownModule():
-    for work in WORK:
-        shutil.rmtree(work, ignore_errors=True)
 
 
 @functools.cache
@@ -135,9 +107,28 @@ def table_ids(*, sized=True):
 
 
 class Pages(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        work = tempfile.mkdtemp(prefix="check-style-")
+        cls.addClassCleanup(shutil.rmtree, work, ignore_errors=True)
+        cls.ran, cls.keys = {}, {}
+        pages = {"fault": FAULT, "clean": CLEAN}
+        with concurrent.futures.ThreadPoolExecutor(len(pages)) as pool:
+            done = {
+                name: pool.submit(check, page, os.path.join(work, name))
+                for name, page in pages.items()
+            }
+        for name, job in done.items():
+            proc = job.result()
+            found = os.path.join(work, name, "style.json")
+            with open(found, encoding="utf8") as fh:
+                got = json.load(fh)
+            cls.ran[name] = (proc, got["findings"])
+            cls.keys[name] = list(got)
+
     def test_the_answers_file_keeps_its_keys_in_order(self):
         self.assertEqual(
-            KEYS["fault"],
+            self.keys["fault"],
             [
                 "url",
                 "run_at",
@@ -155,7 +146,7 @@ class Pages(unittest.TestCase):
         )
 
     def test_309_the_fault_page_fails_every_record_on_its_plant(self):
-        proc, found = RAN["fault"]
+        proc, found = self.ran["fault"]
         self.assertEqual(proc.returncode, 1, proc.stderr)
         by_id = {f["id"]: f for f in found}
         self.assertEqual(sorted(by_id), sorted(table_ids()))
@@ -180,7 +171,7 @@ class Pages(unittest.TestCase):
         self.assertIn("every finding: ", proc.stdout)
 
     def test_479_514_type_size_fails_each_plant_on_the_one_floor_it_breaks(self):
-        _, found = RAN["fault"]
+        _, found = self.ran["fault"]
         (f,) = [f for f in found if f["id"] == "vault.type-size"]
         for plant, read in (
             ("f-type-size-tall", "style:font-size"),
@@ -194,7 +185,7 @@ class Pages(unittest.TestCase):
                 self.assertEqual(reads, {read})
 
     def test_every_block_of_the_table_misses_on_the_fault_page(self):
-        _, found = RAN["fault"]
+        _, found = self.ran["fault"]
         headers = {b.header for b in table_blocks()}
         missed = collections.defaultdict(list)
         for f in found:
@@ -205,7 +196,7 @@ class Pages(unittest.TestCase):
             self.assertLessEqual(m["to"], 640, m["subject"])
 
     def test_the_clean_page_reports_nothing(self):
-        proc, found = RAN["clean"]
+        proc, found = self.ran["clean"]
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         for f in found:
             with self.subTest(f["id"]):
@@ -214,7 +205,7 @@ class Pages(unittest.TestCase):
         self.assertNotIn(": fail", proc.stdout)
 
     def test_each_block_prints_one_stderr_line_per_width_834(self):
-        proc, _ = RAN["clean"]
+        proc, _ = self.ran["clean"]
         blocks = collections.defaultdict(list)
         for line in ticks(proc.stderr, "style"):
             block, _, rest = line.removeprefix("style: block ").partition(", ")
@@ -313,7 +304,7 @@ class OnAPage(unittest.TestCase):
             if headers is None or b.header in headers
         ]
         ran, _ = style.run(
-            BROWSER,
+            browser(),
             page.as_uri(),
             [b for b in blocks if b.rules],
             widths=list(widths),
@@ -2562,7 +2553,7 @@ class RecordsOnAPage(OnAPage):
         )
         css = "input { appearance: none; width: 44px; height: 24px; background: #555 }"
         rules = style.probe.parse("A | all css:[role=switch] | switch:on | present")
-        page = BROWSER.new_page()
+        page = browser().new_page()
         self.addCleanup(page.close)
         page.set_content(paged(body, css))
         state = "[document.body.innerHTML, document.querySelector('input').checked, document.adoptedStyleSheets.length]"
@@ -3058,7 +3049,7 @@ class AcrossPages(unittest.TestCase):
             )
             with localhost.served(HangsUp, folder) as url:
                 found, _ = style.run(
-                    BROWSER,
+                    browser(),
                     f"{url}/index.html",
                     blocks,
                     widths=[],
@@ -3087,13 +3078,13 @@ class AcrossPages(unittest.TestCase):
             )
             with localhost.served(directory=folder) as url:
                 pages, unread = style.cross.crawl(
-                    BROWSER,
+                    browser(),
                     f"{url}/index.html",
                     read=style.cross.body_sizes,
                     timeout=runner.LOAD_TIMEOUT_MS,
                 )
                 found, _ = style.run(
-                    BROWSER,
+                    browser(),
                     f"{url}/index.html",
                     blocks,
                     widths=[],
@@ -3126,7 +3117,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                 encoding="utf8",
             )
             found, _ = style.run(
-                BROWSER,
+                browser(),
                 page.as_uri(),
                 blocks,
                 widths=[320],
@@ -3197,7 +3188,7 @@ class ScrollReveals(unittest.TestCase):  # #929
             ):
                 with self.subTest(table):
                     found, _ = style.run(
-                        BROWSER,
+                        browser(),
                         home.as_uri(),
                         style.parse(table),
                         widths=[320],
@@ -3228,7 +3219,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                 pathlib.Path(folder, f"{name}.html").write_text(paged(body), "utf8")
             home = pathlib.Path(folder, "index.html").as_uri()
             ((_, (f,)),), _ = style.run(
-                BROWSER,
+                browser(),
                 home,
                 style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
                 widths=[320],
@@ -3255,7 +3246,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                     "utf8",
                 )
                 ((_, (f,)),), _ = style.run(
-                    BROWSER,
+                    browser(),
                     home.as_uri(),
                     style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
                     widths=[320],
@@ -3486,4 +3477,4 @@ class Table(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

@@ -1,4 +1,3 @@
-import contextlib
 import json
 import os
 import pathlib
@@ -21,8 +20,7 @@ conditions = siblings.load(SCRIPTS, "conditions.py")
 
 with open(style.TABLE, encoding="utf8") as fh:
     (BLOCK,) = [b for b in style.parse(fh.read()) if b.kind == "sizes"]
-OPEN = contextlib.ExitStack()
-BROWSER = None
+browser = child.per_process(runner.chromium)
 PHONE, DESKTOP = conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH
 # guess, #795
 CLI_TIMEOUT_S = 300
@@ -34,15 +32,6 @@ h1 { font-size: 2rem } h2 { font-size: 1.3125rem } h3 { font-size: 1.125rem }
 OUTLINE = (
     f"<h1>Rooms by the sea</h1>{PROSE}<h2>Our rooms</h2>{PROSE}<h3>Garden</h3>{PROSE}"
 )
-
-
-def setUpModule():
-    global BROWSER
-    BROWSER = OPEN.enter_context(runner.chromium())
-
-
-def tearDownModule():
-    OPEN.close()
 
 
 def paged(body, css=""):
@@ -58,7 +47,7 @@ def judged(rid, body, css="", *, parts=None, brief=None, devices=None):
         page = pathlib.Path(folder, "page.html")
         page.write_text(paged(body, css), encoding="utf8")
         found, _ = style.run(
-            BROWSER,
+            browser(),
             page.as_uri(),
             [BLOCK],
             widths=[],
@@ -285,4 +274,4 @@ class Program(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

@@ -63,6 +63,12 @@ Researched: 2026-11-13
 - With script off (`java_script_enabled=False`), `page.evaluate` still runs and CSS animations still play, but a frame callback or timer it awaits never fires, so the call hangs: poll from Playwright's side (measured, #945).
 - Research: #462.
 
+- A check that blames an input for a change is run beside the page's own changes: a page of correct controls with one late arrival and one repeated swap takes the answers it takes still. Watch the page with no input, repeat the input on a fresh page, and report only what comes again and the page does not do itself (measured, #1067) [unverified].
+- Where the change is one the page makes too, repeat the input on a held page: what the page had queued does nothing, its animations are paused, and what the input queues still runs. A change the page does not make keeps the repeat on a running page, since an input acting through the page's own loop shows nothing while held. Only a check that blames an input for acting can take the hold: one that blames it for doing nothing can be failed by the hold itself. A change still coming in two watches after the input is the input restarting the loop or resetting its timer, and is left not judged (measured, #1070) [unverified].
+- A media element's `play` and `pause` events tell that a key turned it, where its `paused` read after a wait does not: a short sound can end first (measured, #1067) [unverified].
+- Playwright's `clock.run_for` runs each frame's timers side by side, so a page can leave before a frame's earlier timer fires; stop the clock short of the leave (measured, #1067) [standard or field body, for the tool's own behaviour].
+- Research: #1067.
+
 ## A browser that stops answering
 
 - `page.evaluate`, `page.content` and `page.set_viewport_size` take no timeout, so `set_default_timeout` does not bound them; `CDPSession.send` takes `timeout`, with none by default. Playwright 1.66.1, signatures read from the installed package [standard or field body, for the tool's own behaviour]

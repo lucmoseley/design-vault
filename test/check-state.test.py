@@ -589,6 +589,25 @@ PORTAL = """<!doctype html><html lang="en"><title>Portal</title>
 </script></html>"""
 
 
+class TheClockStopsShortOfALeave(unittest.TestCase):  # #1067
+    def test_the_second_run_stops_a_second_before_the_leave(self):
+        stops = []
+
+        def timed(run, run_for, **again):
+            if again:
+                stops.extend(again["stops"])
+                raise StopIteration
+            return dict(load=[5000], leaving={"gone": 1805000})
+
+        line = types.SimpleNamespace(value={"warn": 20000, "horizon": 60000})
+        with (
+            mock.patch.object(state, "_timed", timed),
+            self.assertRaises(StopIteration),
+        ):
+            state.check_time_limit(None, line, None)
+        self.assertEqual(stops, [1799000])
+
+
 class RedrawnMenus(unittest.TestCase):  # #868
     run_line = TheCommandLine.run_line
 
@@ -921,6 +940,325 @@ class AControlAScriptMoves(PageRun, unittest.TestCase):  # #806
         self.assertIn("it moves by itself", got["dead-script"][0])
 
 
+OWN_CHANGES = FIXTURES / "own-changes.html"
+OWN_FAULTS = FIXTURES / "own-changes-fault.html"
+OWN_RECORDS = (
+    "vault.hover-reveal",
+    "vault.hover-content",
+    "vault.act-on-release",
+    "vault.key-shortcuts",
+    "vault.expanded-state",
+)
+OWN_CAP_MS = 1500  # guess, #1067
+
+
+class OwnChangesRun(unittest.TestCase):
+    def setUp(self):
+        self.browser = self.enterContext(state.runner.chromium())
+
+    def judged(self, page, record, *, cap=OWN_CAP_MS):
+        run = state.Run(
+            self.browser,
+            page,
+            parts=PARTS,
+            absent=set(),
+            handover=[],
+            timeout=LEAVE_TIMEOUT_MS,
+        )
+        table = state.parse(table_for({record}))
+        with mock.patch.object(state.pointer, "SETTLE_CAP_MS", cap):
+            (found,) = state.gathered(table, [state.judge(run, table, *table)])
+        return found
+
+    def found(self, source, record, **how):
+        with written(source) as page:
+            return self.judged(page, record, **how)
+
+    def clean(self, page, record, **how):
+        f = self.judged(page, record, **how)
+        review = [r for r in f["review"] if not r["what"].startswith("axe ")]
+        self.assertEqual(
+            (f["answer"], f["misses"], f["unjudged"], review), ("pass", [], [], [])
+        )
+
+
+class CorrectControlsBesideALateNotice(OwnChangesRun):  # #1067
+    def test_each_record_passes(self):
+        for record in OWN_RECORDS:
+            with self.subTest(record):
+                self.clean(f"{OWN_CHANGES.as_uri()}#late", record)
+
+
+class CorrectControlsBesideASwappingQuote(OwnChangesRun):  # #1067
+    def test_each_record_passes(self):
+        for record in OWN_RECORDS:
+            with self.subTest(record):
+                self.clean(f"{OWN_CHANGES.as_uri()}#swap", record)
+
+    def test_space_plays(self):
+        self.clean(
+            f"{OWN_CHANGES.as_uri()}#swap",
+            "vault.space-plays",
+            cap=state.pointer.SETTLE_CAP_MS,
+        )
+
+
+class FaultyControlsBesideASwappingQuote(OwnChangesRun):  # #1067
+    def test_each_record_still_fails(self):
+        for record in (*OWN_RECORDS, "vault.space-plays"):
+            with self.subTest(record):
+                f = self.judged(f"{OWN_FAULTS.as_uri()}#swap", record)
+                self.assertEqual(f["answer"], "fail", f)
+
+
+TICKING = """<!doctype html><title>Ticking</title>
+<button type=button id=t><span>Tick</span></button>
+<script>let n=0;setInterval(()=>{const s=document.createElement('span');
+s.textContent='Tick '+(++n);t.replaceChildren(s)},50)</script>"""
+UNDONE_BESIDE_A_CLOCK = """<!doctype html><title>Undo</title>
+<button type=button id=d>Delete</button><p id=r>Saved room</p><p id=c></p>
+<script>let n=0;setInterval(()=>{c.textContent='Tick '+(++n)},50);
+d.onpointerdown=()=>{r.hidden=true;if(!window.u){u=document.createElement('button');
+u.textContent='Undo';u.onclick=()=>{r.hidden=false};document.body.append(u)}}</script>"""
+
+
+class AChangeOnThePartItself(OwnChangesRun):  # #1067
+    def test_a_dead_button_whose_label_ticks_passes(self):  # #1070
+        with written(TICKING) as page:
+            self.clean(page, "vault.act-on-release")
+
+    def test_an_undo_is_not_judged_on_a_page_that_never_reads_the_same(self):
+        with written(UNDONE_BESIDE_A_CLOCK) as page:
+            f = self.judged(page, "vault.act-on-release")
+        self.assertEqual(f["misses"], [])
+        self.assertEqual([u["where"] for u in f["unjudged"]], ['button#d "Delete"'])
+
+
+SWAP_MS = 700  # guess, #1067
+PANEL_SWAP_MS = 4000  # guess, #1070
+PANEL_WATCH_MS = 6000  # guess, #1070
+DRIVERS = {
+    "interval": "setInterval(step,SWAP)",
+    "timeout": "(function go(){setTimeout(()=>{step();go()},SWAP)})()",
+    "frames": "let t=performance.now();requestAnimationFrame(function f(now)"
+    "{if(now-t>=SWAP){t=now;step()}requestAnimationFrame(f)})",
+    "css": "document.body.insertAdjacentHTML('beforeend','<style>@keyframes s{to{opacity:.5}}"
+    '</style><i style="animation:s SWAPms infinite">.</i>\');'
+    "addEventListener('animationiteration',step)",
+    "web": "(function go(){document.body.animate({color:['#000','#111']},SWAP).onfinish="
+    "()=>{step();go()}})()",
+    "task": "(async()=>{for(;;){await scheduler.postTask(()=>{},{delay:SWAP});step()}})()",
+    "frame": "addEventListener('message',step);const f=document.createElement('iframe');"
+    "f.srcdoc='<scr'+'ipt>setInterval(()=>parent.postMessage(1,\"*\"),SWAP)</scr'+'ipt>';"
+    "document.body.append(f)",
+}
+DRIVERS = {k: v.replace("SWAP", str(SWAP_MS)) for k, v in DRIVERS.items()}
+JUDGED = ("interval", "timeout", "frames", "css", "web")
+WORKER = (
+    "new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),%d)'])))"
+    ".onmessage=step" % SWAP_MS
+)
+QUOTE = """<!doctype html><title>Quote</title>
+<button type=button id=b>Next quote</button><p id=q>Quote 0</p>
+<script>let k=0;const step=()=>{q.textContent='Quote '+ ++k};%s;%s</script>"""
+FAULTS = {
+    "vault.key-shortcuts": "addEventListener('keydown',e=>{if(e.key==='n')step()})",
+    "vault.act-on-release": "b.onpointerdown=step",
+}
+LATE_MS = 60  # guess, #1069
+POLL_MS = 20  # guess, #1070
+REVERT_MS = 1200  # guess, #1070
+LEAVE_AFTER_MS = 1000  # guess, #1070
+LATER = {
+    "next frame": "b.onpointerdown=()=>requestAnimationFrame(step)",
+    "60 ms later": "b.onpointerdown=()=>setTimeout(step,%d)" % LATE_MS,
+}
+ON_CLICK = "b.onclick=step"
+PANEL = """<!doctype html><title>Panel</title>
+<button type=button id=b>Guides</button><div id=p hidden>Every guide</div>
+<script>const step=()=>{p.hidden=!p.hidden};%s;b.onclick=step</script>"""
+THROUGH_A_LOOP = """<!doctype html><title>Loop</title>
+<button type=button id=b>Save</button><p id=s>Unsaved</p><p id=q>Quote 0</p>
+<script>let k=0,f=0;setInterval(()=>{q.textContent='Quote '+ ++k},%d);
+b.onpointerdown=()=>{f=1};setInterval(()=>{if(f){f=0;s.textContent='Saved'}},%d)</script>""" % (
+    SWAP_MS,
+    POLL_MS,
+)
+
+
+@contextlib.contextmanager
+def written(source):
+    with tempfile.TemporaryDirectory() as folder:
+        page = pathlib.Path(folder, "page.html")
+        page.write_text(source)
+        yield page.as_uri()
+
+
+def per_driver(cls):
+    for name in JUDGED:
+        for record, fault in FAULTS.items():
+            check = record.removeprefix("vault.").replace("-", "_")
+
+            def fails(self, name=name, record=record, fault=fault):
+                f = self.found(QUOTE % (DRIVERS[name], fault), record)
+                self.assertEqual(f["answer"], "fail", f)
+
+            def passes(self, name=name, record=record):
+                with written(QUOTE % (DRIVERS[name], ON_CLICK)) as page:
+                    self.clean(page, record)
+
+            setattr(cls, f"test_{check}_fails_beside_{name}", fails)
+            setattr(cls, f"test_{check}_passes_on_click_beside_{name}", passes)
+    return cls
+
+
+@per_driver
+class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
+    def test_a_delayed_fault_fails(self):
+        for name, fault in LATER.items():
+            with self.subTest(name):
+                f = self.found(
+                    QUOTE % (DRIVERS["interval"], fault), "vault.act-on-release"
+                )
+                self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_panel_the_page_also_shows_and_hides_fails(self):
+        with mock.patch.object(state, "WATCH_MS", PANEL_WATCH_MS):
+            f = self.found(
+                PANEL % f"setInterval(step,{PANEL_SWAP_MS})", "vault.expanded-state"
+            )
+        self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_worker_s_changes_leave_it_not_judged(self):
+        for record, fault in FAULTS.items():
+            with self.subTest(record):
+                f = self.found(QUOTE % (WORKER, fault), record)
+                self.assertEqual(
+                    (f["answer"] == "fail", bool(f["unjudged"])), (False, True), f
+                )
+
+    def test_a_loop_the_press_starts_again_is_not_judged(self):
+        restart = (
+            "let h=setInterval(step,%d);b.onpointerdown=()=>{clearInterval(h);"
+            "h=setInterval(step,%d)}" % (SWAP_MS, SWAP_MS)
+        )
+        f = self.found(QUOTE % (restart, ON_CLICK), "vault.act-on-release")
+        self.assertEqual((f["misses"], bool(f["unjudged"])), ([], True), f)
+
+    def test_a_press_that_saves_once_and_reverts_fails(self):
+        fault = (
+            "b.onpointerdown=()=>{q.textContent='Saved';"
+            "setTimeout(()=>{q.textContent='Quote '+k},%d)}" % REVERT_MS
+        )
+        f = self.found(QUOTE % (DRIVERS["interval"], fault), "vault.act-on-release")
+        self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_page_that_leaves_while_watched_is_still_judged(self):
+        fault = (
+            "addEventListener('keydown',e=>{if(e.key==='n'){step();"
+            "setTimeout(()=>{location.reload()},%d)}})" % LEAVE_AFTER_MS
+        )
+        f = self.found(QUOTE % (DRIVERS["interval"], fault), "vault.key-shortcuts")
+        self.assertNotIn("stopped", str(f), f)
+
+    def test_a_frame_that_goes_while_held_is_passed_over(self):
+        from playwright.sync_api import Error as PlaywrightError
+
+        gone, stays = mock.Mock(), mock.Mock()
+        gone.evaluate.side_effect = PlaywrightError("Frame was detached")
+        gone.is_detached.return_value = True
+        state.pointer.hold(mock.Mock(frames=[gone, stays]))
+        stays.evaluate.assert_called_once()
+
+    def test_an_input_that_acts_through_the_page_s_loop_still_fails(self):
+        f = self.found(THROUGH_A_LOOP, "vault.act-on-release")
+        self.assertTrue(f["misses"], f)
+
+    def run_on(self, page):
+        return state.Run(
+            self.browser,
+            page,
+            parts=PARTS,
+            absent=set(),
+            handover=[],
+            timeout=LEAVE_TIMEOUT_MS,
+        )
+
+    def test_a_held_page_stops_changing(self):
+        for name, driver in DRIVERS.items():
+            with self.subTest(name), written(QUOTE % (driver, "")) as page:
+                self.assertEqual(self.run_on(page).own(hold=True), frozenset())
+
+    def test_a_held_page_stays_held_after_a_reload(self):
+        with written(QUOTE % (DRIVERS["interval"], "")) as page:
+            run = self.run_on(page)
+            with run.page(hold=True) as held:
+                state.reload(run, held)
+                before = held.inner_text("body")
+                held.wait_for_timeout(state.WATCH_MS)
+                self.assertEqual(held.inner_text("body"), before)
+
+
+BANNER = """<!doctype html><title>Banner</title>
+<div><button type=button id=n>Delete list</button><p id=o>My list</p></div>
+<script>n.onpointerdown=()=>{o.textContent='Gone'};
+addEventListener('keydown',e=>{if(e.key==='z')o.textContent+='!'});
+setTimeout(()=>document.body.prepend(document.createElement('div')),2500)</script>"""
+RIPPLE = """<!doctype html><title>Ripple</title>
+<button type=button id=n>Save</button><section id=c><p>Quote</p></section>
+<script>let k=0;setInterval(()=>{const p=document.createElement('p');p.textContent='Quote '+k++;
+c.replaceChildren(p)},700);n.onpointerdown=()=>{const s=document.createElement('span');n.append(s);
+setTimeout(()=>s.remove(),600)}</script>"""
+LIVE_PANEL = """<!doctype html><title>Basket</title>
+<button type=button id=b>Basket</button><div id=p hidden><div aria-live=polite>Empty</div></div>
+<script>b.onclick=()=>{p.hidden=!p.hidden}</script>"""
+WRAPPED = """<!doctype html><title>Wrapped</title>
+<button type=button id=b>Guides</button>
+<div><div id=p hidden>Every guide</div><p id=s role=status></p></div>
+<script>b.onclick=()=>{p.hidden=!p.hidden;s.textContent=p.hidden?'Closed':''}</script>"""
+LEAVES_ON_SECOND = """<!doctype html><title>Leaves</title>
+<button type=button id=go>Go</button><div id=g hidden>Open</div>
+<button type=button id=b>Guides</button><div id=p hidden>Every guide</div>
+<script>go.onclick=()=>{if(!g.hidden)location.reload();g.hidden=false};
+b.onclick=()=>{p.hidden=!p.hidden}</script>"""
+
+
+class AChangeBesideALateBanner(OwnChangesRun):  # #1067
+    def test_a_press_that_acts_is_still_missed(self):
+        self.assertTrue(self.found(BANNER, "vault.act-on-release")["misses"])
+
+    def test_a_key_that_acts_is_still_missed(self):
+        self.assertTrue(self.found(BANNER, "vault.key-shortcuts")["misses"])
+
+    def test_a_ripple_beside_a_swap_is_no_press_that_acts(self):
+        self.assertEqual(self.found(RIPPLE, "vault.act-on-release")["misses"], [])
+
+    def test_a_panel_holding_only_a_live_region_is_still_judged(self):
+        self.assertTrue(self.found(LIVE_PANEL, "vault.expanded-state")["misses"])
+
+
+class AnUndisclosedPanel(unittest.TestCase):  # #1067
+    def missed_on(self, source):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "page.html")
+            page.write_text(source)
+            table = pathlib.Path(folder, "one.table")
+            table.write_text(EXPANDED_LINE + "\n")
+            done = child.run(
+                command(page, folder, "--table", table), timeout=CLI_TIMEOUT_S
+            )
+            written = json.loads(pathlib.Path(folder, "state.json").read_text())
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        (found,) = written["findings"]
+        return [m["where"] for m in found["misses"]]
+
+    def test_a_status_line_beside_the_panel_does_not_hide_that_it_shuts(self):
+        self.assertEqual(self.missed_on(WRAPPED), ['button#b "Guides"'])
+
+    def test_a_button_whose_second_click_leaves_does_not_stop_the_next_one(self):
+        self.assertEqual(self.missed_on(LEAVES_ON_SECOND), ['button#b "Guides"'])
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError
@@ -1022,6 +1360,10 @@ class ATabReportedLate(unittest.TestCase):  # #913
                     f"it goes to {self.site}/leaving.html?bar first, not to http://example.org/notice-tab",
                 ),
                 (
+                    'a#bar "A moving notice that moves on"',
+                    f"it goes to {self.site}/leaving.html?bar first, not to http://example.org/bar",
+                ),
+                (
                     'a#sheet "Dialog that slides in"',
                     "leaving the site opens a warning dialog",
                 ),
@@ -1077,7 +1419,10 @@ class APageThatDoesNotAnswer(unittest.TestCase):
     def test_a_page_that_was_leaving_is_opened_again(self):  # #934
         from playwright.sync_api import Error as PlaywrightError
 
-        run, page = types.SimpleNamespace(url="http://a.test/"), mock.Mock()
+        run, page = (
+            types.SimpleNamespace(url="http://a.test/", holding=set()),
+            mock.Mock(),
+        )
         page.goto.side_effect = [PlaywrightError("net::ERR_ABORTED"), None]
         state.reload(run, page)
         self.assertEqual(page.goto.mock_calls, [mock.call(run.url)] * 2)
@@ -1103,6 +1448,7 @@ class APageThatDoesNotAnswer(unittest.TestCase):
                 asked=[],
                 tabs=set(),
                 url0="http://a.test/",
+                navigations=[],
             ),
             "it goes to http://a.test/leaving first, not to http://b.test/",
         )
