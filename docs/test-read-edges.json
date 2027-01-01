@@ -1538,7 +1538,7 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/fixtures/flow/morph-hold-starved.html": [
+		"test/fixtures/flow/morph-half-rate.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1554,15 +1554,7 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/fixtures/flow/morph-stall-once.html": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/flow/morph-stall.html": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/flow/morph-starved.html": [
+		"test/fixtures/flow/morph-uneven.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1583,14 +1575,6 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/flow/script-loop-late.html": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/flow/script-loop-stalled.html": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/flow/script-loop-starved.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1643,6 +1627,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/flow/smooth.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/flow/spin.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
