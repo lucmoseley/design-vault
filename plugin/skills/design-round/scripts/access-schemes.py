@@ -121,7 +121,7 @@ MARKS_JS = (
   const add = (el, kind, more = {}) => marks.push({ ...placeOf(el), pseudo: null, kind,
     subject: label(el, more.pseudo ? `::${more.pseudo}` : ''), where: null, exempt: false,
     fixed: FIXED.some((s) => el.closest(s)), ...more });
-  const drawn = (el) => shown(el) && !disabled(el) && !empty(rectOf(el));
+  const drawn = (el) => shown(el) && !disabled(el) && reachable(el);
   const masked = (cs) => cs.maskImage !== 'none';
   const inked = (cs) => cs.backgroundImage !== 'none' || painted(cs.backgroundColor);
   const drawsText = (el) => [...el.querySelectorAll('*'), el].some(drawsOwnText);
@@ -174,18 +174,42 @@ MARKS_JS = (
 """
 )
 
-RECTS_JS = (
+REGISTER_JS = (
     contrasts.PAINT_JS
     + PATH_JS
     + r"""
 (marks) => {
+  window.__schemeMarks = marks.map((mark) => {
+    const el = elementAt(mark);
+    if (!el || mark.kind !== 'state' || el.localName !== 'input' || (shown(el) && reachable(el))) return { el };
+    return { el: [...(el.labels || [])].find((l) => shown(l) && reachable(l)) || el };
+  });
+  return window.__schemeMarks.flatMap(({ el }, k) => (el ? [k] : []));
+}
+"""
+)
+
+RECTS_JS = (
+    contrasts.PAINT_JS
+    + PATH_JS
+    + r"""
+([marks, indexes]) => {
+  const was = window.__contrastView?.was;
+  const placed = (k, rect) => {
+    const boxes = scrollersOf(window.__schemeMarks[k].el), slid = [0, 0];
+    for (const s of boxes) {
+      const from = was?.get(s);
+      if (from) [s.scrollLeft, s.scrollTop].forEach((at, i) => { slid[i] += at - from[i]; });
+    }
+    return rect && { rect, slid, frame: boxes.length ? String(placeOf(boxes[0]).path) : '' };
+  };
   const range = document.createRange();
   const union = (rs) => rs.filter((r) => !empty(r)).reduce((a, b) => (a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b), null);
   const words = (el) => [...el.childNodes].filter((n) => n.nodeType === 3 && /\S/.test(n.data) && shown(n)).flatMap((n) => {
     range.selectNodeContents(n);
     return [...range.getClientRects()].map((r) => visiblePart(el, box(r)));
   });
-  return marks.map((mark) => {
+  const rectAt = (mark) => {
     const { pseudo, kind } = mark, el = elementAt(mark);
     if (!el) return null;
     if (kind === 'state' && el.localName === 'input' && !(shown(el) && !empty(rectOf(el)))) return union([...(el.labels || [])].filter(shown).map(rectOf));
@@ -196,7 +220,8 @@ RECTS_JS = (
     const ps = getComputedStyle(el, `::${pseudo}`), reach = Math.max(parseFloat(ps.width) || 0, parseFloat(ps.height) || 0);
     const b = box(el.getBoundingClientRect());
     return [b[0] - reach, b[1] - reach, b[2] + reach, b[3] + reach];
-  });
+  };
+  return indexes.map((k) => placed(k, rectAt(marks[k])));
 }
 """
 )
@@ -332,7 +357,9 @@ NOUNS = {
     "state": "a state",
     "chart mark": "a chart mark",
 }
-Seen = collections.namedtuple("Seen", "ratio colour box")
+Seen = collections.namedtuple(
+    "Seen", "ratio colour box frame slid", defaults=("", False)
+)
 UNSEEN = Seen(1.0, None, None)
 Accent = collections.namedtuple(
     "Accent", "role ratio colour link unread", defaults=(False, False)
@@ -360,9 +387,27 @@ def _centre_in(rect, box):
 
 
 def marks_seen(page, marks):
-    rects = page.evaluate(prelude.labelled_js(RECTS_JS), marks)
-    out = [None] * len(marks)
-    held = [k for k, r in enumerate(rects) if r is not None]
+    held = page.evaluate(prelude.labelled_js(REGISTER_JS), marks)
+    read = {}
+    for (view,) in contrasts.scrolled_views(page, "__schemeMarks", [held], read):
+        found = page.evaluate(prelude.labelled_js(RECTS_JS), [marks, view["judge"]])
+        placed = {k: at for k, at in zip(view["judge"], found, strict=True) if at}
+        rects = {k: at["rect"] for k, at in placed.items()}
+        for k, got in _view_seen(page, marks, rects).items():
+            if got.box is not None:
+                (x, y), (left, top, right, bottom) = placed[k]["slid"], got.box
+                got = got._replace(
+                    box=[left + x, top + y, right + x, bottom + y],
+                    frame=placed[k]["frame"],
+                    slid=bool(x or y),
+                )
+            read[k] = got
+    return [read.get(k) for k in range(len(marks))]
+
+
+def _view_seen(page, marks, rects):
+    out = {}
+    held = list(rects)
 
     def shoot(which):
         return contrasts.shoot(page, [rects[k] for k in which])
@@ -422,9 +467,16 @@ def _size(box):
     return box[2] - box[0], box[3] - box[1]
 
 
+def _comparable(a, b):
+    return a.frame == b.frame or not (a.slid or b.slid)
+
+
 def _is_ground(k, drawn):
-    mark, box = drawn[k]
-    others = [(m, b) for j, (m, b) in drawn.items() if j != k]
+    mark, mine = drawn[k]
+    box = mine.box
+    others = [
+        (m, s.box) for j, (m, s) in drawn.items() if j != k and _comparable(mine, s)
+    ]
     if mark["kind"] == "chart mark":
         beside = [
             b
@@ -445,16 +497,16 @@ def _is_ground(k, drawn):
 
 def shown_marks(marks, normal):
     drawn = {
-        k: (m, s.box)
+        k: (m, s)
         for k, (m, s) in enumerate(zip(marks, normal, strict=True))
         if s is not None and s.box is not None
     }
     out = []
-    for k, (mark, box) in drawn.items():
+    for k, (mark, got) in drawn.items():
         if mark["kind"] in ("icon", "chart mark") and _is_ground(k, drawn):
             continue
         if mark["where"] == "loose":
-            sides = _size(box)
+            sides = _size(got.box)
             if min(sides) <= maths.STROKE_PX or max(sides) > contrasts.STRAY_CHART_PX:
                 continue
         out.append(k)
@@ -922,7 +974,8 @@ class Schemes:
         )
         normal = marks_seen(page, found["marks"])
         forced.unmeasured.extend(
-            f"{m['subject']} could not be read: over {MAX_GROUPS} marks overlap it, or the page changed size between shots"
+            f"{m['subject']} could not be read: over {MAX_GROUPS} marks overlap it, it could not be scrolled into view, or "
+            "the page changed size between shots"
             for m, s in zip(found["marks"], normal, strict=True)
             if s is None and m["kind"] != "text"
         )

@@ -591,12 +591,6 @@ VIEW_JS = r"""
   const atRest = !window.__contrastView;
   const view = window.__contrastView ??= { tried: new Set(), was: new Map(), seenAt: new Map() };
   read.forEach((k) => view.tried.add(k));
-  const scrollers = (el) => {
-    const out = [];
-    for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement)
-      if (scrolls(e)) out.push(e);
-    return out;
-  };
   const within = (from, to, edge, size) => from >= edge - slack
     && (to <= edge + size + slack || (to - from > size && from < edge + size));
   const bars = new Map();
@@ -607,7 +601,7 @@ VIEW_JS = r"""
   };
   const inView = (el) => {
     const r = el.getBoundingClientRect();
-    return scrollers(el).every((s) => {
+    return scrollersOf(el).every((s) => {
       const [left, top, right, bottom] = roomIn(s, el);
       return (!scrollsX(s) || within(r.left, r.right, left, right - left))
         && (!scrollsY(s) || within(r.top, r.bottom, top, bottom - top)) && !underBar(el, s);
@@ -615,13 +609,13 @@ VIEW_JS = r"""
   };
   const toCentre = (from, length, edge, size) => from + Math.min(length, size) / 2 - edge - size / 2;
   const entries = window[name];
-  const at = (k) => scrollers(entries[k].el).map((s) => [s.scrollLeft, s.scrollTop]).join();
+  const at = (k) => scrollersOf(entries[k].el).map((s) => [s.scrollLeft, s.scrollTop]).join();
   const untried = groups.flat().filter((k) => !view.tried.has(k));
   if (!untried.length) return null;
   const moved = new Set(), brought = new Set();
   const place = (k) => entries[k].el.getBoundingClientRect();
   for (const k of atRest ? [] : untried.sort((a, b) => place(a).left - place(b).left || place(a).top - place(b).top)) {
-    const el = entries[k].el, boxes = scrollers(el);
+    const el = entries[k].el, boxes = scrollersOf(el);
     if (boxes.some((s) => moved.has(s))) continue;
     for (const s of boxes) {
       if (!view.was.has(s)) view.was.set(s, [s.scrollLeft, s.scrollTop]);
@@ -641,9 +635,9 @@ VIEW_JS = r"""
     const judge = indexes.filter((k) => brought.has(k) || (!view.tried.has(k) && inView(entries[k].el)));
     for (const k of judge) {
       view.seenAt.set(k, (view.seenAt.get(k) ?? new Set()).add(at(k)));
-      if (!scrollers(entries[k].el).length) view.tried.add(k);
+      if (!scrollersOf(entries[k].el).length) view.tried.add(k);
     }
-    const c = judge.length && indexes.some((k) => scrollers(entries[k].el).length) && entries[judge[0]].el.closest('[data-contrast-chart]');
+    const c = judge.length && indexes.some((k) => scrollersOf(entries[k].el).length) && entries[judge[0]].el.closest('[data-contrast-chart]');
     return { judge, rect: c ? visiblePart(c, box(c.getBoundingClientRect())) : null };
   });
 }
