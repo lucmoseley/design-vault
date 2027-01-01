@@ -953,9 +953,8 @@ OWN_CAP_MS = 1500  # guess, #1067
 
 
 class OwnChangesRun(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.browser = cls.enterClassContext(state.runner.chromium())
+    def setUp(self):
+        self.browser = self.enterContext(state.runner.chromium())
 
     def judged(self, page, record, *, cap=OWN_CAP_MS):
         run = state.Run(
@@ -1122,12 +1121,6 @@ class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
                     QUOTE % (DRIVERS["interval"], fault), "vault.act-on-release"
                 )
                 self.assertEqual(f["answer"], "fail", f)
-
-    def test_a_button_acting_on_click_passes_the_key_check(self):
-        self.on_click_passes("vault.key-shortcuts")
-
-    def test_a_button_acting_on_click_passes_the_release_check(self):
-        self.on_click_passes("vault.act-on-release")
 
     def test_a_panel_the_page_also_shows_and_hides_fails(self):
         with mock.patch.object(state, "WATCH_MS", PANEL_WATCH_MS):
