@@ -24,6 +24,10 @@ and every member of a `name` group included, and the lines it holds are counted
 too; one out of range is marked. A script that leaves one unchanged for 0.25 s
 after it opens is not waited for.
 
+scroll-reveal.py scrolls a page that watches its scrolling once through at each
+width, and inside each <details> opened. Text it could not judge is listed as
+text not judged.
+
 The page is shown at the machine's own time, or with --date at noon on that day,
 and its clock runs on from there. The report prints the day: give it as --date
 to a second run on the same page, or a page that reads today's date may count
@@ -38,8 +42,9 @@ arguments are wrong / 3 Playwright or its browser is missing / 4 the page did
 not render in time / 5 the browser refused the page / 6 cannot measure: a
 stylesheet went unread and no --widths were given, or no running text sets a
 full line at any width and no line runs over --max, or a web face the page asks
-for never loaded (named), or a <details> could not be read open (named) / 7 a
-call hung that would never return. Exits 0, 1 and 6 are results and print on
+for never loaded (named), or a <details> could not be read open (named), or
+text went unjudged (named), or a page that watches its scrolling never ends / 7
+a call hung that would never return. Exits 0, 1 and 6 are results and print on
 stdout; the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
@@ -63,6 +68,7 @@ import siblings  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
 details = siblings.load(HERE, "drive-details.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
@@ -319,7 +325,16 @@ def report(at, breaks, results):
             if len(b["bad"]) > SHOWN:
                 lines.append(f"    and {len(b['bad']) - SHOWN} more")
         lines += [f"  UNREAD {why}" for why in r["unread"]]
+    lines += reveal.listed_lines(hidden_text(results))
     return "\n".join(lines)
+
+
+def hidden_text(results):
+    unread = {}
+    for width, r in results:
+        for found in r["hidden"]:
+            unread.setdefault(tuple(found), set()).add(width)
+    return reveal.listed(unread)
 
 
 def body_range():
@@ -384,12 +399,16 @@ def opened_blocks(page, opened):
 
 
 def count(page, lo, hi):
+    revealed = reveal.through(page)
     conditions.refuse_failed_faces(page)
     blocks = page.evaluate(LINES_JS)
-    readings, unread = details.read_each_opened(page, opened_blocks)
+    readings, unopened, late = reveal.read_each_opened(page, opened_blocks)
     for reading in readings:
         blocks += reading
-    return judge(blocks, lo, hi) | {"unread": unread}
+    return judge(blocks, lo, hi) | {
+        "unread": unopened,
+        "hidden": revealed.unread + late.unread,
+    }
 
 
 def run(at):
@@ -401,7 +420,7 @@ def run(at):
             viewport = {"width": width, "height": at.height}
             if phone not in page_if_phone:
                 page = opened.enter_context(
-                    conditions.open_page(
+                    reveal.open_watched(
                         browser,
                         at.url,
                         width=width,
@@ -473,6 +492,11 @@ def verdict(at, breaks, results):
     if any(r["unread"] for _, r in results):
         return 6, (
             "The Measure lens is unjudged: a <details> named above could not be read open;"
+            " count its lines by hand."
+        )
+    if hidden_text(results):
+        return 6, (
+            "The Measure lens is unjudged: text named above as not judged;"
             " count its lines by hand."
         )
     if all(r["range"] is None for _, r in results):

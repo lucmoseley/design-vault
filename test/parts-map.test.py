@@ -3,6 +3,7 @@ import concurrent.futures
 import hashlib
 import json
 import os
+import pathlib
 import sys
 import tempfile
 import threading
@@ -680,6 +681,44 @@ class ClosedDetails(unittest.TestCase):  # #927
         self.assertEqual(subject, 'p2 (link, "Watch")')
         self.assertIn('p3 (button, "Wall slide")', detail)
         self.assertEqual(at, ["desktop", "phone"])
+
+
+class ScrollRevealed(unittest.TestCase):  # #1076
+    def mapped(self, on_seen, tag="details"):
+        pathlib.Path(SCRATCH.name, "late.html").write_text(
+            '<!doctype html><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width">'
+            "<style>.late { visibility: hidden } .late.in { visibility: visible }</style>"
+            f"<{tag}><summary>More</summary><div style='height: 1500px'></div>"
+            f"<a class='late' href='https://example.com'>Watch</a></{tag}>"
+            "<script>const o = new IntersectionObserver((seen) => {"
+            f" {on_seen} }}); o.observe(document.querySelector('.late'))</script>",
+            encoding="utf8",
+        )
+        return check("late", SCRATCH.name)
+
+    def test_a_link_revealed_on_scroll_in_a_closed_details_is_a_part(self):
+        code, out, err, found, _ = self.mapped(
+            "for (const s of seen) if (s.isIntersecting) s.target.classList.add('in');"
+        )
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("Watch", by_text(found))
+        self.assertEqual(found["text_not_judged"], [])
+
+    def test_a_link_never_revealed_is_listed_and_one_target_is_not_judged(self):
+        code, out, err, found, _ = self.mapped("")
+        self.assertEqual(code, 6, out + err)
+        self.assertEqual(
+            [u["subject"] for u in found["text_not_judged"]], ["details > a.late"]
+        )
+        self.assertEqual(found["answers"]["vault.one-target"]["answer"], "not judged")
+        self.assertIn("details > a.late: still hidden", out)
+
+
+    def test_the_page_s_own_link_never_revealed_is_listed(self):
+        code, out, err, found, _ = self.mapped("", tag="div")
+        self.assertEqual(code, 6, out + err)
+        self.assertIn("div > a.late", [u["subject"] for u in found["text_not_judged"]])
 
 
 class DeadLinks(unittest.TestCase):

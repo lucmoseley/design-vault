@@ -434,6 +434,21 @@ ADDED = 24  # guess, #870
 LINE_READS_MOST = 330  # measured 319, #975
 
 
+TALL = '<div style="height: 1500px"></div>'
+TOO_LONG_LATE = (
+    "<style>.late { visibility: hidden } .late.in { visibility: visible }</style>"
+    f'<p class="late" style="width:90ch">{WORDS}</p>'
+)
+REVEAL = "for (const s of seen) if (s.isIntersecting) s.target.classList.add('in');"
+
+
+def reveal_js(on_seen):
+    return (
+        "<script>const o = new IntersectionObserver((seen) => {"
+        f" {on_seen} }}); o.observe(document.querySelector('.late'))</script>"
+    )
+
+
 def details(inner, *, summary="<summary>More</summary>", attrs=""):
     return f"<details {attrs}>{summary}{inner}</details>"
 
@@ -457,7 +472,7 @@ class DetailsCounted(unittest.TestCase):
     def counted(self, body):
         with (
             tempfile.TemporaryDirectory() as folder,
-            measure.conditions.open_page(
+            measure.reveal.open_watched(
                 self.browser,
                 in_page(folder, body).as_uri(),
                 width=1440,
@@ -470,6 +485,25 @@ class DetailsCounted(unittest.TestCase):
         got = self.counted(body)
         self.assertEqual((got["out"], got["unread"]), ([], []))
         return got["lines"]
+
+    def test_text_revealed_on_scroll_in_a_closed_details_is_counted_1076(self):
+        got = self.counted(details(TALL + TOO_LONG_LATE) + reveal_js(REVEAL))
+        self.assertEqual([b["opened"] for b in got["out"]], [True])
+        self.assertEqual(got["hidden"], [])
+
+    def test_text_never_revealed_in_a_closed_details_is_listed_1076(self):
+        got = self.counted(details(TALL + TOO_LONG_LATE) + reveal_js(""))
+        self.assertEqual(
+            got["hidden"], [["details > p.late", measure.reveal.STILL_HIDDEN]]
+        )
+        code, why = measure.verdict(None, {"unread": []}, [(390, got)])
+        self.assertEqual(code, 6, why)
+
+    def test_the_page_s_own_scroll_revealed_text_is_counted_or_listed_1076(self):
+        got = self.counted(TALL + TOO_LONG_LATE + reveal_js(REVEAL))
+        self.assertEqual([b["opened"] for b in got["out"]], [False])
+        got = self.counted(TALL + TOO_LONG_LATE + reveal_js(""))
+        self.assertEqual([subject for subject, _ in got["hidden"]], ["p.late"])
 
     def lines_and_measurements(self, body, setup="() => {}"):
         with (

@@ -488,16 +488,25 @@ def held_back(verdict, unread, held="not judged"):  # ruling:R1068-1
     return held if unread and verdict == "pass" else verdict
 
 
-def read_each_scoped(page, read):
+def _read_each_through(walk, page, read):
     late = []
 
-    def scrolled(page):
+    def scrolled(page, *opened):
         conditions.settle(page)
-        late.extend(r for r in through(page).reasons if r not in late)
-        return read(page)
+        late.extend(u for u in through(page).unread if u not in late)
+        return read(page, *opened)
 
-    readings, unopened = details.read_each_scoped(page, scrolled)
-    return readings, unopened + late
+    readings, unopened = walk(page, scrolled)
+    return readings, unopened, Revealed(0, late)
+
+
+def read_each_opened(page, read):
+    return _read_each_through(details.read_each_opened, page, read)
+
+
+def read_each_scoped(page, read):
+    readings, unopened, late = _read_each_through(details.read_each_scoped, page, read)
+    return readings, unopened + late.reasons
 
 
 def listed(unread, names=("subject", "why")):

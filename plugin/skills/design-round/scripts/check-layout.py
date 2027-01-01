@@ -127,7 +127,8 @@ animation cannot finish, so the page is measured mid-loop and the report says
 how many loop.
 
 scroll-reveal.py scrolls a page that watches its scrolling once through
-after each load. Text it could not judge is listed as text not judged, in the
+after each load, and inside each <details> vault.line-length opens. Text it
+could not judge is listed as text not judged, in the
 report and layout.json's "text_not_judged", and every question that would
 have passed answers "cannot measure", a record "not judged".
 
@@ -1022,11 +1023,11 @@ def read_lines(page, rec):  # ruling:R927-1
         return blocks, facts
 
     blocks, facts = read(page)
-    readings, unread = details.read_each_opened(page, read)
+    readings, unopened, late = reveal.read_each_opened(page, read)
     for more, more_facts in readings:
         blocks += more
         facts += more_facts
-    return blocks, facts, unread
+    return blocks, facts, unopened, late
 
 
 def read_records(viewer, page, width, rec):
@@ -1048,9 +1049,10 @@ def read_records(viewer, page, width, rec):
         rec.unmet[mode] = UNREAD
     checks = rec.checks
     if "line-length" in checks:
-        blocks, facts, unread = read_lines(page, rec)
-        if unread:
-            rec.unmet["line-length"] = "; ".join(unread)
+        blocks, facts, unopened, late = read_lines(page, rec)
+        note_unread(late, at, width)
+        if unopened:
+            rec.unmet["line-length"] = "; ".join(unopened)
         rec.add(
             width,
             records.line_faults(blocks, facts, checks["line-length"].value),

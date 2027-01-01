@@ -94,6 +94,11 @@ is in, or draws only what also differs by chance from one load of the page to
 the next. gate.js tally fails
 vault.affordance on each dead part, whatever it looks like.
 
+scroll-reveal.py scrolls a page that watches its scrolling once through after
+each load, and inside each <details> opened. Text it could not judge is listed as
+text not judged, in the report and parts.json's "text_not_judged", and a
+vault.one-target that would have passed answers "not judged".
+
 It answers vault.one-target. A part fails it where it sits in another
 actable part: in the markup, or with that part's click area on two or more
 of its sides, as for a button flush in a card's corner.
@@ -109,7 +114,8 @@ and its id beside it), deleting any an earlier run left there.
 EXITS 0 vault.one-target passes / 1 it fails (each fault printed) / 2 the
 arguments are wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4
 the page did not render in time / 5 the browser refused the page / 6 a web face
-the page uses never loaded / 7 a call hung that would never return. Exits 0, 1
+the page uses never loaded, or text went unjudged (named), or a page that
+watches its scrolling never ends / 7 a call hung that would never return. Exits 0, 1
 and 6 print on stdout; the rest print on stderr.
 """
 
@@ -131,6 +137,7 @@ from fail_open import expected  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
 details = siblings.load(HERE, "drive-details.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 prelude = siblings.load(HERE, "access-page.py")
 page_reading = siblings.load(HERE, "page-reading.py")
 form = siblings.load(HERE, "drive-form.py")
@@ -726,7 +733,7 @@ def with_dead_links_followed(browser, at, width, got):
 
 def run(at):
     with conditions.chromium(at) as browser:
-        found, unopened = mapped(browser, at)
+        found, unopened, hidden = mapped(browser, at)
         found = [
             (name, with_dead_links_followed(browser, at, width, got))
             for (name, got), (_, width, _) in zip(
@@ -737,15 +744,16 @@ def run(at):
             number(found),
             sorted({u for _, got in found for u in got["unread"]}),
             unopened,
+            reveal.listed(hidden),
         )
 
 
 def mapped(browser, at):
     with contextlib.ExitStack() as opened:
-        found, pages, unopened = [], [], []
+        found, pages, unopened, hidden = [], [], [], {}
         for name, width, _ in conditions.VIEWPORTS:
             page = opened.enter_context(
-                conditions.open_page(
+                reveal.open_watched(
                     browser,
                     at.url,
                     width=width,
@@ -753,18 +761,20 @@ def mapped(browser, at):
                     init_scripts=(LISTEN_JS,),
                 )
             )
-            conditions.settle(page)
+            revealed = reveal.through(page, conditions.settle(page))
             above = page.evaluate(ABOVE_JS)
             conditions.refuse_failed_faces(page)
             paths = delegated(browser, at, width) if above else []
-            got, unread = listed_in_every_state(page, name, paths)
+            got, unread, late = listed_in_every_state(page, name, paths)
+            for text in revealed.unread + late.unread:
+                hidden.setdefault(tuple(text), set()).add(width)
             pages.append((page, paths))
             found.append((name, got))
             unopened += [u for u in unread if u not in unopened]
         parts = number(found)
         for (page, paths), (name, got) in zip(pages, found, strict=True):
             draw_keys(page, at.out, name, ids_at(parts, got), paths=paths)
-        return found, unopened
+        return found, unopened, hidden
 
 
 def key_image(viewport, n):
@@ -778,13 +788,13 @@ def map_opened(page, opened, paths):
 
 def listed_in_every_state(page, name, paths):
     got = page.evaluate(MAP_JS, [paths])
-    readings, unread = details.read_each_opened(
+    readings, unread, late = reveal.read_each_opened(
         page, functools.partial(map_opened, paths=paths)
     )
     for n, more in enumerate((r for r in readings if r["parts"]), 1):
         got["parts"] += [p | {"image": key_image(name, n)} for p in more["parts"]]
         got["fragments"] += more["fragments"]
-    return got, unread
+    return got, unread, late
 
 
 def draw_keys(page, out, name, listed, *, paths):
@@ -806,7 +816,7 @@ def draw_keys(page, out, name, listed, *, paths):
             if image in images:
                 draw(image)
 
-    details.read_each_opened(page, draw_state)
+    reveal.read_each_opened(page, draw_state)
 
 
 def delegated(browser, at, width):
@@ -950,6 +960,7 @@ def report(found, out):
         lines.append(f'  {p["id"]} ("{short(p["text"])}") goes to {where}')
     for u in found["unopened"]:
         lines.append(f"not opened, its parts not listed: {u}")
+    lines += reveal.listed_lines(found["text_not_judged"])
     for u in found["unread_stylesheets"]:
         lines.append(f"unread stylesheet, its :hover and :focus rules not listed: {u}")
     lines.append(
@@ -988,14 +999,16 @@ def main(argv):
     )
     if code:
         return code
-    parts, unread, unopened = got
+    parts, unread, unopened, hidden = got
     answer = one_target(parts)
+    answer["answer"] = reveal.held_back(answer["answer"], hidden)
     for p in parts:
         del p["path"]
     found = {
         "viewports": {name: [w, h] for name, w, h in conditions.VIEWPORTS},
         "unread_stylesheets": unread,
         "unopened": unopened,
+        "text_not_judged": hidden,
         "answers": {"vault.one-target": answer},
         "parts": parts,
     }
@@ -1004,7 +1017,7 @@ def main(argv):
         fh.write(key(parts))
     print(report({"url": at.url, **found}, at.out))
     print(conditions.shown_line(at))
-    return 1 if answer["answer"] == "fail" else 0
+    return {"fail": 1, "pass": 0, "not judged": 6}[answer["answer"]]
 
 
 if __name__ == "__main__":

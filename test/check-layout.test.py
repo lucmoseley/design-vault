@@ -2393,6 +2393,53 @@ class RefusedStyles(unittest.TestCase):  # #939
             self.assertEqual(page.evaluate(drawn), before)
 
 
+class ScrollRevealedDetails(unittest.TestCase):  # #1076
+    def swept(self, on_seen):
+        words = "abcd " * 72
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "page.html")
+            page.write_text(
+                '<!doctype html><meta charset="utf-8">'
+                '<meta name="viewport" content="width=device-width">'
+                "<style>body { margin: 8px; font: 16px/1.5 monospace }"
+                " .late { visibility: hidden } .late.in { visibility: visible }</style>"
+                "<details><summary>More</summary><div style='height: 1500px'></div>"
+                f"<p class='late' style='width: 90ch'>{words}</p></details>"
+                "<script>const o = new IntersectionObserver((seen) => {"
+                f" {on_seen} }}); o.observe(document.querySelector('.late'))</script>",
+                encoding="utf8",
+            )
+            table = pathlib.Path(folder, "line.table")
+            rows = pathlib.Path(TIER01).read_text(encoding="utf8").splitlines()
+            table.write_text(
+                "\n".join(r for r in rows if "phone-width" in r)
+                + "\nvault.line-length | line-length |"
+                " body 45-75, columns 40-50, large 75, short 80 to 3 lines\n"
+            )
+            out = os.path.join(folder, "out")
+            r = run_it(
+                page, "--out", out, "--widths", "1280-1280", "--records", "--table", table
+            )
+            with open(os.path.join(out, "layout.json"), encoding="utf8") as fh:
+                return r.stdout + r.stderr, json.load(fh)
+
+    def test_a_line_revealed_on_scroll_in_a_closed_details_is_judged(self):
+        said, found = self.swept(
+            "for (const s of seen) if (s.isIntersecting) s.target.classList.add('in');"
+        )
+        self.assertEqual(found["records"]["answers"]["vault.line-length"], "fail", said)
+        self.assertEqual(found["text_not_judged"], [], said)
+
+    def test_a_line_never_revealed_is_listed_and_not_passed(self):
+        said, found = self.swept("")
+        self.assertEqual(
+            [u["subject"] for u in found["text_not_judged"]], ["details > p.late"], said
+        )
+        self.assertNotEqual(
+            found["records"]["answers"]["vault.line-length"], "pass", said
+        )
+
+
 class Screenshots(unittest.TestCase):
     def test_the_answers_file_keeps_its_keys_in_order(self):
         self.assertEqual(
