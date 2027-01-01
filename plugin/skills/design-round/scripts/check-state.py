@@ -26,7 +26,7 @@ reads one; a value's items are split by "; ". Blank lines and lines
 starting with # are skipped.
 
 A page may change by itself. Where the reveal, persist, release, single-key,
-space or expanded check would report a miss or a review, the page is first
+space, expanded, inverse or toast check would report a miss or a review, the page is first
 opened afresh and watched with no input, and the input repeated on fresh
 pages: a change that does not come again is not reported, nor, for reveal and
 persist, one the page makes too; space apart, which listens for its player to
@@ -34,8 +34,9 @@ play or pause.
 reveal and persist say a part the page changes itself is not judged, and
 release says so of a failed undo while any of the page changes.
 
-Where single-key, release or expanded finds a change the page also makes, the
-input is repeated on held pages instead: what the page had queued (timeouts,
+Where single-key, release, expanded, inverse or toast finds a change the page
+also makes, the input is repeated on held pages instead: what the page had
+queued (timeouts,
 intervals, animation and idle callbacks, posted tasks) does nothing, its
 running animations are paused, and what the input queues still runs. Where
 the page changes even so (a worker, a socket) and the input's change does not
@@ -692,6 +693,10 @@ def _same_panel(_key, lost, changes):
     return _under(changes, lost.path)
 
 
+def _same_part(key, _what, changes):
+    return _under(changes, key[0])
+
+
 Lost = collections.namedtuple("Lost", "was now path")
 
 
@@ -960,6 +965,14 @@ def trial(run, page, **steps):
             yield i, *done
 
 
+def pressed_again(run, i, judge):
+    def again(fresh, _own):
+        done = tried(run, fresh, i, after=judge)
+        return done[2][0] if done else {}
+
+    return again
+
+
 def _reveal_faults(page, el, skip=frozenset()):
     shown = reveals(page, el, skip)
     if not shown:
@@ -976,10 +989,7 @@ def _reveal_faults(page, el, skip=frozenset()):
         page.keyboard.press("Shift")
         target.focus()
         pointer.settle(page)
-        missing = page.evaluate(
-            "(els) => els.filter((e) => !__st.drawn(e)).map(__st.describe)",
-            [e for e, path in shown],
-        )
+        missing = undrawn(page, [e for e, _ in shown])
         if missing:
             faults["focus"] = (
                 f"focus does not show {', '.join(missing)}, which hover shows"
@@ -1496,9 +1506,14 @@ def check_states(run, line, ans):
 
 
 def _inverse(page, el, lum):
-    surface = rgb(page.evaluate("(el) => __st.background(el)", el))
-    ground = rgb(page.evaluate("(el) => __st.background(el.parentElement)", el))
-    ink = rgb(page.evaluate("(el) => getComputedStyle(el).color", el))
+    read = page.evaluate(
+        "(el) => el.isConnected ? [__st.background(el),"
+        " __st.background(el.parentElement), getComputedStyle(el).color] : null",
+        el,
+    )
+    if read is None:
+        return None
+    surface, ground, ink = map(rgb, read)
     if (colour_space.luminance(surface) > lum) == (
         colour_space.luminance(ground) > lum
     ):
@@ -1508,40 +1523,68 @@ def _inverse(page, el, lum):
     return None
 
 
+def _toasts(page, shown, sel):
+    return elements(
+        page,
+        "([els, sel]) => els.filter((e) => __st.text(e) && ((sel && e.matches(sel)) || __st.liveOf(e)))",
+        [shown, sel],
+    )
+
+
+def _report_repeated(run, line, ans, at, *, faults, met, again):
+    kept = run.comes_again(faults, again, _same_part)
+    for where, what in kept.values():
+        ans.miss(line, where, what)
+    if run.unsure:
+        ans.unjudged(line, at, OWN)
+    for _ in range(met):
+        ans.met(line)
+
+
+def _wrong_colours(page, els, lum, kind):
+    faults = {}
+    for el in els:
+        wrong = _inverse(page, el, lum)
+        if wrong:
+            at = info(page, el)
+            faults[(at["path"], wrong)] = (at, f"a {kind} {wrong}")
+    return faults, len(els)
+
+
+def _tip_faults(page, el, lum):
+    shown = [e for e, _ in reveals(page, el)]
+    tips = elements(
+        page,
+        "(els) => els.flatMap((e) => [e, ...e.querySelectorAll('[role=tooltip]')]).filter((e) => e.getAttribute('role') === 'tooltip')",
+        shown,
+    )
+    return _wrong_colours(page, tips, lum, "tooltip")
+
+
+def _toast_colours(page, _button, shown, *, sel, lum):
+    return _wrong_colours(page, _toasts(page, shown, sel), lum, "toast")
+
+
 def check_inverse(run, line, ans):
     lum = line.value["lum"]
+
     with run.page(hover_sheets=True) as page:
         for el in elements(page, HOVER_TARGETS):
             try:
-                shown = [e for e, _ in reveals(page, el)]
+                at = info(page, el)
+                faults, met = _tip_faults(page, el, lum)
+                again = at_path(at["path"], lambda p, t, _: _tip_faults(p, t, lum)[0])
+                _report_repeated(
+                    run, line, ans, at, faults=faults, met=met, again=again
+                )
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
-                continue
-            tips = elements(
-                page,
-                "(els) => els.flatMap((e) => [e, ...e.querySelectorAll('[role=tooltip]')]).filter((e) => e.getAttribute('role') === 'tooltip')",
-                shown,
-            )
-            for tip in tips:
-                wrong = _inverse(page, tip, lum)
-                if wrong:
-                    ans.miss(line, info(page, tip), f"a tooltip {wrong}")
-                ans.met(line)
-        toast = run.parts.get("toast")
-        for _, _, _at, shown in trial(run, page):
-            toasts = elements(
-                page,
-                "([els, sel]) => els.filter((e) => (sel && e.matches(sel)) || __st.liveOf(e))",
-                [shown, toast],
-            )
-            for t in toasts:
-                if not page.evaluate("(e) => __st.text(e)", t):
-                    continue
-                wrong = _inverse(page, t, lum)
-                if wrong:
-                    ans.miss(line, info(page, t), f"a toast {wrong}")
-                ans.met(line)
+        toast = functools.partial(_toast_colours, sel=run.parts.get("toast"), lum=lum)
+        for i, button, at, shown in trial(run, page):
+            faults, met = toast(page, button, shown)
+            again = pressed_again(run, i, toast)
+            _report_repeated(run, line, ans, at, faults=faults, met=met, again=again)
 
 
 DEFAULT_JS = r"""(dialog) => {
@@ -3531,55 +3574,65 @@ def check_live_region(run, line, ans):
         ans.miss(line, at, what)
 
 
+def _toast_faults(page, button, shown, *, sel, ms):
+    at = info(page, button)
+    toasts = [
+        (
+            t,
+            info(page, t),
+            page.evaluate("(t) => t.isConnected ? !!__st.liveOf(t) : null", t),
+        )
+        for t in _toasts(page, shown, sel)
+    ]
+    faults, met = {}, 0
+    for t, where, live in toasts:
+        if live is None:
+            continue
+
+        def fault(kind, what, where=where):
+            faults[(where["path"], kind)] = (where, what)
+
+        if not page.evaluate(
+            "([b, t]) => document.activeElement === b || b.contains(document.activeElement)",
+            [button, t],
+        ):
+            moved = page.evaluate("() => __st.describe(document.activeElement)")
+            fault("focus", f"it moves focus from {at['where']} to {moved}")
+        if not live:
+            fault("live", "it sits in no live region")
+        action = page.evaluate_handle(
+            "([t, shut]) => [...t.querySelectorAll('button, a[href]')].find((b) =>"
+            " !shut.includes(__st.nameOf(b).toLowerCase())) || null",
+            [t, list(SHUT_WORDS)],
+        ).as_element()
+        met += 1
+        if action is not None:
+            page.wait_for_timeout(ms)
+            left = left_since_mark(page)
+            if left or not drawn(page, t):
+                fault(
+                    "goes",
+                    f"it holds an action, yet goes within {ms:.0f} ms, before it is dismissed",
+                )
+            if left:
+                break
+            if not page.evaluate(
+                "([t, a]) => __st.controls(['button', 'link']).some((c) => !t.contains(c) && __st.nameOf(c) === __st.nameOf(a))",
+                [t, action],
+            ):
+                fault("elsewhere", "its action is offered nowhere else on the page")
+    return faults, met
+
+
 def check_toast(run, line, ans):
-    ms = line.value["ms"]
-    sel = run.parts.get(line.value["part"])
+    judge = functools.partial(
+        _toast_faults, sel=run.parts.get(line.value["part"]), ms=line.value["ms"]
+    )
     with run.page() as page:
-        for _, button, at, shown in trial(run, page):
-            toasts = elements(
-                page,
-                "([els, sel]) => els.filter((e) => __st.text(e) && ((sel && e.matches(sel)) || __st.liveOf(e)))",
-                [shown, sel],
-            )
-            for t in toasts:
-                where = info(page, t)
-                if not page.evaluate(
-                    "([b, t]) => document.activeElement === b || b.contains(document.activeElement)",
-                    [button, t],
-                ):
-                    moved = page.evaluate("() => __st.describe(document.activeElement)")
-                    ans.miss(
-                        line, where, f"it moves focus from {at['where']} to {moved}"
-                    )
-                if not page.evaluate("(t) => !!__st.liveOf(t)", t):
-                    ans.miss(line, where, "it sits in no live region")
-                action = page.evaluate_handle(
-                    "([t, shut]) => [...t.querySelectorAll('button, a[href]')].find((b) =>"
-                    " !shut.includes(__st.nameOf(b).toLowerCase())) || null",
-                    [t, list(SHUT_WORDS)],
-                ).as_element()
-                if action is not None:
-                    page.wait_for_timeout(ms)
-                    left = left_since_mark(page)
-                    if left or not drawn(page, t):
-                        ans.miss(
-                            line,
-                            where,
-                            f"it holds an action, yet goes within {ms:.0f} ms, before it is dismissed",
-                        )
-                    if left:
-                        ans.met(line)
-                        break
-                    if not page.evaluate(
-                        "([t, a]) => __st.controls(['button', 'link']).some((c) => !t.contains(c) && __st.nameOf(c) === __st.nameOf(a))",
-                        [t, action],
-                    ):
-                        ans.miss(
-                            line,
-                            where,
-                            "its action is offered nowhere else on the page",
-                        )
-                ans.met(line)
+        for i, button, at, shown in trial(run, page):
+            faults, met = judge(page, button, shown)
+            again = pressed_again(run, i, judge)
+            _report_repeated(run, line, ans, at, faults=faults, met=met, again=again)
 
 
 def _navigations(page):

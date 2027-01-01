@@ -949,15 +949,17 @@ OWN_RECORDS = (
     "vault.key-shortcuts",
     "vault.expanded-state",
 )
+LIVE_RECORDS = ("vault.inverse-surface", "vault.status-no-focus")
 OWN_CAP_MS = 1500  # guess, #1067
 
 
 class OwnChangesRun(unittest.TestCase):
     def setUp(self):
         self.browser = self.enterContext(state.runner.chromium())
+        self.runs = {}
 
     def judged(self, page, record, *, cap=OWN_CAP_MS):
-        run = state.Run(
+        run = self.runs.get(page) or state.Run(
             self.browser,
             page,
             parts=PARTS,
@@ -965,6 +967,7 @@ class OwnChangesRun(unittest.TestCase):
             handover=[],
             timeout=LEAVE_TIMEOUT_MS,
         )
+        self.runs[page] = run
         table = state.parse(table_for({record}))
         with mock.patch.object(state.pointer, "SETTLE_CAP_MS", cap):
             (found,) = state.gathered(table, [state.judge(run, table, *table)])
@@ -973,6 +976,10 @@ class OwnChangesRun(unittest.TestCase):
     def found(self, source, record, **how):
         with written(source) as page:
             return self.judged(page, record, **how)
+
+    def clean_source(self, source, record):
+        with written(source) as page:
+            self.clean(page, record)
 
     def clean(self, page, record, **how):
         f = self.judged(page, record, **how)
@@ -1054,10 +1061,10 @@ DRIVERS = {
 }
 DRIVERS = {k: v.replace("SWAP", str(SWAP_MS)) for k, v in DRIVERS.items()}
 JUDGED = ("interval", "timeout", "frames", "css", "web")
-WORKER = (
+WORKER_EVERY = (
     "new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),%d)'])))"
-    ".onmessage=step" % SWAP_MS
 )
+WORKER = f"{WORKER_EVERY % SWAP_MS}.onmessage=step"
 QUOTE = """<!doctype html><title>Quote</title>
 <button type=button id=b>Next quote</button><p id=q>Quote 0</p>
 <script>let k=0;const step=()=>{q.textContent='Quote '+ ++k};%s;%s</script>"""
@@ -1069,6 +1076,8 @@ LATE_MS = 60  # guess, #1069
 POLL_MS = 20  # guess, #1070
 REVERT_MS = 1200  # guess, #1070
 LEAVE_AFTER_MS = 1000  # guess, #1070
+UNQUIET_MS = 400  # guess, #1073
+LINGER_MS = 600  # guess, #1073
 LATER = {
     "next frame": "b.onpointerdown=()=>requestAnimationFrame(step)",
     "60 ms later": "b.onpointerdown=()=>setTimeout(step,%d)" % LATE_MS,
@@ -1221,6 +1230,103 @@ LEAVES_ON_SECOND = """<!doctype html><title>Leaves</title>
 <button type=button id=b>Guides</button><div id=p hidden>Every guide</div>
 <script>go.onclick=()=>{if(!g.hidden)location.reload();g.hidden=false};
 b.onclick=()=>{p.hidden=!p.hidden}</script>"""
+
+
+BESIDE_A_QUOTE = (
+    """<!doctype html><title>Saved</title>
+<style>body{background:#fff;color:#000}#s{background:#111;color:#fff}</style>
+<button type=button id=b>Save</button><p role=status id=s></p>
+<div aria-live=polite id=q><p>Quote 0</p></div>
+<script>let k=0;b.onclick=()=>{s.textContent='Saved'};
+setInterval(()=>{q.innerHTML='%%s'.replace('N',++k)},%d)</script>"""
+    % SWAP_MS
+)
+QUOTED = "<p>Quote N</p>"
+LINKED = "<p><a href=#q>Quote N</a></p>"
+TIPPED = (
+    """<!doctype html><title>Tip</title>
+<style>body{background:#fff;color:#000}</style>
+<button type=button id=b aria-describedby=t>Fees</button>
+<div aria-live=polite id=q><p role=tooltip id=t>Quote 0</p></div>
+<script>let k=0;b.onmouseenter=()=>{};
+setInterval(()=>{q.innerHTML='<p role=tooltip id=t>Quote '+ ++k+'</p>'},%d)</script>"""
+    % SWAP_MS
+)
+
+
+def offering_undo(after=""):
+    return (BESIDE_A_QUOTE % QUOTED).replace(
+        "s.textContent='Saved'}",
+        "s.innerHTML='Saved <a href=#u>Undo</a>';%s}" % after,
+    ) + "<a href=#u>Undo</a>"
+
+
+GOES_MS = 4000  # guess, #1073
+UNDO_GOES = "setTimeout(()=>{s.hidden=true},%d)" % GOES_MS
+LIGHT_TIP = (
+    "<style>#h{display:none;background:#fff;color:#000}#a:hover+#h{display:block}"
+    "</style><button type=button id=a>Rooms</button><p role=tooltip id=h>Six beds</p>"
+)
+
+
+class AToastBesideASwappingQuote(OwnChangesRun):  # #1073
+    def test_the_swap_is_no_toast_of_the_pages_own_lightness(self):
+        self.clean_source(BESIDE_A_QUOTE % QUOTED, "vault.inverse-surface")
+
+    def test_the_swap_is_no_tooltip(self):
+        self.clean_source(TIPPED, "vault.inverse-surface")
+
+    def test_a_swapped_link_is_no_toast_that_goes(self):
+        self.clean_source(BESIDE_A_QUOTE % LINKED, "vault.status-no-focus")
+
+    def test_a_swap_no_hold_stops_is_left_not_judged(self):
+        source = (BESIDE_A_QUOTE % LINKED).replace(
+            "setInterval(()=>{", "const step=()=>{"
+        )
+        source = source.replace(
+            "},%d)</script>" % SWAP_MS,
+            "};%s.onmessage=step</script>" % (WORKER_EVERY % UNQUIET_MS),
+        ).replace("'Saved'}", "'Saved';setTimeout(()=>{},%d)}" % LINGER_MS)
+        with written(source) as page:
+            for record in LIVE_RECORDS:
+                with self.subTest(record):
+                    f = self.judged(page, record)
+                    self.assertEqual(f["misses"], [])
+                    self.assertEqual({u["what"] for u in f["unjudged"]}, {state.OWN})
+
+    def test_a_lasting_undo_toast_passes_beside_a_swap(self):
+        self.clean_source(offering_undo(), "vault.status-no-focus")
+
+    def test_an_undo_toast_that_goes_still_fails_beside_a_swap(self):
+        f = self.found(offering_undo(UNDO_GOES), "vault.status-no-focus")
+        self.assertEqual({m["where"].split()[0] for m in f["misses"]}, {"p#s"}, f)
+
+    def test_a_light_tooltip_still_fails_beside_a_swapping_one(self):
+        f = self.found(TIPPED + LIGHT_TIP, "vault.inverse-surface")
+        self.assertEqual({m["where"].split()[0] for m in f["misses"]}, {"p#h"}, f)
+
+    def test_a_toast_a_swap_took_away_is_not_read(self):
+        with self.browser.new_page() as page:
+            page.add_init_script(state.TAP_JS)
+            page.goto(OWN_CHANGES.as_uri())
+            button = page.query_selector("button")
+            gone = page.evaluate_handle(
+                "() => { const p = document.createElement('p'); p.className = 'toast';"
+                " p.textContent = 'Quote'; return p; }"
+            ).as_element()
+            self.assertEqual(state._wrong_colours(page, [gone], 0.5, "toast")[0], {})
+            got = state._toast_faults(page, button, [gone], sel=".toast", ms=0)
+        self.assertEqual(got, ({}, 0))
+
+    def test_the_fixtures_pass_still_late_and_swapping(self):
+        for fragment in ("", "#late", "#swap"):
+            for record in LIVE_RECORDS:
+                with self.subTest(record, page=fragment):
+                    self.clean(f"{OWN_CHANGES.as_uri()}{fragment}", record)
+
+    def test_a_toast_of_the_pages_own_lightness_still_fails(self):
+        f = self.judged(f"{OWN_FAULTS.as_uri()}#swap", "vault.inverse-surface")
+        self.assertEqual({m["where"].split()[0] for m in f["misses"]}, {"p#saved"}, f)
 
 
 class AChangeBesideALateBanner(OwnChangesRun):  # #1067
