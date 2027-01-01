@@ -206,6 +206,12 @@ const visiblePart = (el, r, within = clipTo) => {
 const scrollsX = (e) => e.scrollWidth > e.clientWidth && /auto|scroll/.test(css(e).overflowX);
 const scrollsY = (e) => e.scrollHeight > e.clientHeight && /auto|scroll/.test(css(e).overflowY);
 const scrolls = (e) => scrollsX(e) || scrollsY(e);
+const scrollersOf = (el) => {
+  const out = [];
+  for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement)
+    if (scrolls(e)) out.push(e);
+  return out;
+};
 // #1063
 const runsLeft = (cs) => (cs.direction === 'rtl') !== (/flex/.test(cs.display) && cs.flexDirection === 'row-reverse');
 const runsUp = (cs) => /flex/.test(cs.display) && cs.flexDirection === 'column-reverse';
