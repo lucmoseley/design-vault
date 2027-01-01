@@ -192,15 +192,16 @@ const restingStops = () => {
     .filter((el) => el.tabIndex >= 0 && el.getClientRects().length && shown(el) && !disabled(el) && atRest(el));
 };
 const clipTo = (r, e) => meet(r, box(e.getBoundingClientRect()));
+const holderOf = (e) => {
+  const { position } = css(e);
+  if (position === 'fixed') return null;
+  let p = e.parentElement;
+  if (position === 'absolute') while (p && p !== document.body && css(p).position === 'static') p = p.parentElement;
+  return p;
+};
 const visiblePart = (el, r, within = clipTo) => {
-  for (let e = el; e && e !== document.body && e !== document.documentElement;) {
-    const cs = css(e);
-    if (clips(cs)) r = within(r, e);
-    if (cs.position === 'fixed') break;
-    let p = e.parentElement;
-    if (cs.position === 'absolute') while (p && p !== document.body && css(p).position === 'static') p = p.parentElement;
-    e = p;
-  }
+  for (let e = el; e && e !== document.body && e !== document.documentElement; e = holderOf(e))
+    if (clips(css(e))) r = within(r, e);
   return r;
 };
 const scrollsX = (e) => e.scrollWidth > e.clientWidth && /auto|scroll/.test(css(e).overflowX);
@@ -208,7 +209,7 @@ const scrollsY = (e) => e.scrollHeight > e.clientHeight && /auto|scroll/.test(cs
 const scrolls = (e) => scrollsX(e) || scrollsY(e);
 const scrollersOf = (el) => {
   const out = [];
-  for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement)
+  for (let e = el instanceof Element ? holderOf(el) : el.parentElement; e && e !== document.body && e !== document.documentElement; e = holderOf(e))
     if (scrolls(e)) out.push(e);
   return out;
 };
