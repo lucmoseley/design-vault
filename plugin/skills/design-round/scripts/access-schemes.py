@@ -796,7 +796,7 @@ class Schemes:
                 out.append((key, read(page, key)))
             return out
 
-        passes, unread = details.read_each_scoped(page, panels)
+        passes, unread = reveal.read_each_scoped(page, panels)
         found.update(pair for one in passes for pair in one)
         for judged in self.out.values():
             judged.unmeasured.extend(unread)

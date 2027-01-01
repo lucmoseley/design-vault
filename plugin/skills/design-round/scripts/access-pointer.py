@@ -11,7 +11,6 @@ import siblings  # noqa: E402
 
 answering = siblings.load(HERE, "access-answers.py")
 conditions = siblings.load(HERE, "conditions.py")
-details = siblings.load(HERE, "drive-details.py")
 prelude = siblings.load(HERE, "access-page.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
@@ -154,7 +153,7 @@ def run(browser, at):
                 looping = max(looping, reveal.settle_revealed(page))
                 mine.unmeasured.extend(reveal.unread_reasons(page))
                 states = [judged(page, pointer, script)]
-                opened, unread = details.read_each_scoped(
+                opened, unread = reveal.read_each_scoped(
                     page, functools.partial(judged, pointer=pointer, script=script)
                 )
                 states += [*opened, answering.Judged([], unread, [], [])]

@@ -1624,10 +1624,7 @@ def report(at, widths, runs, shots, *, text_runs, verdicts, looping, when, json_
 
 
 def unread_listed(at):
-    return [
-        {"subject": subject, "why": why, "widths": sorted(widths)}
-        for (subject, why), widths in sorted(at.unread.items())
-    ]
+    return reveal.listed(at.unread)
 
 
 def record_report(at, runs, verdicts):
