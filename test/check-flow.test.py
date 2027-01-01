@@ -2252,7 +2252,9 @@ class Stepping(unittest.TestCase):
 
     def test_a_script_waiting_in_one_frame_for_the_clock_is_named_and_ended(self):
         with (
-            unittest.mock.patch.object(flow.stepped, "FETCH_WAIT_S", 0.25),  # guess, #1089
+            unittest.mock.patch.object(
+                flow.stepped, "FETCH_WAIT_S", 0.25
+            ),  # guess, #1089
             unittest.mock.patch.object(flow.stepped, "PROBE_S", 0.5),  # guess, #1089
         ):
             proc, data, _ = run("spin.html")
