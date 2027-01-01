@@ -457,7 +457,7 @@ class Answers(localhost.QuietFiles):
         self.end_headers()
 
 
-answering = child.per_process(functools.partial(localhost.served, Answers, FIXTURES))
+answers_site = child.per_process(functools.partial(localhost.served, Answers, FIXTURES))
 
 
 class WhatLeavesThePage(unittest.TestCase):  # #868
@@ -465,7 +465,7 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
 
     def judged(self, query, exits=0):
         code, printed, err = self.run_line(
-            f"{answering()}/address.html?{query}",
+            f"{answers_site()}/address.html?{query}",
             TIME_LINE,
             "--timeout",
             LEAVE_TIMEOUT_MS,
