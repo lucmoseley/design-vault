@@ -206,3 +206,7 @@
 {"id":"R1069-1","issue":1069,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1069#issuecomment-8265134959","governs":[]}
 {"id":"R1072-1","issue":1072,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1072#issuecomment-8270326917","governs":[]}
 {"id":"R1053-1","issue":1053,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1053#issuecomment-8271564259","governs":["plugin/skills/design-round/scripts/parts-map.py"]}
+{"id":"R1059-1","issue":1059,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1059#issuecomment-8273429481","governs":["plugin/skills/design-critique/rules/surfaces.md"]}
+{"id":"R1059-2","issue":1059,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1059#issuecomment-8273430022","governs":["plugin/skills/design-critique/rules/colour.md"]}
+{"id":"R1059-3","issue":1059,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1059#issuecomment-8273430513","governs":["plugin/skills/design-critique/rules/typography.md"]}
+{"id":"R1059-4","issue":1059,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1059#issuecomment-8273431158","governs":[]}
