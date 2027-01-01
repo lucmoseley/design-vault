@@ -28,15 +28,17 @@ for k in (run, started, noted):
 # #604
 open(os.path.join(run, name), "w").close()
 open(os.path.join(started, name), "w").close()
-def meet(at, what):
+def wait_for(done, shortfall):
     end = time.monotonic() + limit
-    while len(os.listdir(at)) < peers:
+    while not done():
         if time.monotonic() > end:
-            print(f"{name}: {len(os.listdir(at))} of the {peers} suites expected side by side {what} within {limit:g} s", flush=True)
+            print(f"{name}: {shortfall()} within {limit:g} s", flush=True)
             os.remove(os.path.join(run, name))
             sys.exit(3)
         # guess #604
         time.sleep(0.02)
+def meet(at, what):
+    wait_for(lambda: len(os.listdir(at)) >= peers, lambda: f"{len(os.listdir(at))} of the {peers} suites expected side by side {what}")
 def note():
     with open(os.path.join(d, "peaks"), "a") as fh:
         fh.write(f"{len(os.listdir(run))} {name}\\n")
@@ -45,12 +47,10 @@ note()
 hold_mb = int(sys.argv[5]) if len(sys.argv) > 5 else 0
 held = b"\\x01" * (hold_mb * 1024 * 1024)
 if hold_mb:
-    # the runner's sampler keeps its highest reading beside the log this suite's stdout goes to
-    peak = os.readlink("/proc/self/fd/1") + ".mb"
-    end = time.monotonic() + limit
-    while time.monotonic() < end and not (os.path.exists(peak) and int(open(peak).read()) >= hold_mb):
-        # guess #604
-        time.sleep(0.02)
+    sampled_file = os.readlink("/proc/self/fd/1") + ".mb"
+    def sampled():
+        return int(open(sampled_file).read()) if os.path.exists(sampled_file) else 0
+    wait_for(lambda: sampled() >= hold_mb, lambda: f"the sampler recorded {sampled()} of the {hold_mb} MB held")
 open(os.path.join(noted, name), "w").close()
 meet(noted, "noted")
 if os.environ.get("LANE_KID"):
@@ -415,6 +415,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     fs.writeFileSync(`${keptFile(kept, lighter)}.mb`, "9999\n");
     const proc = await run([green, red, lighter], { VAULT_SUITE_TIMES: kept });
     assert.equal(proc.status, 1, proc.stderr);
+    for (const name of ["green", "red"]) assert.match(proc.stdout, new RegExp(`^${name} two$`, "m"));
     const peak = Number(fs.readFileSync(`${keptFile(kept, green)}.mb`, "utf8"));
     assert.ok(peak >= 200 && peak < 300, `${peak} MB kept for a suite holding 200 MB`);
     assert.equal(fs.readFileSync(`${keptFile(kept, red)}.mb`, "utf8"), "77\n");
@@ -423,12 +424,26 @@ describe("run-lanes.sh", { concurrency: true }, () => {
 
   function swappedSuite(d, log) {
     const file = path.join(d, "swapped.js");
-    // a 3 s hold, past the 1 s sample: guess, #728
+    // a hold of at least 3 s, past the reserved case's 1 s neighbour: guess, #728
     fs.writeFileSync(file, `const fs = require("node:fs");
 const { fakeProc } = require(${JSON.stringify(path.join(__dirname, "proc-fake"))});
 fs.appendFileSync(${JSON.stringify(log)}, "swapped start\\n");
 fakeProc(process.env.VAULT_PROC, process.pid, { pssKb: 102400, swapPssKb: 1075200 });
-setTimeout(() => fs.appendFileSync(${JSON.stringify(log)}, "swapped end\\n"), 3000);
+const sampledFile = fs.readlinkSync("/proc/self/fd/1") + ".mb";
+const began = Date.now();
+const poll = setInterval(() => {
+  const mb = fs.existsSync(sampledFile) ? Number(fs.readFileSync(sampledFile, "utf8")) : 0;
+  const held = Date.now() - began;
+  // guess #604
+  if (held > 60000) {
+    console.log("swapped: the sampler recorded " + mb + " of 1150 MB");
+    process.exit(3);
+  }
+  if (mb < 1150 || held < 3000) return;
+  clearInterval(poll);
+  fs.appendFileSync(${JSON.stringify(log)}, "swapped end\\n");
+// guess #604
+}, 20);
 `);
     return `node ${file}`;
   }
