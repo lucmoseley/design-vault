@@ -12,7 +12,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
-from fail_open import expected  # noqa: E402
 
 runner = siblings.load(HERE, "runner.py")
 

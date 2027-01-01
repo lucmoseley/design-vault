@@ -1039,9 +1039,7 @@ RUN_S = 120  # guess, #181
 def shared_launch(args=flow.stepped.ARGS):
     global SHARED
     if SHARED and (
-        SHARED[1].hung
-        or not SHARED[1].browser.is_connected()
-        or SHARED[1].args != args
+        SHARED[1].hung or not SHARED[1].browser.is_connected() or SHARED[1].args != args
     ):
         stack, SHARED = SHARED[0], None
         stack.close()
@@ -1241,10 +1239,7 @@ const move = () => word.animate([{ transform: "translateY(300px)" }, { transform
 
 class WaitingStart(unittest.TestCase):
     def test_an_animation_made_in_a_frame_waits_there_at_its_first_keyframe(self):
-        page = (
-            WORD_PAGE
-            + "requestAnimationFrame(move);\n</script>"
-        )
+        page = WORD_PAGE + "requestAnimationFrame(move);\n</script>"
         proc, data = run_page(page)
         self.assertEqual(
             [u["element"] for u in data["unseen"]],
@@ -1730,9 +1725,7 @@ def stepped_page(fixture):
     ):
         context.add_init_script(page_reading.COLLECTOR_JS)
         player = flow.stepped.Stepped(context)
-        player.load(
-            "file://" + os.path.abspath(os.path.join(FIXTURES, fixture)), 5000
-        )
+        player.load("file://" + os.path.abspath(os.path.join(FIXTURES, fixture)), 5000)
         yield player
 
 
