@@ -626,16 +626,16 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.ground-step
-- applies-when: web-surface; every pair of neighbouring grounds: the page ground, surface levels, a section band, a region; the owner block and its wrapper are vault.footer-ground's
+- applies-when: web-surface; every pair of neighbouring grounds: the page ground, surface levels, a section band, a region; a button or other interactive control is no ground; a dark page footer on a light page is outside the span (ruling:R1086-1); the owner block and its wrapper are vault.footer-ground's
 - question: Does each pair of neighbouring neutral grounds keep the gap vault.colour-distance sets for large greys sharing an edge, and does the whole neutral set span no more than about 1.3:1 from the page ground, deeper levels alternating or reusing tones rather than darkening past it?
 - answered-by: script
 - writes: ground step size
 - yields-to: vault.colour-distance, vault.border-fill, vault.control-edges
-- source: Material 3 surface tones (material-components-android Color.md, changed 26 Aug 2024), light containers at tones 100 to 90, the span about 1.29:1; Carbon Color, Usage (updated 25 Sep 2026), `layer-01` #f4f4f4 on #ffffff and `layer-02` back to #ffffff, layers alternating; the gap per step is vault.colour-distance's founder ruling (#178), wider than Carbon's 2.2 ΔE00 or Material's 1.2; strength: design-system guidance
+- source: Material 3 surface tones (material-components-android Color.md, changed 26 Aug 2024), light containers at tones 100 to 90, the span about 1.29:1; Carbon Color, Usage (updated 25 Sep 2026), `layer-01` #f4f4f4 on #ffffff and `layer-02` back to #ffffff, layers alternating; Carbon Color, Usage, §Inline theming (read 2027-01-01), a section in another theme for a major shift in colour, subtler steps layered within one theme; the gap per step is vault.colour-distance's founder ruling (#178), wider than Carbon's 2.2 ΔE00 or Material's 1.2; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: value
-- inputs: the contrast ratio of each neutral level against the page ground; the gap between neighbouring levels. On a page whose ground's luminance is under 0.179, a dark tinted ground, such as a status wash, is no neutral level. It is tinted where its own luminance is under 0.179 too, and its OKLCH chroma and its distance from the page ground in OKLab a and b are each 0.025 or more (R893-2)
+- inputs: the contrast ratio of each neutral level against the page ground, or, inside a dark page footer on a light page, against the footer's own fill, or, where it has none, the fill covering most of it; the gap between neighbouring levels. On a page whose ground's luminance is under 0.179, a dark tinted ground, such as a status wash, is no neutral level. It is tinted where its own luminance is under 0.179 too, and its OKLCH chroma and its distance from the page ground in OKLab a and b are each 0.025 or more (R893-2)
 - output: each neighbouring gap at vault.colour-distance's floor for large greys (near white, about 1.14:1); the set within about 1.3:1 of the page ground, so near white two steps reach the span and a third level alternates back toward the ground
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#the-step-between-neighbouring-grounds

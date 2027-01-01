@@ -101,11 +101,16 @@ READS, one value per element:
                        fill blended down to the white canvas; backdrop is its
                        parent's. ground-set is 1 where any of them is filled
   contrast             WCAG contrast of its text over its ground
-  page-contrast, fill-contrast, fill-distance  its ground against the
-                       body's in WCAG contrast, against its parent's in WCAG
-                       contrast, and against its parent's in CIEDE2000
-  page-tint            how far its ground is tinted off the body's: the lesser
-                       of its OKLCH chroma and its distance from the body's
+  theme-dark           1 where the ground of the theme it lies in is dark, else
+                       0. That ground is the body's, or, in a dark page footer on a light
+                       page, the footer's own fill, or, where it has none, its
+                       outermost fill covering most of it. The page's footer
+                       here is the last one shown outside main and any dialog
+  page-contrast, fill-contrast, fill-distance  its ground against its
+                       theme's ground in WCAG contrast, against its parent's in
+                       WCAG contrast, and against its parent's in CIEDE2000
+  page-tint            how far its ground is tinted off its theme's ground: the
+                       lesser of its OKLCH chroma and its distance from that
                        ground in OKLab a and b, lightness left out
   row-distance         its ground against the commonest ground of its rows, in
                        CIEDE2000. Its rows are the list items, table or ARIA
@@ -375,6 +380,7 @@ KEYWORD_READS = (
     "row-distance",
     "page-contrast",
     "page-tint",
+    "theme-dark",
     "edge-contrast",
     "accent-contrast",
     "own-text",
@@ -805,6 +811,7 @@ ROWS_JS = (
     + reveal.UNREAD_OF_JS
     + RGBA_JS
     + FLOW_OF_JS
+    + page_reading.LUM_JS
     + r"""
 const keptOf = (els, { all, exposed }, drawn = drawnTest()) =>
   (all ? els : els.filter((el) => unreadOf(el) || ((!exposed || window[exposed].has(el)) && drawn(el))));
@@ -854,16 +861,28 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
     return held.length > 0 && bare(el) === held.map(bare).join('');
   };
   const FOOTERS = 'footer:not(:is(article, aside, section, nav, blockquote, figure, li, dialog) footer), [role=contentinfo]';
+  const opaque = (e) => rgba(getComputedStyle(e).backgroundColor)?.[3] === 255;
+  const footerCovers = (footer, part) => {
+    const area = (e) => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+    // guess, #1037
+    return [...footer.querySelectorAll('*')].filter((e) => !(part && e.closest(part))
+      && opaque(e) && area(e) > area(footer) / 2);
+  };
   const footerGround = (el, part) => {
     const footers = [...document.querySelectorAll(FOOTERS)];
     const footer = footers.find((f) => f !== el && f.contains(el))
       ?? footers.filter((f) => f.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
-    if (!footer) return null;
-    const area = (e) => { const r = e.getBoundingClientRect(); return r.width * r.height; };
-    // guess, #1037
-    const covers = [...footer.querySelectorAll('*')].filter((e) => !(part && e.closest(part))
-      && rgba(getComputedStyle(e).backgroundColor)?.[3] === 255 && area(e) > area(footer) / 2);
-    return ground(covers.at(-1) ?? footer);
+    return footer ? ground(footerCovers(footer, part).at(-1) ?? footer) : null;
+  };
+  const TEXT_TIE_LUMINANCE = 0.179;
+  const dark = (colour) => lum(colour) < TEXT_TIE_LUMINANCE;
+  const themeGround = (el) => {
+    const page = ground(document.body);
+    const footer = [...document.querySelectorAll(FOOTERS)]
+      .filter((f) => !f.closest('main, [role=dialog]') && f.getClientRects().length).at(-1);
+    if (dark(page) || !footer?.contains(el)) return page;
+    const theme = ground(opaque(footer) ? footer : footerCovers(footer)[0] ?? footer);
+    return dark(theme) ? theme : page;
   };
   const ROW = 'li, tr, dt, dd, [role=row], [role=listitem], [role=option], [role=treeitem], [role=menuitem]';
   const rectOf = (el) => el.getBoundingClientRect();
@@ -1645,7 +1664,8 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
         return rows.length ? { pair: [ground(surfaceOf(target)), commonest(rows)] } : { value: null, why: 'no row follows it' };
       }
       case 'page-contrast':
-      case 'page-tint': return { pair: [ground(target), ground(document.body)] };
+      case 'page-tint': return { pair: [ground(target), themeGround(target)] };
+      case 'theme-dark': return { value: dark(themeGround(target)) ? 1 : 0 };
       case 'edge-contrast': {
         const back = ground(target.parentElement);
         const pairs = [[ground(target), back]];

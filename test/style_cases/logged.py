@@ -36,10 +36,78 @@ BAND = '<section style="background: #eee">Sea side</section>'
 CASES = {
     "vault.ground-step": [
         case(
-            "fail",
+            "pass",
             '<footer style="background: #1a1a1a; color: #eee">Rooms</footer>',
             "body { background: #fff }",
-            title="fails a dark footer grey far past the span from a white page #1037",
+            title="passes a dark page footer far past the span from a white page #1086",
+        ),
+        case(
+            "fail",
+            '<footer style="background: #fbfbfb">Rooms</footer>',
+            "body { background: #fff }",
+            title="fails a light page footer too faint against a white page #1086",
+        ),
+        case(
+            "fail",
+            '<footer style="background: #ccc">Rooms</footer>',
+            "body { background: #fff }",
+            title="fails a light page footer past the span from a white page #1086",
+        ),
+        case(
+            "fail",
+            '<div><p>Loft</p><footer style="background: #1a1a1a; color: #eee">By Ann</footer>'
+            "</div><footer>Rooms</footer>",
+            "body { background: #fff }",
+            title="fails a dark footer inside a card #1086",
+        ),
+        case(
+            "fail",
+            '<main><div><footer style="background: #1a1a1a; color: #eee">By Ann</footer></div>'
+            "</main>",
+            "body { background: #fff }",
+            title="fails a dark card footer in main on a page with no footer of its own #1086",
+        ),
+        case(
+            "fail",
+            '<footer style="background: #555; color: #fff">Rooms</footer>',
+            "body { background: #121212; color: #eee }",
+            title="fails a footer grey past the span on a dark page #1086",
+        ),
+        case(
+            "fail",
+            '<main><section style="background: #1a1a1a; color: #eee">Sea side</section></main>'
+            "<footer>Rooms</footer>",
+            "body { background: #fff }",
+            title="fails a dark section in main #1086",
+        ),
+        case(
+            "pass",
+            '<footer style="background: #1a1a1a; color: #eee">'
+            '<div style="background: #262626">Rooms</div></footer>',
+            "body { background: #fff } footer { padding: 60px 0 }",
+            title="passes a grey step measured from its dark page footer #1086",
+        ),
+        case(
+            "fail",
+            '<footer style="background: #1a1a1a; color: #eee">'
+            '<div style="background: #555">Rooms</div></footer>',
+            "body { background: #fff } footer { padding: 60px 0 }",
+            title="fails a grey step past the span inside a dark page footer #1086",
+        ),
+        case(
+            "pass",
+            '<footer><div style="background: #1a1a1a; color: #eee; padding: 40px">Rooms'
+            '<p style="background: #262626">Food</p></div></footer>',
+            "body { background: #fff }",
+            title="passes a page footer whose dark fill is on its wrapper #1086",
+        ),
+        case(
+            "pass",
+            BAND + '<button style="background: #1a1a1a; color: #eee">'
+            '<span style="background: #555">Book</span></button>'
+            '<a href="/a" style="background: #1a1a1a; color: #eee">Rooms</a>',
+            "body { background: #fff }",
+            title="passes a dark button and link-button on a white page #1086",
         ),
         case(
             "pass",
@@ -62,6 +130,57 @@ CASES = {
             DARK_OWNER,
             OWNER_CSS,
             title="fails the same dark box where no owner block is declared",
+        ),
+        case(
+            "pass",
+            BAND
+            + '<details><summary style="background: #1a1a1a; color: #eee">Rooms</summary>'
+            '</details><div role="tab" style="background: #1a1a1a; color: #eee">Food</div>'
+            '<div role="link" style="background: #1a1a1a; color: #eee">Map</div>'
+            '<label style="background: #1a1a1a; color: #eee">Twin</label>',
+            "body { background: #fff }",
+            title="passes a dark summary, tab, link and label on a white page #1086",
+        ),
+        case(
+            "fail",
+            '<a href="/a" style="display: block; background: #1a1a1a; color: #eee"><p>Loft</p></a>',
+            "body { background: #fff }",
+            title="fails a dark card that is one whole link #1086",
+        ),
+        case(
+            "fail",
+            '<a href="/a" style="display: block; background: #1a1a1a; color: #eee">'
+            "<article>Loft</article></a>",
+            "body { background: #fff }",
+            title="fails a dark article card that is one whole link #1086",
+        ),
+        case(
+            "fail",
+            '<footer style="background: #fef08a"><div style="background: #1a1a1a; color: #eee; '
+            'height: 200px">Rooms</div></footer>',
+            "body { background: #fff }",
+            title="fails a large dark panel in a yellow page footer #1086",
+        ),
+        case(
+            "fail",
+            '<footer style="background: #0f2a4a; color: #eee">'
+            '<div style="background: #555">Rooms</div></footer>',
+            "body { background: #fff } footer { padding: 10px }",
+            title="fails a grey panel filling most of a navy page footer #1086",
+        ),
+        case(
+            "fail",
+            '<footer><div style="background: #0f2a4a; color: #eee; padding: 2px">'
+            '<div style="background: #555">Rooms</div></div></footer>',
+            "body { background: #fff }",
+            title="fails a grey panel filling most of a navy footer wrapper #1086",
+        ),
+        case(
+            "pass",
+            '<footer style="background: #1a1a1a; color: #eee">Rooms</footer>'
+            '<div role="dialog"><footer>Close</footer></div><footer hidden>Old</footer>',
+            "body { background: #fff }",
+            title="passes a dark page footer before a dialog's footer and a hidden one #1086",
         ),
         case(
             "no match",

@@ -25,11 +25,12 @@ define $mid-size-bold = $mid-size where style:font-weight >= 700
 # 0.179 is where white and black text tie, vault.fill-text
 define $on-dark = where ground as luminance < 0.179
 define $on-light = where ground as luminance >= 0.179
-define $on-dark-page = where body ground as luminance < 0.179
-define $on-light-page = where body ground as luminance >= 0.179
+define $on-dark-theme = where theme-dark = 1
+define $on-light-theme = where theme-dark = 0
 define $over-dark = where backdrop as luminance < 0.179
 define $over-light = where backdrop as luminance >= 0.179
-define $greys = css:body * where switch-track = 0 where in-part:owner-block = 0 where style:background-color as alpha = 1 where ground as oklch-c < 0.05
+define $interactive = button, input, select, textarea, summary, label:not(:has(:not(input))), [role=button], [role=link], [role=searchbox], [role=spinbutton], [role=menuitemcheckbox], [role=menuitemradio], [role=treeitem], [role=switch], [role=checkbox], [role=radio], [role=slider], [role=combobox], [role=textbox], [role=menuitem], [role=tab], [role=option], a:not(:has(div, p, h1, h2, h3, h4, h5, h6, ul, img, article, section, figure, video))
+define $greys = css:body *:not($interactive, :is($interactive) *) where switch-track = 0 where in-part:owner-block = 0 where style:background-color as alpha = 1 where ground as oklch-c < 0.05
 define $per-em = style:line-height per style:font-size
 define $wrapped-leading = $per-em | >= 1.3
 define $narrow-leading = $per-em | between 1.3 and 1.6
@@ -133,10 +134,10 @@ vault.heading-fill | $any-heading | style:background-color as alpha | = 0
 vault.heading-fill | $any-heading where style:background-clip not matches text where style:background-size matches ^auto | style:background-image | not matches gradient\(
 vault.disabled-dim | css:button:disabled, input:disabled, select:disabled, textarea:disabled, fieldset:disabled, :is(button, input, select, textarea, a, [role=button], [role=menuitem], [role=tab], [role=option], [role=switch], [role=checkbox], [role=radio], [role=slider], [role=combobox], [role=textbox], [role=link])[aria-disabled="true"] | style:opacity | = 1
 vault.disabled-dim | css:button:disabled, input:is([type=button], [type=submit], [type=reset]):disabled, :is(button, [role=button])[aria-disabled="true"] | style:background-color+background-image | != all of (css::is(button, input[type=button], input[type=submit], input[type=reset], [role=button]):not(:disabled, [aria-disabled="true"])) style:background-color+background-image
-vault.ground-step | $greys $on-light-page | page-contrast | <= 1.3
+vault.ground-step | $greys $on-light-theme | page-contrast | <= 1.3
 # measured: at 0.025 no grey of Radix Colors 3.0.0's or Tailwind 4.3.5's dark scales reads as tinted on its own scale's page, #893 ruling:R893-2
-vault.ground-step | $greys $on-dark-page $on-dark where page-tint < 0.025 | page-contrast | <= 1.3
-vault.ground-step | $greys $on-dark-page $on-light | page-contrast | <= 1.3
+vault.ground-step | $greys $on-dark-theme $on-dark where page-tint < 0.025 | page-contrast | <= 1.3
+vault.ground-step | $greys $on-dark-theme $on-light | page-contrast | <= 1.3
 vault.ground-step | $greys where fill-distance > 0 | fill-distance | >= 3
 vault.price-ground | css:body *:not(button, button *, [role=button], [role=button] *) where text matches (?i)^\s*(?:(?:from|only|was|now)\s+)?(?:[£$€]\s?\d[\d.,]*|\d[\d.,]*\s?[£$€])(?:\s*(?:/|per\b|a\b|each\b)\s*[a-z]*)?\s*$ | ground as oklch-l | = parent ground as oklch-l
 define $priced = css:body *:not(button, button *, [role=button], [role=button] *) where own-text = 1 where text matches [£$€]\s?\d
