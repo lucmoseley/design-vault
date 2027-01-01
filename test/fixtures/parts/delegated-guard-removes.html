@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated guard removes</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  .row, p, button, em, span { display: inline-block; padding: 12px }
+  .row { display: block }
+</style>
+<div class="row"><span data-id="1"><b>A</b></span> Hostel</div>
+<div class="row"><span data-id="2"><b>B</b></span> Hostel</div>
+<div class="row"><span data-id="3"><b>C</b></span> Hostel</div>
+<button>Add a hostel</button>
+<script>
+  let chosen;
+  document.addEventListener('click', (e) => {
+    const row = e.target.closest('.row'); if (!row) return;
+    chosen = row.firstElementChild.dataset.id;
+    row.remove();
+  });
+</script>

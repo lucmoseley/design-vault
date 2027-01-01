@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated two listeners</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  .row, p, button, em, span { display: inline-block; padding: 12px }
+  .row { display: block }
+  .row { cursor: pointer }
+</style>
+<script>
+  document.addEventListener('click', (e) => {
+    const row = e.target.closest('.row'); if (row) row.classList.add('chosen');
+  });
+  document.addEventListener('click', () => {
+    const menu = document.getElementById('menu'); if (menu.dataset.open) delete menu.dataset.open;
+  });
+</script>
+<div class="row">Hostel A</div>
+<div class="row">Hostel B</div>
+<div id="menu" data-open="1">Where to</div>

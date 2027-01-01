@@ -61,6 +61,14 @@ RUNS = (
     "delegated-guard-em",
     "delegated-guard-child",
     "delegated-guard-select",
+    "delegated-guard-removes",
+    "delegated-guard-compares",
+    "delegated-guard-redraws",
+    "delegated-guard-sections",
+    "delegated-guard-panel",
+    "delegated-guard-clears",
+    "delegated-guard-appends",
+    "delegated-two-listeners",
 )
 SERVED = ("held", "late", "tall", "idle-listener", "delegated-guard-socket")
 PARALLEL = 4  # guess, #863
@@ -556,6 +564,54 @@ class Delegated(unittest.TestCase):  # #925
         self.assertEqual(
             self.actable("delegated-guard-select"),
             {"Hostel A": True, "Hostel B": True, "Add a hostel": True},
+        )
+
+    def test_a_row_is_listed_and_not_the_child_read_before_it_is_removed(self):  # #1053
+        self.assertEqual(
+            self.actable("delegated-guard-removes"),
+            dict.fromkeys(["A Hostel", "B Hostel", "C Hostel", "Add a hostel"], True),
+        )
+
+    def test_guarded_rows_compared_with_each_other_are_parts(self):  # #1053
+        self.assertEqual(
+            self.actable("delegated-guard-compares"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_guarded_rows_redrawn_under_a_new_entry_are_parts(self):  # #1053
+        self.assertEqual(
+            self.actable("delegated-guard-redraws"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_compared_rows_each_in_a_section_are_parts(self):  # #1053
+        self.assertEqual(
+            self.actable("delegated-guard-sections"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_a_panel_read_before_its_row_is_matched_is_no_part(self):  # #1053
+        self.assertEqual(
+            self.actable("delegated-guard-panel"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_rows_a_handler_clears_are_all_found(self):  # #1053
+        self.assertEqual(
+            self.actable("delegated-guard-clears"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_what_a_handler_draws_and_reads_strikes_nothing(self):  # #1053
+        self.assertEqual(
+            self.actable("delegated-guard-appends"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_a_second_listener_s_tests_are_judged_on_their_own(self):  # #1053
+        self.assertEqual(
+            self.actable("delegated-two-listeners"),
+            {"Hostel A": True, "Hostel B": True},
         )
 
     def test_a_handler_that_runs_on_sends_nothing_over_an_open_socket(self):  # #1032
