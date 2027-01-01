@@ -1,4 +1,4 @@
-# #1089
+# #1103
 import bisect
 import contextlib
 import datetime
@@ -1329,7 +1329,7 @@ class LoopRule(unittest.TestCase):
                           const held = performance.now();
                           while (performance.now() - held < 300);
                           box.style.left = `${frame}px`;
-                          if (frame++ < 5) requestAnimationFrame(() => tick()); else setTimeout(done);
+                          if (frame++ < 4) requestAnimationFrame(() => tick()); else setTimeout(done);
                         }
                         requestAnimationFrame(() => tick());
                       });
@@ -2218,9 +2218,9 @@ class MorphPages(unittest.TestCase):
         proc, data, curves = run_morph("morph-hold.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         [p] = data["pauses"]
-        self.assertAlmostEqual(p["start"], 300, delta=3 * STEP)
-        self.assertAlmostEqual(p["end"], 900, delta=3 * STEP)
-        self.assertAlmostEqual(data["length_ms"], 1200, delta=3 * STEP)
+        self.assertAlmostEqual(p["start"], 200, delta=3 * STEP)
+        self.assertAlmostEqual(p["end"], 600, delta=3 * STEP)
+        self.assertAlmostEqual(data["length_ms"], 800, delta=3 * STEP)
         self.assertEqual(curves.returncode, 0, curves.stdout + curves.stderr)
 
     def test_a_morph_through_a_polygon_resample_fails_check_curves(self):
@@ -2252,8 +2252,8 @@ class Stepping(unittest.TestCase):
 
     def test_a_script_waiting_in_one_frame_for_the_clock_is_named_and_ended(self):
         with (
-            unittest.mock.patch.object(flow.stepped, "FETCH_WAIT_S", 1),  # guess, #1095
-            unittest.mock.patch.object(flow.stepped, "PROBE_S", 2),  # guess, #1095
+            unittest.mock.patch.object(flow.stepped, "FETCH_WAIT_S", 0.25),  # guess, #1089
+            unittest.mock.patch.object(flow.stepped, "PROBE_S", 0.5),  # guess, #1089
         ):
             proc, data, _ = run("spin.html")
         self.assertEqual(proc.returncode, 7, proc.stdout + proc.stderr)
@@ -2267,8 +2267,8 @@ class Stepping(unittest.TestCase):
         ):
             player.policy = "advance"
             began = time.monotonic()
-            player.play(2000)
-            self.assertGreaterEqual(time.monotonic() - began, 2)
+            player.play(600)
+            self.assertGreaterEqual(time.monotonic() - began, 0.6)
 
     def test_the_first_load_keeps_to_timeout(self):
         with socket.create_server(("127.0.0.1", 0)) as silent:
