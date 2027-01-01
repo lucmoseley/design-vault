@@ -18,10 +18,8 @@ function (left, right, top, bottom) {
   const s = getComputedStyle(this, '::marker'), own = getComputedStyle(this);
   const pictured = s.content === 'normal' && own.listStyleImage !== 'none';
   const said = s.content === 'normal' ? own.listStyleType : s.content;
-  const clear = /^(transparent|(rgba|color)\(.*[,\/] *0\))$/.test(s.color);
-  if (!pictured && (clear || /^"\s*"$/.test(said))) return;
-  const b = this.getBoundingClientRect();
-  window.__vaultMarkers.set(this, { left: left - b.left, right: right - b.left, top: top - b.top, bottom: bottom - b.top });
+  if (!pictured && /^"\s*"$/.test(said)) return;
+  window.__vaultMarkers.set(this, { color: pictured ? null : s.color, rect: { left, right, top, bottom } });
 }
 """
 
@@ -42,13 +40,15 @@ def note_markers(page):
                 key = {"backendNodeId": pseudo["backendNodeId"]}
                 try:
                     quad = devtools.send("DOM.getBoxModel", key)["model"]["border"]
-                except PlaywrightError:
+                except PlaywrightError as exc:
+                    if "Could not compute box model" not in str(exc):
+                        raise
                     continue
                 holder = devtools.send(
                     "DOM.resolveNode", {"backendNodeId": node["backendNodeId"]}
                 )["object"]["objectId"]
                 xs, ys = quad[0::2], quad[1::2]
-                devtools.send(
+                noted = devtools.send(
                     "Runtime.callFunctionOn",
                     {
                         "objectId": holder,
@@ -58,6 +58,8 @@ def note_markers(page):
                         ],
                     },
                 )
+                if "exceptionDetails" in noted:
+                    raise RuntimeError(noted["exceptionDetails"]["text"])
     finally:
         devtools.detach()
 
@@ -522,9 +524,8 @@ READ_JS = r"""
     };
     const markerOf = (e) => {
       const at = (window.__vaultMarkers || new Map()).get(e);
-      if (!at || !drawn(e)) return [];
-      const b = box(e);
-      return [{ holder: e, rect: shownPart({ left: b.left + at.left, right: b.left + at.right, top: b.top + at.top, bottom: b.top + at.bottom }, e, 'static') }];
+      if (!at || !drawn(e) || (at.color && !isShown(at.color))) return [];
+      return [{ holder: e, rect: shownPart(at.rect, e, 'static') }];
     };
     const marksOf = once((k) => {
       const words = textNodes(k).flatMap((n) => rectsOf(n).map((r) => ({ holder: n.parentElement, rect: shownPart(r, n.parentElement, 'static') })));
