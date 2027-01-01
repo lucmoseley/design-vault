@@ -10,6 +10,7 @@
 # suite starts where those seconds, laid longest first on the lanes open now, end past it. WFC_GATE_SEAT names
 # workflow-core's gate seat marker. VAULT_MEMINFO, VAULT_PS, VAULT_CGROUP and VAULT_PROC stand in for /proc/meminfo, ps,
 # the run's cgroup directory and the /proc the PSS samples read.
+# VAULT_RED_SUITES names a file each red suite's command is appended to.
 
 set -uo pipefail
 ceiling=3
@@ -142,6 +143,8 @@ failing() {
   if ((${#files[@]} == 1)) || [[ -s $named ]]; then printf 'FAIL %s\n' "${files[@]}"; else printf 'RED  %s\n' "$suite"; fi
 }
 
+red_suites=${VAULT_RED_SUITES:-}
+unset VAULT_RED_SUITES
 timings=${VAULT_SUITE_TIMES:-}
 [[ -n $timings ]] && ! mkdir -p "$timings" 2>/dev/null && timings=''
 timed() {
@@ -174,6 +177,7 @@ finish() {
   cat "${log[$1]}"
   if (($2)); then
     mapfile -t -O "${#reds[@]}" reds < <(failing "$suite" "${log[$1]}.failed")
+    [[ -z $red_suites ]] || echo "$suite" >>"$red_suites"
   elif [[ -n $timings ]]; then
     keep "$took" "$(timed "$suite")"
     peak="$(kept "${log[$1]}.mb" 0)"
