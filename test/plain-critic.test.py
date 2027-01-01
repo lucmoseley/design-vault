@@ -222,23 +222,28 @@ class Matched(Round):
         faults = self.read("gate/plain-only.json")[NAME]["faults"]
         return [f["fault"] for f in faults]
 
-    def test_a_fault_a_vault_finding_names_second_is_not_plain_only(self):
+    def test_a_named_second_fault_is_dropped_unlike_an_unnamed_one(self):  # #1075
         two = finding("Header", "faint menu, and the footer links touch")
         self.write("gate/whole-page-findings.json", {"findings": {NAME: [two]}})
         names = [("the links touch", "footer links touch", "full")]
         self.match("menu", "Footer", names=names)
         self.assertEqual(self.plain_only(), [])
 
+    def test_a_group_is_dropped_when_any_of_its_wordings_is_named(self):
+        self.match("menu", "Footer", names=[("links crowd", "cards miss", "full")])
+        self.assertEqual(self.plain_only(), [])
+
     def test_a_fault_matched_only_in_part_stays_plain_only(self):
         self.match("menu", "Footer", names=[("the links touch", "cards miss", "part")])
         self.assertEqual(self.plain_only(), ["the links touch"])
 
-    def test_a_fault_no_vault_finding_names_is_still_a_vault_failure(self):
-        self.match("menu", "Footer")
+    def test_a_fault_no_vault_finding_names_is_still_a_vault_failure(self):  # #1075
+        self.match("Footer")
         matched = self.read("gate/plain-only.json")
-        matched[NAME]["faults"][0]["outcome"] = "fixed"
+        for fault in matched[NAME]["faults"]:
+            fault["outcome"] = "fixed"
         self.write("gate/plain-only.json", matched)
-        self.assertIn(f"VAULT FAILURE {NAME} P0", self.call("log"))
+        self.assertIn(f"VAULT FAILURE {NAME} P1", self.call("log"))
 
     def test_the_check_reads_the_plain_only_faults_and_the_vaults_findings(self):
         self.match("menu", "Footer")
@@ -249,7 +254,9 @@ class Matched(Round):
         self.assertEqual(check["prompt"], plain_critic.recall.MATCH_PROMPT)
         self.assertIn(plain_critic.recall.JUDGE_MODEL, check["args"])
         faults = json.loads((cwd / "faults.json").read_text())
-        self.assertEqual([f["fault"] for f in faults], ["Footer: the links touch"])
+        asked = sorted(f["fault"] for f in faults)
+        self.assertEqual(len(asked), 2)
+        self.assertIn("Footer: the links touch", asked)
         findings = (cwd / "findings.json").read_text()
         self.assertIn("cards miss", findings)
         for plain in ("the links touch", "links crowd", "the menu is faint", "plain:"):
@@ -272,7 +279,7 @@ class Matched(Round):
     def test_a_failed_check_writes_nothing_and_a_rerun_resumes(self):
         group = {"sameFault": ("menu", "Footer")}
         out = self.call("match", group, {"fail": "boom"}, code=1)
-        self.assertIn(f"{NAME}: its child failed", out)
+        self.assertIn(f"{NAME}: its child failed: run it again", out)
         self.assertFalse((self.folder / "gate/plain-only.json").exists())
         self.calls.unlink()
         self.match("menu", "Footer")

@@ -235,13 +235,13 @@ def is_plain(src):
     return src.startswith("plain:")
 
 
-def fresh(work):
+def clear_work(work):
     shutil.rmtree(work, ignore_errors=True)
     (work.parent / f"{work.name}.ids.json").unlink(missing_ok=True)
 
 
 def group_blind(work, rows, model, seed):
-    fresh(work)
+    clear_work(work)
     ids = recall.blind(work, "findings", rows, seed=seed)
     ok = recall.child(
         work,
@@ -260,21 +260,10 @@ def plain_only(groups):
     return [srcs for srcs in groups if srcs and all(is_plain(s) for s in srcs)]
 
 
-def named_in_full(work, faults, findings, model, seed):
-    """the sources of the faults that some finding names in full; None where the child failed"""
-    known = work.parent / f"{work.name}-known"
-    fresh(work)
-    fresh(known)
-    fids = recall.blind(work, "findings", findings, seed=seed)
-    kids = recall.blind(known, "known", faults, seed=seed)
-    recall.dump(work / "faults.json", recall.load_json(known / "known.json"))
-    ok = recall.child(
-        work,
-        recall.MATCH_PROMPT,
-        "matches",
-        model=model,
-        valid=lambda parsed: scoring.unmatched(parsed, kids, fids),
-    )
+def named_in_full(work, faults, findings, seed):
+    clear_work(work)
+    clear_work(work.parent / f"{work.name}-known")
+    ok, kids = recall.match_child(work, faults, findings, seeds=(seed, seed))
     if not ok:
         return None
     matches = recall.load_json(work / "result.json")["parsed"]["matches"]
@@ -295,20 +284,20 @@ def run_match(folder, told, name):
         if groups is None:
             return None
         tokens = tokens_of(work)
-        said = {f"plain:{i}": f for i, f in enumerate(found)}
-        alone = [
-            min(srcs, key=lambda s: said[s]["severity"]) for srcs in plain_only(groups)
-        ]
+        alone = plain_only(groups)
         vault = [r for r in rows if not is_plain(r["src"])]
         if alone and vault:
             check = child_folder(told, name, "check")
-            asked_of = [r for r in rows if r["src"] in alone]
-            named = named_in_full(check, asked_of, vault, recall.JUDGE_MODEL, seed)
+            asked_of = [r for r in rows if any(r["src"] in srcs for srcs in alone)]
+            named = named_in_full(check, asked_of, vault, seed)
             if named is None:
                 return None
             tokens += tokens_of(check)
-            alone = [s for s in alone if s not in named]
-        faults = [{**said[s], "outcome": None} for s in alone]
+            alone = [srcs for srcs in alone if named.isdisjoint(srcs)]
+        said = {f"plain:{i}": f for i, f in enumerate(found)}
+        for srcs in alone:
+            worst = min((said[s] for s in srcs), key=lambda f: f["severity"])
+            faults.append({**worst, "outcome": None})
     return {"faults": faults, "tokens": tokens}
 
 

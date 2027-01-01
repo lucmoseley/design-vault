@@ -588,21 +588,30 @@ def fault_rows(page, rows):
 
 def run_match(job):
     page, reader, runs = job
-    folder = score_folder("match", page, reader)
     known = fault_rows(page, key([page]))
     named = pooled(page, scoring.current(runs))
-    fids = blind(folder, "findings", named, seed=f"m{page}{reader}")
+    ok, _ = match_child(
+        score_folder("match", page, reader),
+        known,
+        named,
+        seeds=(f"m{page}{reader}", f"k{page}{reader}"),
+    )
+    return ok
+
+
+def match_child(folder, known, named, *, seeds):
+    fids = blind(folder, "findings", named, seed=seeds[0])
     kfolder = folder.parent / f"{folder.name}-known"
-    kids = blind(kfolder, "known", known, seed=f"k{page}{reader}")
-    shown = load_json(kfolder / "known.json")
-    dump(folder / "faults.json", shown)
-    return child(
+    kids = blind(kfolder, "known", known, seed=seeds[1])
+    dump(folder / "faults.json", load_json(kfolder / "known.json"))
+    ok = child(
         folder,
         MATCH_PROMPT,
         "matches",
         model=JUDGE_MODEL,
         valid=lambda p: scoring.unmatched(p, kids, fids),
     )
+    return ok, kids
 
 
 def run_group(job):
