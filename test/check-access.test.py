@@ -1234,11 +1234,54 @@ class PhasedReading(unittest.TestCase):  # #685
             "targetFaults": [],
             "unread": [],
             "linkFaults": [],
+            "aside": [],
+            "unreached": [],
         }
         for phased, notes in (([(0, still)], 0), ([(0, still), (0.5, grew)], 1)):
             with self.subTest(phases=len(phased)):
                 out, _ = access.judge({**got, "phased": phased}, still, {}, TABLE)
                 self.assertEqual(len(out["vault.contrast"].notes), notes)
+
+
+class ScrolledContrast(Browsed):  # #1083
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        access = siblings.load(SCRIPTS, "check-access.py")
+        page = cls.browser.new_page()
+        page.goto(fixture_page("contrast-scrolled-text.html"))
+        got, shots = access.read_texts(page, [])
+        cls.out, _ = access.judge(got, shots, {}, TABLE)
+        cls.scrolled = page.evaluate(
+            "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft)"
+        )
+        page.close()
+
+    def named(self, found):
+        return sorted(f["subject"].split(" > ")[-1] for f in found)
+
+    def test_faint_text_off_to_the_side_is_scrolled_in_and_faulted(self):
+        self.assertEqual(
+            self.named(self.out["vault.contrast"].faults),
+            ["div#noted::before", "p#back-faint", "p#far-faint"],
+        )
+
+    def test_a_control_edge_off_to_the_side_is_read(self):
+        found = self.out["vault.control-edges"]
+        self.assertEqual(found.unmeasured, [])
+        self.assertEqual(self.named(found.faults), ["input#far-pale"])
+
+    def test_text_no_scroll_shows_is_reported(self):
+        self.assertEqual(
+            [
+                w.split(" > ")[-1]
+                for w in self.out["vault.contrast"].unmeasured
+            ],
+            [f"p#stuck {contrasts.UNREACHED}"],
+        )
+
+    def test_each_box_is_scrolled_back(self):
+        self.assertEqual(self.scrolled, [0] * 7)
 
 
 class HeldPhases(Browsed):  # #772

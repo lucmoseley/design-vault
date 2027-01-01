@@ -463,11 +463,16 @@ def shown_marks(marks, normal):
 
 def text_accents(got, phased, table):
     found = {}
-    for text in got["texts"]:
+    placed = [(t, phased) for t in got["texts"]] + [
+        (t, view["phased"] or [(None, still)])
+        for view, still in got["aside"]
+        for t in view["texts"]
+    ]
+    for text, phased_at in placed:
         if text["logotype"]:
             continue
         *rgb, _ = text["color"]
-        _, why, worst = maths.shots_reading(text, phased, table.floors)
+        _, why, worst = maths.shots_reading(text, phased_at, table.floors)
         big = maths.large(text["size"], text["weight"], table.floors)
         found.setdefault(text["subject"], []).append(
             Accent(

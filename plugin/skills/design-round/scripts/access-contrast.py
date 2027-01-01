@@ -897,8 +897,12 @@ def _chart_faults(chart, shots, table, judge):
 
 def _thin_notes(page, table, texts):
     got, shots = texts
-    phased = got["phased"] or [(None, shots)]
-    readable = [t for t in got["texts"] if not t["logotype"] and not t["why"]]
+    placed = [
+        (t, view["phased"] or [(None, still)])
+        for view, still in [(got, shots), *got["aside"]]
+        for t in view["texts"]
+    ]
+    readable = [t for t, _ in placed if not t["logotype"] and not t["why"]]
     if not readable:
         return []
     stems = {}
@@ -909,7 +913,7 @@ def _thin_notes(page, table, texts):
             ]
     settings = page.evaluate(prelude.labelled_js(SETTINGS_JS))
     notes = []
-    for text, setting in zip(got["texts"], settings, strict=True):
+    for (text, phased), setting in zip(placed, settings, strict=True):
         if text["logotype"] or text["why"]:
             continue
         stem = stems.get(tuple(setting))
