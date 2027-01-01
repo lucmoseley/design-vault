@@ -1087,6 +1087,7 @@ LATE_MS = 60  # guess, #1069
 POLL_MS = 20  # guess, #1070
 REVERT_MS = 1200  # guess, #1070
 LEAVE_AFTER_MS = 1000  # guess, #1070
+FAST_PANEL_MS = 900  # measured: passed silently, #1071
 UNQUIET_MS = 400  # guess, #1073
 LINGER_MS = 600  # guess, #1073
 LATER = {
@@ -1148,6 +1149,27 @@ class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
                 PANEL % f"setInterval(step,{PANEL_SWAP_MS})", "vault.expanded-state"
             )
         self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_panel_a_fast_timer_also_shows_and_hides_fails_1071(self):
+        f = self.found(
+            PANEL % f"setInterval(step,{FAST_PANEL_MS})", "vault.expanded-state"
+        )
+        self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_panel_standing_open_as_the_page_is_held_fails_1071(self):
+        clock = (
+            "const t=document.createElement('p');document.body.append(t);"
+            f"setInterval(()=>t.textContent+='.',{SWAP_MS})"
+        )
+        source = (PANEL % clock).replace("<div id=p hidden>", "<div id=p>")
+        f = self.found(source, "vault.expanded-state")
+        self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_silent_button_on_a_page_no_hold_stops_is_not_judged_1071(self):
+        f = self.found(QUOTE % (WORKER, ""), "vault.expanded-state")
+        self.assertEqual(
+            [u["where"] for u in f["unjudged"]], ['button#b "Next quote"'], f
+        )
 
     def test_a_worker_s_changes_leave_it_not_judged(self):
         for record, fault in FAULTS.items():
