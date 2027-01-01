@@ -262,7 +262,7 @@ def plain_only(groups):
 
 def named_in_full(work, faults, findings, seed):
     clear_work(work)
-    clear_work(work.parent / f"{work.name}-known")
+    clear_work(recall.known_folder(work))
     ok, kids = recall.match_child(work, faults, findings, seeds=(seed, seed))
     if not ok:
         return None

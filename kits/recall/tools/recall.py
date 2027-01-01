@@ -599,9 +599,13 @@ def run_match(job):
     return ok
 
 
+def known_folder(folder):
+    return folder.parent / f"{folder.name}-known"
+
+
 def match_child(folder, known, named, *, seeds):
     fids = blind(folder, "findings", named, seed=seeds[0])
-    kfolder = folder.parent / f"{folder.name}-known"
+    kfolder = known_folder(folder)
     kids = blind(kfolder, "known", known, seed=seeds[1])
     dump(folder / "faults.json", load_json(kfolder / "known.json"))
     ok = child(
