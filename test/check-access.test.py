@@ -1273,10 +1273,7 @@ class ScrolledContrast(Browsed):  # #1083
 
     def test_text_no_scroll_shows_is_reported(self):
         self.assertEqual(
-            [
-                w.split(" > ")[-1]
-                for w in self.out["vault.contrast"].unmeasured
-            ],
+            [w.split(" > ")[-1] for w in self.out["vault.contrast"].unmeasured],
             [f"p#stuck {contrasts.UNREACHED}"],
         )
 

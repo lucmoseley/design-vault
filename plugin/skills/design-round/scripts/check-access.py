@@ -1730,9 +1730,7 @@ def judge(got, shots, measured, table):
     for text, fault, why, worst in [
         (
             text,
-            *maths.shots_reading(
-                text, view["phased"] or [(None, still)], table.floors
-            ),
+            *maths.shots_reading(text, view["phased"] or [(None, still)], table.floors),
         )
         for view, still in views
         for text in view["texts"]
@@ -1786,9 +1784,9 @@ def judge(got, shots, measured, table):
             "different sizes"
         )
     for boxes, behind, still in [
-        (boxes, behind, still)
-        for view, still in views
-        for boxes, behind in zip(view["controls"], still.behind, strict=True)
+        (found, under_each, view_shots)
+        for view, view_shots in views
+        for found, under_each in zip(view["controls"], view_shots.behind, strict=True)
     ]:
         shot = still.shot
         subject = boxes[0]["subject"]
@@ -1849,10 +1847,7 @@ def generated_boxes(page, pseudos):
     devtools = page.context.new_cdp_session(page)
     found = pseudo_boxes.generated_boxes(
         devtools.send,
-        [
-            (f"window.__generated[{i}].el", pseudo)
-            for i, pseudo in enumerate(pseudos)
-        ],
+        [(f"window.__generated[{i}].el", pseudo) for i, pseudo in enumerate(pseudos)],
     )
     devtools.detach()
     return found
