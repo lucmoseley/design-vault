@@ -58,8 +58,10 @@ function pathsNamedIn(tree, file) {
   const text = tree.read(file);
   if (file.endsWith(".py")) {
     for (const [, name] of text.matchAll(PY_IMPORT)) {
-      const rel = path.posix.join(path.posix.dirname(file), `${name}.py`);
+      const beside = path.posix.join(path.posix.dirname(file), name);
+      const rel = `${beside}.py`;
       if (rel !== file && tree.isFile(rel)) out.push({ rel, lone: false });
+      if (tree.isFile(`${beside}/__init__.py`)) out.push({ rel: beside, lone: false });
     }
   }
   for (const [run] of text.matchAll(RUN_OF_PARTS)) {
