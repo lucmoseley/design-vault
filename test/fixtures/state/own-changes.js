@@ -1,5 +1,6 @@
 (() => {
-  const b = document.getElementById("b"), more = document.getElementById("more");
+  if (typeof document === "undefined") return;
+  const b= document.getElementById("b"), more = document.getElementById("more");
   if (b?.hasAttribute("aria-expanded")) b.addEventListener("click", () => {
     more.hidden = !more.hidden;
     b.setAttribute("aria-expanded", String(!more.hidden));
