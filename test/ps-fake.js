@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const psLines = (args) => args.map((a, i) => `${String(11 + i).padStart(7)} ${a}`).join("\n");
+const psLines = (args) => args.map((a, i) => `${String(11 + i).padStart(7)} ${String(1).padStart(7)} ${a}`).join("\n");
 
 function fakePs(dir, name, args = [], { reads } = {}) {
   const file = path.join(dir, `ps-${name}`);

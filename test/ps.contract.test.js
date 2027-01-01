@@ -12,7 +12,7 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const readSuitesCounted = (psBin) => spawnSync("bash", ["-c", 'set -u; source "$0"; others', path.join(__dirname, "lane-readers.sh")],
   { encoding: "utf8", env: { ...process.env, VAULT_PS: psBin } });
-const LINE = /^ *(\d+) (.+)$/;
+const LINE = /^ *(\d+) +\d+ (.+)$/;
 // guess #629
 const SHOWN_POLLS = 100;
 // guess #629
@@ -26,7 +26,7 @@ test("a real ps line for a suite and for a script that is none has the fake's sh
       return { file, args: `python3 ${file}`, counted: `${n}\n`, kid: spawn("python3", [file], { stdio: "ignore" }) };
     });
     t.after(() => held.forEach(({ kid }) => kid.kill()));
-    const readRealLine = ({ kid }) => spawnSync("ps", ["-o", "pid=,args=", "-p", String(kid.pid)], { encoding: "utf8" }).stdout.replace(/\n$/, "");
+    const readRealLine = ({ kid }) => spawnSync("ps", ["-o", "pid=,ppid=,args=", "-p", String(kid.pid)], { encoding: "utf8" }).stdout.replace(/\n$/, "");
     const shown = () => held.every((h) => readRealLine(h).match(LINE)?.[2] === h.args);
     for (let i = 0; i < SHOWN_POLLS && !shown(); i++) await new Promise((r) => setTimeout(r, SHOWN_POLL_MS));
     assert.ok(shown(), "the held processes never showed their args to ps");
@@ -34,7 +34,7 @@ test("a real ps line for a suite and for a script that is none has the fake's sh
       assert.equal(readRealLine(h).match(LINE)[1], String(h.kid.pid));
       assert.equal(psLines([h.args]).match(LINE)[2], h.args);
       const realPs = realPsMatching(dir, `real-${i}`, h.file);
-      const lines = spawnSync(realPs, ["-eo", "pid=,args="], { encoding: "utf8" }).stdout.split("\n");
+      const lines = spawnSync(realPs, ["-eo", "pid=,ppid=,args="], { encoding: "utf8" }).stdout.split("\n");
       assert.equal(lines.filter((l) => l.match(LINE)?.[2] === h.args).length, 1, `${h.args} in the filtered real ps`);
       for (const psBin of [realPs, fakePs(dir, `fake-${i}`, [h.args])]) {
         const r = readSuitesCounted(psBin);

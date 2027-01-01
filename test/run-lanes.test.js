@@ -197,6 +197,25 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     await lanes(3, { env: { VAULT_PS: busy }, peak: 3 });
   });
 
+  test("a suite is counted once with its workers, and none of this run's own is counted", () => {
+    const fake = path.join(dir, "ps-tree");
+    fs.writeFileSync(fake, `#!/bin/sh
+cat <<EOF
+  11     1 python3 test/check-state.test.py
+  12    11 python3 /r/test/check-state.test.py
+  13    11 sh -c held
+  14    13 python3 /r/test/check-state.test.py
+  21     1 node --test
+  31 $RUN python3 test/check-style.test.py
+  32    31 python3 /r/test/check-style.test.py
+EOF
+`, { mode: 0o755 });
+    const got = spawnSync("bash", ["-c", 'set -u; export RUN=$$; source "$0"; others', path.join(__dirname, "lane-readers.sh")],
+      { encoding: "utf8", env: { ...process.env, VAULT_PS: fake } });
+    assert.equal(got.status, 0, got.stderr);
+    assert.equal(got.stdout, "2\n");
+  });
+
   test("this run's own suites are counted once, not again as the machine's", async () => {
     const psFor = (d) => realPsMatching(d, "own", `${FAKE} ${d} `);
     await lanes(3, { psFor, peak: 3 });
