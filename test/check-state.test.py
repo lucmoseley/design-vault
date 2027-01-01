@@ -950,7 +950,7 @@ OWN_RECORDS = (
     "vault.expanded-state",
 )
 LIVE_RECORDS = ("vault.inverse-surface", "vault.status-no-focus")
-OWN_CAP_MS = 1500  # guess, #1067
+OWN_CAP_MS = 1000  # guess, #1051
 
 
 class OwnChangesRun(unittest.TestCase):
