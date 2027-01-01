@@ -782,6 +782,7 @@ def key_image(viewport, n):
 
 
 def map_opened(page, opened, paths):
+    conditions.settle(page)
     return page.evaluate(MAP_JS, [paths, opened])
 
 

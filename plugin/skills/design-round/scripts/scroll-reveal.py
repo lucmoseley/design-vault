@@ -501,7 +501,6 @@ def _read_each_through(walk, page, read):
     late = []
 
     def scrolled(page, *opened):
-        conditions.settle(page)
         late.extend(u for u in through(page).unread if u not in late)
         return read(page, *opened)
 
@@ -524,7 +523,13 @@ def read_each_opened(page, read):
 
 
 def read_each_scoped(page, read):
-    readings, unopened, late = _read_each_through(details.read_each_scoped, page, read)
+    def settled(page):
+        conditions.settle(page)
+        return read(page)
+
+    readings, unopened, late = _read_each_through(
+        details.read_each_scoped, page, settled
+    )
     return readings, unopened + _reasons(late)
 
 
