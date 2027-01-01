@@ -622,18 +622,22 @@ class Flicker(unittest.TestCase):
                         set(range(len(dots))),
                     )
 
-    def test_a_film_whose_frames_arrive_out_of_order_is_read_in_time_order_955(self):
-        page = unittest.mock.Mock(viewport_size={"width": 8, "height": 8})
-        film = flow._Film(page, 2)
-        _, got = page.context.new_cdp_session.return_value.on.call_args.args
-        for at, grey in ((10.02, 60), (10.0, 0), (10.06, 180), (10.04, 120)):
-            png = io.BytesIO()
-            Image.new("RGB", (8, 8), (grey,) * 3).save(png, "PNG")
-            data = base64.b64encode(png.getvalue()).decode()
-            got({"metadata": {"timestamp": at}, "data": data, "sessionId": 1})
-        rgb, times = film.read()
-        self.assertEqual([round(t, 2) for t in times], [0, 0.02, 0.04, 0.06])
-        self.assertEqual([round(g * 255) for g in rgb[:, 0, 0, 0]], [0, 60, 120, 180])
+    def test_a_picture_is_read_once_per_change_and_keeps_its_time_1096_paired_with_test_a_small_change_is_no_transition(
+        self,
+    ):
+        def png(grey):
+            out = io.BytesIO()
+            Image.new("RGB", (8, 8), (grey,) * 3).save(out, "PNG")
+            return base64.b64encode(out.getvalue()).decode()
+
+        rgb, times = records.read_pictures(
+            [None, png(60), None, png(60), png(180)],
+            {"width": 8, "height": 8},
+            4,
+            flow.stepped.FRAME_MS,
+        )
+        self.assertEqual([round(t * 60) for t in times], [1, 4])
+        self.assertEqual([round(g * 255) for g in rgb[:, 0, 0, 0]], [60, 180])
 
 
 def table_of(where, *checks):
@@ -1614,9 +1618,10 @@ def screens(n):
 
 
 STROBE_HALF_MS = 50  # guess, #1031
-BLOCK_MS = 700  # guess, #1031
-BLOCK_PAUSE_MS = 20  # guess, #1031
 LEAVE_MS = 1000  # guess, #1031
+HANG_AFTER_MS = 1000  # guess, #1096
+HUNG_FETCH_S = 1  # guess, #1096
+HUNG_PROBE_S = 3  # guess, #1096
 
 
 def strobing(where):
@@ -1627,13 +1632,34 @@ def strobing(where):
     )
 
 
-def blocking_from_screen(n):
+def hanging_from_screen(n):
     return (
-        "<script>const busy = () => {"
-        f" if (scrollY >= {n - 1} * innerHeight) {{ const end = performance.now() + {BLOCK_MS};"
-        " while (performance.now() < end) {} }"
-        f" setTimeout(busy, {BLOCK_PAUSE_MS}) }}; setTimeout(busy, {BLOCK_PAUSE_MS})</script>"
+        "<script>setTimeout(() => {"
+        f" if (scrollY >= {n - 1} * innerHeight) while (true) {{}} }}, {HANG_AFTER_MS})</script>"
     )
+
+
+EVERY_FRAME = (
+    "<div id=s style='width:100vw;height:100vh'></div>"
+    "<script>let on = 0; const turn = () => {"
+    " document.getElementById('s').style.background = (on ^= 1) ? 'black' : 'white';"
+    " requestAnimationFrame(turn) }; turn()</script>"
+)
+
+
+def two_frame_gif():
+    frames = [Image.new("RGB", (200, 200), c) for c in ("black", "white")]
+    out = io.BytesIO()
+    frames[0].save(
+        out,
+        "GIF",
+        save_all=True,
+        append_images=frames[1:],
+        duration=STROBE_HALF_MS,
+        loop=0,
+    )
+    data = base64.b64encode(out.getvalue()).decode()
+    return f"<img src='data:image/gif;base64,{data}' style='width:100vw;height:100vh'>"
 
 
 class Rest(unittest.TestCase):
@@ -1736,14 +1762,11 @@ class SweptAnswers(unittest.TestCase):
         self.assertIs(flow.SWEPT[-1], flow.loop_end_load)
 
 
-class Filmed(unittest.TestCase):
-    def test_a_filmed_record_is_kept_from_the_ones_run_side_by_side_901(self):
-        checks = [flow.motion_base_load, flow.flash_check, flow.drag_check]
-        self.assertEqual(
-            flow.apart(checks),
-            ([flow.flash_check], [flow.motion_base_load, flow.drag_check]),
-        )
+def stepping_browser():
+    return flow.runner.chromium(flow.stepped.ARGS)
 
+
+class Filmed(unittest.TestCase):
     def filmed(self, browser, html):
         at = types.SimpleNamespace(
             url=f"data:text/html,{html}", timeout=flow.runner.LOAD_TIMEOUT_MS
@@ -1764,7 +1787,7 @@ class Filmed(unittest.TestCase):
         self,
     ):
         late = f"<script>setTimeout(() => {{ document.body.style.background = 'silver' }}, {LATE_PAINT_MS})</script>"
-        with flow.runner.chromium() as browser:
+        with stepping_browser() as browser:
             for paint in ("", late, screens(8)):
                 with self.subTest(paint=paint):
                     self.assertEqual(
@@ -1775,51 +1798,123 @@ class Filmed(unittest.TestCase):
         self,
     ):
         leave = f"<script>setTimeout(() => location.replace('about:blank'), {LEAVE_MS})</script>"
-        with flow.runner.chromium() as browser:
+        with stepping_browser() as browser:
             got = self.filmed(browser, f"<p>still</p>{leave}")
         self.assertIn("screen 1 left its page", got["flash"].unmet)
-
-    def test_the_unblocked_stretch_of_a_film_ends_at_a_gap_1031_paired_with_a_page_blocked_through_its_film(
-        self,
-    ):
-        ticks = [0, 400, 800, 1600, 2000, 2400, 2800]
-        self.assertEqual(records.unblocked_ms(ticks, 2000, 500), 800)
 
     def test_a_screen_that_gave_no_frame_is_not_judged_922_paired_with_a_page_with_no_flashing_passes(
         self,
     ):
         unfilmed = unittest.mock.patch.object(
-            flow._Film, "read", lambda film: (np.zeros((0,)), [])
+            flow.stepped.Stepped, "picture", lambda player: player.frame()
         )
-        with flow.runner.chromium() as browser, unfilmed:
+        with stepping_browser() as browser, unfilmed:
             self.assertEqual(set(self.still_answers(browser).values()), {"not judged"})
 
     def test_a_page_flashing_only_on_its_eighth_screen_fails_1031_paired_with_a_page_with_no_flashing_passes(
         self,
     ):
-        with flow.runner.chromium() as browser:
+        with stepping_browser() as browser:
             got = self.filmed(browser, screens(8) + strobing("top:700vh"))
         self.assertEqual(self.answered(got)["vault.flash-limit"], "fail")
         self.assertIn("(screen 8)", got["flash"].faults[0]["detail"])
 
-    def test_a_page_blocked_through_its_film_is_not_judged_1031_paired_with_a_page_with_no_flashing_passes(
+    def test_a_page_that_hangs_during_its_film_is_named_and_a_fault_before_it_still_fails_1096_paired_with_a_page_with_no_flashing_passes(
         self,
     ):
-        with flow.runner.chromium() as browser:
-            got = self.filmed(browser, strobing("top:0") + blocking_from_screen(1))
-        self.assertNotIn("pass", self.answered(got).values())
-        self.assertIn("screen 1 was blocked", got["flash"].unmet)
-        self.assertIn("screen 1 was blocked", got["flicker"].unmet)
-
-    def test_a_fault_on_one_screen_outweighs_a_blocked_film_on_another_1031_paired_with_a_page_blocked_through_its_film(
-        self,
-    ):
-        with flow.runner.chromium() as browser:
+        err = io.StringIO()
+        sooner = unittest.mock.patch.multiple(
+            flow.stepped, FETCH_WAIT_S=HUNG_FETCH_S, PROBE_S=HUNG_PROBE_S
+        )
+        with sooner, stepping_browser() as browser, contextlib.redirect_stderr(err):
             got = self.filmed(
-                browser, screens(2) + strobing("top:0") + blocking_from_screen(2)
+                browser, screens(3) + strobing("top:0") + hanging_from_screen(2)
             )
+        self.assertIn(
+            "fail-open: only the pictures taken before a hung frame", err.getvalue()
+        )
         self.assertEqual(self.answered(got)["vault.flash-limit"], "fail")
-        self.assertIn("screen 2 was blocked", got["flash"].unmet)
+        self.assertIn("screen 2 hung during its film", got["flash"].unmet)
+        self.assertIn("screen 2 hung during its film", got["flicker"].unmet)
+        self.assertIn("no screen after 2 was filmed", got["flash"].unmet)
+
+    def test_a_flash_before_a_hung_frame_of_the_same_screen_fails_1096_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        sooner = unittest.mock.patch.multiple(
+            flow.stepped, FETCH_WAIT_S=HUNG_FETCH_S, PROBE_S=HUNG_PROBE_S
+        )
+        err = io.StringIO()
+        with sooner, stepping_browser() as browser, contextlib.redirect_stderr(err):
+            got = self.filmed(browser, strobing("top:0") + hanging_from_screen(1))
+        self.assertEqual(set(self.answered(got).values()), {"fail"}, got["flash"].unmet)
+        self.assertIn("only what came before was judged", got["flash"].unmet)
+
+    def test_a_page_that_hangs_while_loading_frame_by_frame_is_not_judged_1096_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        waiting = (
+            "<script>const from = performance.now();"
+            " while (performance.now() - from < 100) {}</script>"
+        )
+        sooner = unittest.mock.patch.multiple(
+            flow.stepped, FETCH_WAIT_S=HUNG_FETCH_S, PROBE_S=HUNG_PROBE_S
+        )
+        err = io.StringIO()
+        with sooner, stepping_browser() as browser, contextlib.redirect_stderr(err):
+            got = self.filmed(browser, f"<p>still</p>{waiting}")
+        self.assertEqual(set(self.answered(got).values()), {"not judged"})
+        self.assertIn("hung while loading frame by frame", got["flash"].unmet)
+
+    def test_every_frame_of_the_film_is_counted_1096_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        with stepping_browser() as browser:
+            got = self.filmed(browser, EVERY_FRAME)
+        self.assertIn("up to 60 transitions", got["flicker"].faults[0]["detail"])
+
+    def test_an_animated_gif_is_filmed_at_its_own_rate_1096_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        with stepping_browser() as browser:
+            got = self.filmed(browser, two_frame_gif())
+        self.assertRegex(got["flicker"].faults[0]["detail"], "up to 2[01] transitions")
+
+    def test_a_screen_beside_a_playing_video_is_not_judged_1096_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        canvas = (
+            "<p>still</p><script>const c = document.createElement('canvas');"
+            "const v = document.createElement('video'); v.muted = true;"
+            "v.srcObject = c.captureStream(); c.getContext('2d').fillRect(0, 0, 9, 9);"
+            "SHOW</script>"
+        )
+        pages = {
+            "autoplaying": "<video autoplay muted src='none.webm'></video>",
+            "played off the page": canvas.replace("SHOW", "v.play()"),
+            "in a closed shadow root": canvas.replace(
+                "SHOW",
+                "const h = document.body.appendChild(document.createElement('div'));"
+                "h.attachShadow({ mode: 'closed' }).append(v); v.play()",
+            ),
+            "in a declarative shadow root": "<div><template shadowrootmode=open>"
+            "<video autoplay muted></video></template></div>",
+        }
+        with stepping_browser() as browser:
+            for name, page in pages.items():
+                with self.subTest(name):
+                    got = self.filmed(browser, page)
+                    self.assertEqual(set(self.answered(got).values()), {"not judged"})
+                    self.assertIn("playing video", got["flash"].unmet)
+            lazy = "<iframe loading=lazy src='https://unloaded.invalid/'></iframe>"
+            for name, still in (
+                ("an unplayed video", "<video></video>"),
+                ("an unloaded lazy frame", screens(30) + lazy),
+            ):
+                with self.subTest(name):
+                    self.assertEqual(
+                        set(self.still_answers(browser, still).values()), {"pass"}
+                    )
 
 
 if __name__ == "__main__":
