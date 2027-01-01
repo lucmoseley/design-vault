@@ -704,6 +704,11 @@ FACES_JS = r"""
 READ_JS = (
     r"""
 ({ icon, banner }) => {
+"""
+    + probe.reveal.DRAWN_JS
+    + probe.FLOW_OF_JS
+    + probe.DRAWN_TEXT_JS
+    + r"""
   const drawn = (el) => el.getClientRects().length > 0
     && getComputedStyle(el).visibility !== "hidden";
   const where = (el) => {
@@ -728,7 +733,9 @@ READ_JS = (
   }
   const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TITLE"]);
   const NUMBERS = 'td, th, output, [aria-live]:not([aria-live="off"]), [role="status"], [role="timer"], [role="log"], [role="marquee"]';
-  const letters = (el) => ((el.innerText ?? el.textContent).match(/\p{L}/gu) ?? []).length;
+  const placed = placedTest();
+  const drawnText = drawnTextTest((el) => el.checkVisibility({ visibilityProperty: true }) && placed(el));
+  const letters = (el) => (drawnText(el).match(/\p{L}/gu) ?? []).length;
   const texts = [];
   for (const el of [document.body, ...document.body.querySelectorAll("*")]) {
     if (SKIP.has(el.tagName)) continue;

@@ -885,6 +885,25 @@ class RecordsOnAPage(OnAPage):
             }
         self.assertEqual(set(self.missed("vault.side-accent", body)[1]), accents)
 
+    def test_a_border_is_judged_at_the_width_the_page_writes_1101(self):
+        cell = '<div id="a" style="border-left: {}">A</div>'
+        for css, border, want in (
+            ("", "1.5px solid #1d4ed8", ["div#a"]),
+            ("html { zoom: .9 }", "1px solid #d4d4d4", []),
+        ):
+            with self.subTest(border):
+                got = self.missed("vault.side-accent", cell.format(border), css=css)
+                self.assertEqual(got[1], want)
+        rule = '<p>a</p><hr style="border: 0; border-top: {} solid #d4d4d4"><p>b</p>'
+        for css, width, answer in (
+            ("", "2.5px", "fail"),
+            ("html { zoom: .9 }", "1px", "pass"),
+            ("", "thin", "pass"),
+        ):
+            with self.subTest(width):
+                got = self.finding("vault.border-width", rule.format(width), css=css)
+                self.assertEqual(got["answer"], answer, got)
+
     def edgeless(self, header, inputs, css=""):
         body = "".join(
             f'<input id="{name}" type="{kind}" aria-label="A" style="{look}">'

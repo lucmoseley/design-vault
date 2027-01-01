@@ -44,6 +44,11 @@ READS, one value per element:
                        custom property was given or by its fallback, units as
                        written; not judged where @property gives a type such
                        as <length>, which keeps only the computed value
+  written:<property>   a border-<side>-width as the page writes it, in px: the
+                       resolved: text's width, thin, medium and thick as 1, 3
+                       and 5px, a logical property's where the side's own is
+                       unset; where there is none, or it is over
+                       1px from the computed width, the computed width
   attr:<name>          an attribute, absent where unset; a number where it is one
   xheight              the font's x-height over its size, by the ex unit
   face:<descriptor>    with fonts: a FontFace descriptor by its CSS name,
@@ -54,7 +59,7 @@ READS, one value per element:
                        finds holds an image and no letter, else 0, and 0
                        where it finds none
   text, tag, lang      the element's text, its tag name, the nearest lang
-  letters              how many letters its text holds, in any script
+  letters              how many letters its drawn text holds, in any script
   drawn-text           the text of it that is drawn: none of what a hidden,
                        clipped-away or closed element holds, nothing set at no
                        size or, in left-to-right text, off the page's left, and no character that
@@ -332,6 +337,7 @@ NAMED_READS = (
     "style",
     "authored",
     "resolved",
+    "written",
     "attr",
     "face",
     "decl",
@@ -344,7 +350,25 @@ NAMED_READS = (
     "in-part",
     "footer-ground",
 )
-CASCADE_READS = ("authored", "resolved")
+CASCADE_READS = ("authored", "resolved", "written")
+LOGICAL_SIDES = {
+    "border-top-width": ("border-block-start-width",),
+    "border-right-width": ("border-inline-end-width", "border-inline-start-width"),
+    "border-bottom-width": ("border-block-end-width",),
+    "border-left-width": ("border-inline-start-width", "border-inline-end-width"),
+}
+WIDTH_KEYWORDS = {"thin": 1, "medium": 3, "thick": 5}
+# CSS Values 4's absolute lengths in px: https://www.w3.org/TR/css-values-4/#absolute-lengths
+ABSOLUTE_PX = {
+    "px": 1,
+    "pt": 4 / 3,
+    "pc": 16,
+    "in": 96,
+    "cm": 96 / 2.54,
+    "mm": 96 / 25.4,
+    "q": 96 / 101.6,
+}
+WIDTH_TOKEN = re.compile(r"(\d+\.?\d*|\.\d+)(px|pt|pc|in|cm|mm|q|em|rem)", re.I)
 KEYWORD_READS = (
     "count",
     "xheight",
@@ -430,7 +454,8 @@ NAMES_OF = {
     "underline": ("drawn", "weight", "offset", "line", "contrast"),
 }
 TEXT_READS = (
-    *CASCADE_READS,
+    "authored",
+    "resolved",
     "selection-set",
     "face",
     "text",
@@ -670,6 +695,8 @@ def _simple(text):
             raise TableError(f"pixels:{name} wants a number, e.g. 0.05") from None
     elif kind not in NAMED_READS or not name:
         raise TableError(f"READS wants {READ_FORMS}")
+    if kind == "written" and name not in LOGICAL_SIDES:
+        raise TableError(f"written: reads {', '.join(LOGICAL_SIDES)}")
     if name not in NAMES_OF.get(kind, (name,)):
         raise TableError(f"{kind}: reads {', '.join(NAMES_OF[kind])}")
     if kind == "face" and name not in FACE_DESCRIPTORS:
@@ -805,12 +832,48 @@ const flowOf = (el, cs) => {
 };
 """
 
+DRAWN_TEXT_JS = r"""
+const drawnTextTest = (drawn) => {
+  const texts = new Map();
+  const onPage = (node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    const reachable = r.right + scrollX > 0 || getComputedStyle(node.parentElement).direction === 'rtl';
+    return r.width > 0 && r.height > 0 && reachable;
+  };
+  return (el) => {
+    if (texts.has(el)) return texts.get(el);
+    let out = '';
+    const walk = (parent) => {
+      let box = parent;
+      while (box !== el && getComputedStyle(box).display === 'contents') box = box.parentElement;
+      const shown = drawn(box);
+      const shut = parent.localName === 'details' && !parent.open;
+      for (const node of parent.childNodes) {
+        if (shut && node.localName !== 'summary') continue;
+        if (node.nodeType === Node.TEXT_NODE && shown && (!/\S/.test(node.data) || onPage(node))) out += node.data;
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        const apart = flowOf(node, getComputedStyle(node)) !== 'inline';
+        if (apart) out += ' ';
+        walk(node);
+        if (apart) out += ' ';
+      }
+    };
+    walk(el);
+    texts.set(el, out.replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\s+/g, ' ').trim());
+    return texts.get(el);
+  };
+};
+"""
+
 ROWS_JS = (
     page_reading.LABEL_JS
     + reveal.DRAWN_JS
     + reveal.UNREAD_OF_JS
     + RGBA_JS
     + FLOW_OF_JS
+    + DRAWN_TEXT_JS
     + page_reading.LUM_JS
     + r"""
 const keptOf = (els, { all, exposed }, drawn = drawnTest()) =>
@@ -1500,36 +1563,8 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
     if (below < 0.5) return { value: above < 0.5 ? 0 : 100 };
     return { value: Math.round((above / below) * 1000) / 1000 };
   };
-  const texts = new Map(), tallies = new Map();
-  const onPage = (node) => {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const r = range.getBoundingClientRect();
-    const reachable = r.right + scrollX > 0 || getComputedStyle(node.parentElement).direction === 'rtl';
-    return r.width > 0 && r.height > 0 && reachable;
-  };
-  const drawnText = (el) => {
-    if (texts.has(el)) return texts.get(el);
-    let out = '';
-    const walk = (parent) => {
-      let box = parent;
-      while (box !== el && getComputedStyle(box).display === 'contents') box = box.parentElement;
-      const shown = drawn(box);
-      const shut = parent.localName === 'details' && !parent.open;
-      for (const node of parent.childNodes) {
-        if (shut && node.localName !== 'summary') continue;
-        if (node.nodeType === Node.TEXT_NODE && shown && (!/\S/.test(node.data) || onPage(node))) out += node.data;
-        if (node.nodeType !== Node.ELEMENT_NODE) continue;
-        const apart = flowOf(node, getComputedStyle(node)) !== 'inline';
-        if (apart) out += ' ';
-        walk(node);
-        if (apart) out += ' ';
-      }
-    };
-    walk(el);
-    texts.set(el, out.replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\s+/g, ' ').trim());
-    return texts.get(el);
-  };
+  const tallies = new Map();
+  const drawnText = drawnTextTest(drawn);
   const plainAlign = (value) => value.replace(/^-webkit-(?=(left|right|center)$)/, '');
   const sidesOf = (direction) => (direction === 'rtl' ? ['right', 'left'] : ['left', 'right']);
   const tableSides = (el, cs) => {
@@ -1595,6 +1630,10 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
         }).join(' / ');
         return { value, rgba: read.lens ? rgba(value) : null };
       }
+      case 'written': return {
+        value: tcs.getPropertyValue(read.name),
+        across: tcs.writingMode === 'horizontal-tb', ltr: tcs.direction === 'ltr',
+      };
       case 'attr': return { value: target.getAttribute(read.name) };
       case 'xheight': return { value: xheight(tcs) };
       case 'text': return { value: (target.innerText ?? target.textContent ?? '').replace(/\s+/g, ' ').trim() };
@@ -1602,7 +1641,7 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
       case 'text-edge': return { value: textEdge(target, tcs) };
       case 'text-side': return { value: textSide(target, tcs) };
       case 'column-share': return { value: columnShare(target, read.name) };
-      case 'letters': return { value: ((target.innerText ?? target.textContent ?? '').match(/\p{L}/gu) ?? []).length };
+      case 'letters': return { value: (drawnText(target).match(/\p{L}/gu) ?? []).length };
       case 'tag': return { value: target.tagName.toLowerCase() };
       case 'lang': return { value: target.closest('[lang]')?.getAttribute('lang') ?? null };
       case 'lines': return { value: lines().lines };
@@ -1849,6 +1888,27 @@ SHEET_RULES_JS = r"""
       return { rules: made.cssRules, base: sheet.href, importsDropped: /@import/i.test(text) };
     } catch { return null; }
   };
+  const entered = new Set();
+  const walkSheet = (sheet, under, take) => {
+    if (sheet.href && entered.has(sheet.href)) return;
+    const got = rulesOf(sheet);
+    const inside = take.sheet(sheet, got, under);
+    if (inside === null) return;
+    const walk = (rules, around) => {
+      for (const rule of rules) {
+        const here = take.rule(rule, around);
+        if (rule instanceof CSSImportRule) {
+          const imported = got.base
+            ? { href: URL.parse(rule.href, got.base)?.href ?? rule.href, media: rule.media, disabled: false }
+            : rule.styleSheet;
+          if (imported) walkSheet(imported, here, take);
+        } else if (rule.cssRules) walk(rule.cssRules, here);
+      }
+    };
+    entered.add(sheet.href);
+    walk(got.rules, inside);
+    entered.delete(sheet.href);
+  };
 """
 
 SHEET_JS = (
@@ -1866,8 +1926,13 @@ SHEET_JS = (
     const IMAGE = 'img, picture, video, canvas, svg';
     return found.length && found.every((el) => (el.matches(IMAGE) || el.querySelector(IMAGE)) && !/\p{L}/u.test(el.textContent)) ? 1 : 0;
   };
-  const walk = (rules, conditions) => {
-    for (const rule of rules) {
+  const take = {
+    sheet: (sheet, got, under) => {
+      if (!got) { unread.push(sheet.href); return null; }
+      if (got.importsDropped) unread.push(`an @import of ${sheet.href}`);
+      return sheet.media.mediaText ? [...under, sheet.media.mediaText] : under;
+    },
+    rule: (rule, conditions) => {
       const here = rule.conditionText ? [...conditions, rule.conditionText] : conditions;
       if (rule.style && (rule.selectorText || rule.constructor.name === 'CSSFontFaceRule')) {
         const subject = rule.selectorText ?? `@font-face ${rule.style.getPropertyValue('font-family')}`;
@@ -1883,14 +1948,10 @@ SHEET_JS = (
           fontSize: 0, rootSize: 0,
         });
       }
-      if (rule.cssRules) walk(rule.cssRules, here);
-    }
+      return here;
+    },
   };
-  for (const sheet of document.styleSheets) {
-    const got = rulesOf(sheet);
-    if (got) walk(got.rules, sheet.media.mediaText ? [sheet.media.mediaText] : []);
-    else unread.push(sheet.href);
-  }
+  for (const sheet of document.styleSheets) walkSheet(sheet, [], take);
   if (wanted.length) return { wanted };
   return { rows: JSON.stringify(out), unread };
 }
@@ -1938,8 +1999,8 @@ CASCADE_JS = (
   for (const n of names) trial.setProperty(n, 'inherit');
   const longhands = new Set([...names, ...trial]);
   const setsAny = (style) => [...style].some((n) => longhands.has(n));
-  const walk = (rules, under, base) => {
-    for (const rule of rules) {
+  const take = {
+    rule: (rule, under) => {
       if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
       if (rule instanceof CSSStyleRule) {
         if (rule.cssRules?.length) unsure = true;
@@ -1956,27 +2017,20 @@ CASCADE_JS = (
       const within = rule.media?.mediaText ? [...under, { media: rule.media.mediaText }]
         : query !== null ? [...under, { query }] : under;
       if (rule.media?.mediaText) media.add(rule.media.mediaText);
-      if (base && rule instanceof CSSImportRule) sheet({ href: URL.parse(rule.href, base)?.href, media: rule.media, disabled: false }, within);
-      else if (rule.styleSheet) sheet(rule.styleSheet, within);
-      if (rule.cssRules) walk(rule.cssRules, within, base);
-    }
-  };
-  const importing = new Set();
-  const sheet = (s, under = []) => {
-    if (importing.has(s.href)) return;
-    const got = rulesOf(s);
-    if (!got || got.importsDropped) { keyless = unsure = true; return; }
-    const { rules, base } = got;
-    const css = [...rules].map((r) => r.cssText);
-    for (const t of css) for (const m of t.matchAll(/\[\s*(?:[-\w*]*\|)?([^\s~|^$*=\]]+)/g)) named.add(m[1].replaceAll('\\', '').toLowerCase());
-    text.push(String(s.disabled), s.media.mediaText, ...css);
-    if (s.media.mediaText) media.add(s.media.mediaText);
-    if (base) importing.add(base);
-    walk(rules, s.media.mediaText ? [...under, { media: s.media.mediaText }] : under, base);
-    importing.delete(base);
+      return within;
+    },
+    sheet: (s, got, under) => {
+      if (!got || got.importsDropped) { keyless = unsure = true; return null; }
+      const css = [...got.rules].map((r) => r.cssText);
+      for (const t of css) for (const m of t.matchAll(/\[\s*(?:[-\w*]*\|)?([^\s~|^$*=\]]+)/g)) named.add(m[1].replaceAll('\\', '').toLowerCase());
+      text.push(String(s.disabled), s.media.mediaText, ...css);
+      if (!s.media.mediaText) return under;
+      media.add(s.media.mediaText);
+      return [...under, { media: s.media.mediaText }];
+    },
   };
   const roots = [document, ...[...order.keys()].filter((el) => el.shadowRoot).map((el) => el.shadowRoot)];
-  for (const root of roots) for (const s of [...root.styleSheets, ...(root.adoptedStyleSheets ?? [])]) sheet(s);
+  for (const root of roots) for (const s of [...root.styleSheets, ...(root.adoptedStyleSheets ?? [])]) walkSheet(s, [], take);
   if (wanted.length) return { wanted };
   const selected = new Set();
   for (const selector of selectors) {
@@ -2339,7 +2393,9 @@ def _read_elements(page, wanted, parts):
     if not cascaded:
         got = read()
         return _keyed(got, got["cells"], wanted), True
-    names = list(dict.fromkeys(s[1] for s in cascaded))
+    names = [s[1] for s in cascaded]
+    names += [n for s in cascaded if s[0] == "written" for n in LOGICAL_SIDES[s[1]]]
+    names = list(dict.fromkeys(names))
     try:
         got = _with_sheets(
             page, lambda texts: read(stash=STASH, names=names, texts=texts)
@@ -2348,7 +2404,12 @@ def _read_elements(page, wanted, parts):
         authored, settled = _authored(page, names, got["cascade"])
         for spec in cascaded:
             texts = [values[spec[1]] for values in authored]
-            cells = _resolved(page, texts) if spec[0] == "resolved" else _texts(texts)
+            if spec[0] == "written":
+                cells = _written(page, spec, rows, authored)
+            elif spec[0] == "resolved":
+                cells = _resolved(page, texts)
+            else:
+                cells = _texts(texts)
             for row, cell in zip(rows, cells, strict=True):
                 row["by"][spec] = cell
         return rows, settled
@@ -2536,6 +2597,43 @@ def _resolved(page, texts):
     if not any("var(" in text.lower() for text in texts):
         return _texts(texts)
     return page.evaluate(RESOLVE_JS, {"stash": STASH, "texts": texts})
+
+
+def _written(page, spec, rows, authored):
+    computed = [row["by"][spec] for row in rows]
+    texts = []
+    for values, got in zip(authored, computed, strict=True):
+        logical = LOGICAL_SIDES[spec[1]][0 if got["ltr"] else -1]
+        texts.append(values[spec[1]] or (values[logical] if got["across"] else ""))
+    return _texts(
+        [
+            _written_width(cell["value"], got["value"], row)
+            for cell, got, row in zip(
+                _resolved(page, texts), computed, rows, strict=True
+            )
+        ]
+    )
+
+
+def _written_width(text, computed, row):
+    drawn = float(computed.removesuffix("px"))
+    width = next(_widths(text, row), None)
+    # guess, #1101: snapping and zoom move a drawn width by 1px at most
+    if width is None or not drawn or abs(width - drawn) > 1:
+        return computed
+    return f"{round(width, PLACES):g}px"
+
+
+def _widths(text, row):
+    for token in re.sub(r"calc\(([^()\s]+)\)", r"\1", text.lower()).split():
+        if token in WIDTH_KEYWORDS:
+            yield WIDTH_KEYWORDS[token]
+        elif m := WIDTH_TOKEN.fullmatch(token):
+            n, unit = float(m[1]), m[2]
+            if unit in ("em", "rem"):
+                yield n * row["fontSize" if unit == "em" else "rootSize"]
+            else:
+                yield n * ABSOLUTE_PX[unit]
 
 
 def _winning(matched, name):

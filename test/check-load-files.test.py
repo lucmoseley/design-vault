@@ -461,7 +461,7 @@ class WebPages(unittest.TestCase):
             ['"zero" is switched on, and the face has no zero'],
         )
 
-    def test_an_uneven_face_misses_on_a_value_and_not_in_a_sentence_891(self):
+    def test_an_uneven_face_misses_on_a_value_and_not_in_a_sentence_891_1101(self):
         sentence = "After food testing 41 marks the interval session of the week"
         got = self.judged(
             "<style>@font-face { font-family: Uneven; src: url(/late.ttf) }"
@@ -473,13 +473,15 @@ class WebPages(unittest.TestCase):
             <td id="twelve">7 (abcdef-ghijkl)</td>
             <td id="thirteen">7 (abcdef-ghijklm)</td>
             <td id="squared">85 m² with balcony</td>
-            <td id="japanese">朝食は7時から10時まで食堂で出します</td></tr></table>
+            <td id="japanese">朝食は7時から10時まで食堂で出します</td>
+            <td id="labelled"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Price per night: </span>£12.50</td>
+            <td id="unrevealed" style="opacity:0">{sentence}</td></tr></table>
             <p id="news" aria-live="polite">{sentence}</p>
             <p id="found" aria-live="polite">3 results</p>"""
         )["vault.figure-face"]
         self.assertEqual(
             {m["where"].rpartition("#")[2] for m in got["misses"]},
-            {"room", "wrapped-room", "twelve", "squared", "found"},
+            {"room", "wrapped-room", "twelve", "squared", "found", "labelled"},
         )
 
     def test_a_face_that_never_loads_is_named_and_its_text_not_judged(self):
