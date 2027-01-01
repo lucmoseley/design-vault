@@ -649,7 +649,7 @@ RECTS_JS = r"""
 """
 
 
-def _views(page, name, groups, shown):
+def scrolled_views(page, name, groups, shown):
     while view := page.evaluate(
         prelude.labelled_js(VIEW_JS), [name, groups, list(shown), SCROLL_SLACK]
     ):
@@ -659,7 +659,7 @@ def _views(page, name, groups, shown):
 
 def _rect_views(page, name, entries, read):  # #1063
     indexes = sorted({e["index"] for e in entries})
-    for (view,) in _views(page, name, [indexes], read):
+    for (view,) in scrolled_views(page, name, [indexes], read):
         seen = page.evaluate(prelude.labelled_js(RECTS_JS), [name, view["judge"]])
         seen = dict(zip(view["judge"], seen, strict=True))
         yield [{**e, **seen[e["index"]]} for e in entries if seen.get(e["index"])]
@@ -897,11 +897,7 @@ def _chart_faults(chart, shots, table, judge):
 
 def _thin_notes(page, table, texts):
     got, shots = texts
-    placed = [
-        (t, view["phased"] or [(None, still)])
-        for view, still in [(got, shots), *got["aside"]]
-        for t in view["texts"]
-    ]
+    placed = maths.phased_texts(got, got["phased"] or [(None, shots)])
     readable = [t for t, _ in placed if not t["logotype"] and not t["why"]]
     if not readable:
         return []
@@ -911,12 +907,11 @@ def _thin_notes(page, table, texts):
             stems[s["family"], s["size"], s["weight"], s["style"], s["stretch"]] = s[
                 "stem"
             ]
-    settings = page.evaluate(prelude.labelled_js(SETTINGS_JS))
     notes = []
-    for (text, phased), setting in zip(placed, settings, strict=True):
+    for text, phased in placed:
         if text["logotype"] or text["why"]:
             continue
-        stem = stems.get(tuple(setting))
+        stem = stems.get(text["setting"])
         thin = text["weight"] < table.thin_weight or (
             stem is not None and stem < table.thin_stem
         )
@@ -1283,7 +1278,7 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
     drawn = [c for c in charts if c["marks"]]
     seen, lost, painted = set(), {}, set()
     groups = [[m["index"] for m in c["marks"]] for c in drawn]
-    for view in _views(page, "__contrastMarks", groups, painted):
+    for view in scrolled_views(page, "__contrastMarks", groups, painted):
         shown = [
             (n, c if v["rect"] is None else {**c, "rect": v["rect"]}, set(v["judge"]))
             for n, (c, v) in enumerate(zip(drawn, view, strict=True))

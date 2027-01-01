@@ -463,12 +463,7 @@ def shown_marks(marks, normal):
 
 def text_accents(got, phased, table):
     found = {}
-    placed = [(t, phased) for t in got["texts"]] + [
-        (t, view["phased"] or [(None, still)])
-        for view, still in got["aside"]
-        for t in view["texts"]
-    ]
-    for text, phased_at in placed:
+    for text, phased_at in maths.phased_texts(got, phased):
         if text["logotype"]:
             continue
         *rgb, _ = text["color"]

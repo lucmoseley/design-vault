@@ -1250,8 +1250,15 @@ class ScrolledContrast(Browsed):  # #1083
         access = siblings.load(SCRIPTS, "check-access.py")
         page = cls.browser.new_page()
         page.goto(fixture_page("contrast-scrolled-text.html"))
-        got, shots = access.read_texts(page, [])
+        got, shots = access.read_texts(page, [".brand"])
         cls.out, _ = access.judge(got, shots, {}, TABLE)
+        phased = got["phased"] or [(None, shots)]
+        cls.accents = siblings.load(SCRIPTS, "access-schemes.py").text_accents(
+            got, phased, TABLE
+        )
+        cls.thin = contrasts._thin_notes(
+            page, contrasts.reading_table(TABLE), (got, shots)
+        )
         cls.scrolled = page.evaluate(
             "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft)"
         )
@@ -1263,22 +1270,48 @@ class ScrolledContrast(Browsed):  # #1083
     def test_faint_text_off_to_the_side_is_scrolled_in_and_faulted(self):
         self.assertEqual(
             self.named(self.out["vault.contrast"].faults),
-            ["div#noted::before", "p#back-faint", "p#far-faint"],
+            [
+                "div#noted::before",
+                "input#far-hint placeholder",
+                "p#back-faint",
+                "p#far-faint",
+                "p#mixed",
+            ],
+        )
+
+    def test_the_scheme_and_thin_face_readings_take_text_off_to_the_side(self):
+        self.assertIn("p#far-dark", {s.split(" > ")[-1] for s in self.accents})
+        self.assertEqual(
+            [n.split(", ")[0].split(" > ")[-1] for n in self.thin], ["p#far-thin"]
         )
 
     def test_a_control_edge_off_to_the_side_is_read(self):
         found = self.out["vault.control-edges"]
-        self.assertEqual(found.unmeasured, [])
-        self.assertEqual(self.named(found.faults), ["input#far-pale"])
+        self.assertEqual(
+            self.named(found.faults),
+            ["input#far-pale", "input#slide-pale", "input#snap-pale"],
+        )
 
-    def test_text_no_scroll_shows_is_reported(self):
+    def test_what_no_scroll_shows_is_reported(self):
         self.assertEqual(
             [w.split(" > ")[-1] for w in self.out["vault.contrast"].unmeasured],
-            [f"p#stuck {contrasts.UNREACHED}"],
+            [
+                f"p#stuck {contrasts.UNREACHED}",
+                f"div.tagged::before {contrasts.UNREACHED}",
+            ],
+        )
+        self.assertEqual(
+            [w.split(" > ")[-1] for w in self.out["vault.control-edges"].unmeasured],
+            [f"input#stuck-field {contrasts.UNREACHED}"],
+        )
+
+    def test_a_logotype_no_scroll_shows_is_exempt(self):
+        self.assertEqual(
+            self.named(self.out["vault.contrast"].exempt), ["p#stuck-logo"]
         )
 
     def test_each_box_is_scrolled_back(self):
-        self.assertEqual(self.scrolled, [0] * 7)
+        self.assertEqual(self.scrolled, [0] * 16)
 
 
 class HeldPhases(Browsed):  # #772
