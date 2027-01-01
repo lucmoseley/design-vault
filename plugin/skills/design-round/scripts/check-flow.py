@@ -139,6 +139,7 @@ crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
 import base64  # noqa: E402
+import functools  # noqa: E402
 import importlib  # noqa: E402
 import io  # noqa: E402
 import itertools  # noqa: E402
@@ -1297,32 +1298,36 @@ def slow_update_check(open_page, at, values, phone):
 
 
 def motion_base_check(open_page, at, values, phone):
-    def swept(**how):
-        page = open_page(at.viewport_size, init=[motion_access.LOG_INIT], **how)
-        motion_access.sweep(page, SETTLE_MS)
-        return page
+    def opened(**how):
+        return open_page(at.viewport_size, init=[motion_access.LOG_INIT], **how)
 
-    page = swept(extra={"reduced_motion": "reduce"})
-    got = page.evaluate(
-        records.with_label(motion_access.BASE_RULES_JS, page_reading.LABEL_JS),
-        page_reading.REWRITE_FRAMES,
-    )
-    absent = [r["selector"] for r in got["rules"] if r["absent"]]
-    if absent:
-        present = swept().evaluate(motion_access.PRESENT_JS, absent)
-        gated = {s for s, there in zip(absent, present, strict=True) if there}
-        got["rules"] = [r for r in got["rules"] if r["selector"] not in gated]
-    why = [
-        f"cannot {verb} {', '.join(names)}"
-        for verb, names in (
-            ("read the stylesheet(s)", got["unread"]),
-            ("match the selector(s)", got["odd"]),
+    page = opened(extra={"reduced_motion": "reduce"})
+
+    def answer():
+        got = page.evaluate(
+            records.with_label(motion_access.BASE_RULES_JS, page_reading.LABEL_JS),
+            page_reading.REWRITE_FRAMES,
         )
-        if names
-    ]
-    faults = motion_access.base_faults(got)
-    seen = got["any"] or bool(faults)
-    return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}
+        absent = [r["selector"] for r in got["rules"] if r["absent"]]
+        if absent:
+            again = opened()
+            motion_access.sweep(again, SETTLE_MS)
+            present = again.evaluate(motion_access.PRESENT_JS, absent)
+            gated = {s for s, there in zip(absent, present, strict=True) if there}
+            got["rules"] = [r for r in got["rules"] if r["selector"] not in gated]
+        why = [
+            f"cannot {verb} {', '.join(names)}"
+            for verb, names in (
+                ("read the stylesheet(s)", got["unread"]),
+                ("match the selector(s)", got["odd"]),
+            )
+            if names
+        ]
+        faults = motion_access.base_faults(got)
+        seen = got["any"] or bool(faults)
+        return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}
+
+    return page, lambda p: None, answer
 
 
 class BadSelectorError(Exception):
@@ -1338,31 +1343,34 @@ def loop_end_check(open_page, at, values, phone):
         named,
     ):
         raise BadSelectorError(named)
-    motion_access.sweep(page, SETTLE_MS, lambda p: p.evaluate(motion_access.LOOPS_JS))
-    loops = page.evaluate(
-        records.with_label(motion_access.LOOPS_END_JS, page_reading.LABEL_JS),
-        [
-            v["most"] * 1000,
-            motion_access.LOOPS_CAP,
-            motion_access.STOPPED_MS,
-            named,
-            at.parts.get("carousel"),
-        ],
-    )
-    carousel = [loop["label"] for loop in loops if loop["inCarousel"]]
-    loops = [loop for loop in loops if not loop["inCarousel"]]
-    untested = [loop["label"] for loop in loops if loop["untested"]]
-    why = []
-    if carousel:
-        why.append(
-            f"{page_reading.listed(carousel)} in the carousel, which vault.carousel-timing times"
+
+    def answer():
+        loops = page.evaluate(
+            records.with_label(motion_access.LOOPS_END_JS, page_reading.LABEL_JS),
+            [
+                v["most"] * 1000,
+                motion_access.LOOPS_CAP,
+                motion_access.STOPPED_MS,
+                named,
+                at.parts.get("carousel"),
+            ],
         )
-    if untested:
-        why.append(
-            f"{page_reading.listed(untested)} not tried off screen or in a hidden tab, past the first {motion_access.LOOPS_CAP} long loops"
-        )
-    faults = motion_access.loop_faults(loops, v)
-    return {"loop-end": records.Answer(faults, bool(loops), "; ".join(why) or None)}
+        carousel = [loop["label"] for loop in loops if loop["inCarousel"]]
+        loops = [loop for loop in loops if not loop["inCarousel"]]
+        untested = [loop["label"] for loop in loops if loop["untested"]]
+        why = []
+        if carousel:
+            why.append(
+                f"{page_reading.listed(carousel)} in the carousel, which vault.carousel-timing times"
+            )
+        if untested:
+            why.append(
+                f"{page_reading.listed(untested)} not tried off screen or in a hidden tab, past the first {motion_access.LOOPS_CAP} long loops"
+            )
+        faults = motion_access.loop_faults(loops, v)
+        return {"loop-end": records.Answer(faults, bool(loops), "; ".join(why) or None)}
+
+    return page, lambda p: p.evaluate(motion_access.LOOPS_JS), answer
 
 
 def _matched(entered, how):
@@ -1377,44 +1385,48 @@ def entrance_check(open_page, at, values, phone):
         at.parts.get("carousel"),
     ]
     page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
-    motion_access.sweep(
-        page, SETTLE_MS, lambda p: p.evaluate(motion_access.ENTRANCES_JS, asked)
-    )
-    entered = page.evaluate(
-        records.with_label(motion_access.ENTERED_JS, page_reading.LABEL_JS)
-    )
-    if not entered:
-        return {"entrance": records.Answer([], False, None)}
-    faults, why = [], []
-    shown = "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start"
-    replays = (
-        ("with script off", {"extra": {"java_script_enabled": False}}, shown),
-        (
-            "with every animation and transition removed",
-            {"init": [motion_access.NO_MOTION_INIT, motion_access.LOG_INIT]},
-            shown,
-        ),
-        (
-            "under reduced motion",
-            {"extra": {"reduced_motion": "reduce"}, "init": [motion_access.LOG_INIT]},
-            "show the part when the entrance is skipped",
-        ),
-    )
-    read = motion_access.sweep_together(
-        (
-            (open_page(at.viewport_size, **how), _matched(entered, how))
-            for _, how, _ in replays
-        ),
-        SETTLE_MS,
-    )
-    for (when, _, fix), got in zip(replays, read, strict=True):
-        short, absent = motion_access.entrance_faults(entered, got, when, fix)
-        faults += short
-        if absent:
-            why.append(
-                f"{page_reading.listed(absent)} cannot be found on the page {when}"
-            )
-    return {"entrance": records.Answer(faults, True, "; ".join(why) or None)}
+
+    def answer():
+        entered = page.evaluate(
+            records.with_label(motion_access.ENTERED_JS, page_reading.LABEL_JS)
+        )
+        if not entered:
+            return {"entrance": records.Answer([], False, None)}
+        faults, why = [], []
+        shown = "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start"
+        replays = (
+            ("with script off", {"extra": {"java_script_enabled": False}}, shown),
+            (
+                "with every animation and transition removed",
+                {"init": [motion_access.NO_MOTION_INIT, motion_access.LOG_INIT]},
+                shown,
+            ),
+            (
+                "under reduced motion",
+                {
+                    "extra": {"reduced_motion": "reduce"},
+                    "init": [motion_access.LOG_INIT],
+                },
+                "show the part when the entrance is skipped",
+            ),
+        )
+        read = motion_access.sweep_together(
+            (
+                (open_page(at.viewport_size, **how), _matched(entered, how))
+                for _, how, _ in replays
+            ),
+            SETTLE_MS,
+        )
+        for (when, _, fix), got in zip(replays, read, strict=True):
+            short, absent = motion_access.entrance_faults(entered, got, when, fix)
+            faults += short
+            if absent:
+                why.append(
+                    f"{page_reading.listed(absent)} cannot be found on the page {when}"
+                )
+        return {"entrance": records.Answer(faults, True, "; ".join(why) or None)}
+
+    return page, lambda p: p.evaluate(motion_access.ENTRANCES_JS, asked), answer
 
 
 RUNS = {
@@ -1440,6 +1452,38 @@ FILMED = {flash_check}
 def apart(checks):
     alone = [check for check in checks if check in FILMED]
     return alone, [check for check in checks if check not in FILMED]
+
+
+# #1066
+SWEPT = (entrance_check, loop_end_check, motion_base_check)
+
+
+def swept_together(checks, open_page, at, values, phone):
+    openers = [Opener(open_page.browser, at) for _ in checks]
+    answers = []
+
+    def loads():
+        for check, opener in zip(checks, openers, strict=True):
+            page, read, answer = check(opener, at, values, phone)
+            answers.append(answer)
+            yield page, read
+
+    got = {}
+    try:
+        motion_access.sweep_together(loads(), SETTLE_MS)
+        for answer, opener in reversed(list(zip(answers, openers, strict=True))):
+            got.update(answer())
+            opener.close()
+    finally:
+        for opener in openers:
+            opener.close()
+    return got
+
+
+def grouped(checks):
+    swept = [check for check in SWEPT if check in checks]
+    rest = [check for check in checks if check not in SWEPT]
+    return ([functools.partial(swept_together, swept)] if swept else []) + rest
 
 
 def run_records(at, launch=None):
@@ -1470,7 +1514,7 @@ def run_records(at, launch=None):
         answered = share(browser, alone, lambda: None)
         answered += runner.spread_records(
             browser,
-            together,
+            grouped(together),
             share,
             jobs=at.jobs,
             args=launch.args if launch else (),

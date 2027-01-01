@@ -1651,6 +1651,50 @@ class Rest(unittest.TestCase):
             self.assertAlmostEqual(flow._rest(page, "p", "left")[-1], 60, delta=0.5)
 
 
+class SweptTogether(unittest.TestCase):
+    def test_the_first_loads_are_swept_in_one_wait_1066(self):
+        group, *rest = flow.grouped(
+            [
+                flow.motion_base_check,
+                flow.drag_check,
+                flow.loop_end_check,
+                flow.entrance_check,
+            ]
+        )
+        self.assertEqual(rest, [flow.drag_check])
+        self.assertEqual(
+            group.args[0],
+            [flow.entrance_check, flow.loop_end_check, flow.motion_base_check],
+        )
+        swept, answered = [], []
+
+        def fake(name):
+            def check(open_page, at, values, phone):
+                def answer():
+                    answered.append(name)
+                    return {name: len(swept)}
+
+                return name, None, answer
+
+            return check
+
+        with unittest.mock.patch.object(
+            flow.motion_access,
+            "sweep_together",
+            lambda pages, cap_ms: swept.append([page for page, _ in pages]),
+        ):
+            got = flow.swept_together(
+                [fake("a"), fake("b")],
+                types.SimpleNamespace(browser=None),
+                None,
+                {},
+                None,
+            )
+        self.assertEqual(swept, [["a", "b"]])
+        self.assertEqual(answered, ["b", "a"])
+        self.assertEqual(got, {"a": 1, "b": 1})
+
+
 class Filmed(unittest.TestCase):
     def test_a_filmed_record_is_kept_from_the_ones_run_side_by_side_901(self):
         checks = [flow.motion_base_check, flow.flash_check, flow.drag_check]
