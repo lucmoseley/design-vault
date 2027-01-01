@@ -642,6 +642,12 @@ VIEW_JS = r"""
   });
 }
 """
+SHIFT_JS = r"""
+const shiftOf = (boxes) => boxes.reduce((by, s) => {
+  const from = window.__contrastView?.was.get(s);
+  return from ? [by[0] + s.scrollLeft - from[0], by[1] + s.scrollTop - from[1]] : by;
+}, [0, 0]);
+"""
 UNVIEW_JS = """
 () => {
   for (const [s, [left, top]] of window.__contrastView?.was ?? []) s.scrollTo({ left, top, behavior: 'instant' });

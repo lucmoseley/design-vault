@@ -192,16 +192,13 @@ REGISTER_JS = (
 RECTS_JS = (
     contrasts.PAINT_JS
     + PATH_JS
+    + contrasts.SHIFT_JS
     + r"""
 ([marks, indexes]) => {
-  const was = window.__contrastView?.was;
   const placed = (k, rect) => {
-    const boxes = scrollersOf(window.__schemeMarks[k].el), slid = [0, 0];
-    for (const s of boxes) {
-      const from = was?.get(s);
-      if (from) [s.scrollLeft, s.scrollTop].forEach((at, i) => { slid[i] += at - from[i]; });
-    }
-    return rect && { rect, slid, frame: boxes.length ? String(placeOf(boxes[0]).path) : '' };
+    const { el } = window.__schemeMarks[k], boxes = scrollersOf(el);
+    return rect && { rect, shift: shiftOf(boxes), scroller: boxes.length ? String(placeOf(boxes[0]).path) : '',
+      whole: boxes.length && marks[k].kind !== 'text' && !marks[k].pseudo ? box(el.getBoundingClientRect()) : null };
   };
   const range = document.createRange();
   const union = (rs) => rs.filter((r) => !empty(r)).reduce((a, b) => (a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b), null);
@@ -358,7 +355,7 @@ NOUNS = {
     "chart mark": "a chart mark",
 }
 Seen = collections.namedtuple(
-    "Seen", "ratio colour box frame slid", defaults=("", False)
+    "Seen", "ratio colour box scroller shifted", defaults=("", False)
 )
 UNSEEN = Seen(1.0, None, None)
 Accent = collections.namedtuple(
@@ -395,14 +392,25 @@ def marks_seen(page, marks):
         rects = {k: at["rect"] for k, at in placed.items()}
         for k, got in _view_seen(page, marks, rects).items():
             if got.box is not None:
-                (x, y), (left, top, right, bottom) = placed[k]["slid"], got.box
+                at = placed[k]
+                (x, y) = at["shift"]
+                left, top, right, bottom = _run_on(got.box, at["rect"], at["whole"])
                 got = got._replace(
                     box=[left + x, top + y, right + x, bottom + y],
-                    frame=placed[k]["frame"],
-                    slid=bool(x or y),
+                    scroller=at["scroller"],
+                    shifted=bool(x or y),
                 )
             read[k] = got
     return [read.get(k) for k in range(len(marks))]
+
+
+def _run_on(drawn, rect, whole):
+    if whole is None:
+        return drawn
+    return [
+        w if (w - r) * way > 0 else d
+        for d, r, w, way in zip(drawn, rect, whole, (-1, -1, 1, 1), strict=True)
+    ]
 
 
 def _view_seen(page, marks, rects):
@@ -468,7 +476,7 @@ def _size(box):
 
 
 def _comparable(a, b):
-    return a.frame == b.frame or not (a.slid or b.slid)
+    return a.scroller == b.scroller or not (a.shifted or b.shifted)
 
 
 def _is_ground(k, drawn):
@@ -736,7 +744,7 @@ def forced_judged(name, marks, normal, forced, *, table):
         mark, now = marks[k], forced[k]
         if now is None:
             out.unmeasured.append(
-                f"{mark['subject']} shows on the page and is not found, or changes the page's size as it is hidden, under forced "
+                f"{mark['subject']} shows on the page and is not found, cannot be scrolled into view, or changes the page's size as it is hidden, under forced "
                 f"colours with a {name} contrast theme, so it was not read there"
             )
             continue

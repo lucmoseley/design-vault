@@ -104,7 +104,7 @@ def setUpModule():
         ),
         "edge": lambda: run("edge", "edge"),
         "root": lambda: run("root", "root", CHART),
-        "scrolled": lambda: run("scrolled", "scrolled", NONE),
+        "scrolled": lambda: run("scrolled", "scrolled", CHART),
         "edge-declared": lambda: run("edge-declared", "edge", NONE),
         "details": lambda: run("details", "details", NONE),
         "held": lambda: run("held", details_with_dark_values(), NONE),
@@ -305,8 +305,10 @@ class Faults(unittest.TestCase):
             for theme in ("light", "dark"):
                 self.assertIn(f"with a {theme} contrast theme", found[plant])
 
-    def test_a_mark_scrolled_out_of_view_is_scrolled_to_and_read(self):
+    def test_a_mark_scrolled_out_of_view_is_scrolled_to_and_read(self):  # #1085
         found = faults("scrolled", FORCED)
+        plants = ("side-icon", "down-icon", "covered-icon", "side-tab", "side-tick")
+        self.assertEqual(set(found), {*plants, "side-labelled"})
         for plant in ("side-icon", "down-icon", "covered-icon"):
             self.assertIn("with a dark contrast theme", found[plant])
         for plant in ("side-tab", "side-tick", "side-labelled"):
@@ -533,7 +535,7 @@ class Edges(unittest.TestCase):
         reasons = [u["reason"] for u in DONE["edge"][2][FORCED]["unmeasured"]]
         for start in (
             r"canvas#drawn may be a chart",
-            r"span#swapped shows on the page and is not found, or",
+            r"span#swapped shows on the page and is not found, cannot be scrolled into view, or",
             r"button#mute looks the same with its state turned off",
             r"p#own sets forced-color-adjust: none, and --parts does not say",
         ):
@@ -768,13 +770,15 @@ class Marks(unittest.TestCase):
         self.assertEqual(self.shown(disc, ("icon", "named", [10, 10, 30, 30])), [1])
         self.assertEqual(self.shown(disc, ("text", None, [50, 0, 80, 20])), [0, 1])
 
-    def test_marks_read_at_different_scroll_positions_are_not_compared(self):
+    def test_marks_read_at_different_scroll_positions_are_not_compared(self):  # #1085
         listed = [{"kind": k, "where": "named"} for k in ("icon", "text")]
         disc = self.seen([0, 0, 40, 40])
-        words = self.seen([10, 10, 30, 30])._replace(frame="1,0", slid=True)
+        words = self.seen([10, 10, 30, 30])._replace(scroller="1,0", shifted=True)
         self.assertEqual(schemes.shown_marks(listed, [disc, words]), [0, 1])
-        same = disc._replace(frame="1,0")
+        same = disc._replace(scroller="1,0")
         self.assertEqual(schemes.shown_marks(listed, [same, words]), [1])
+        unmoved = words._replace(shifted=False)
+        self.assertEqual(schemes.shown_marks(listed, [disc, unmoved]), [1])
 
     def test_the_box_round_every_other_mark_is_the_plots_ground(self):
         plot = ("chart mark", None, [0, 0, 100, 100])
