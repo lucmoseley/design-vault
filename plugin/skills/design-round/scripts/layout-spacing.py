@@ -11,6 +11,59 @@ loads = siblings.load(HERE, "layout-loads.py")  # ruling:R957-1
 # guess, #957: a gap this many times the set's smallest splits it into groups
 SPLIT = 2
 
+START_MARKERS_JS = "() => { window.__vaultMarkers = new Map(); }"
+
+NOTE_MARKER_JS = r"""
+function (left, right, top, bottom) {
+  const s = getComputedStyle(this, '::marker'), own = getComputedStyle(this);
+  const pictured = s.content === 'normal' && own.listStyleImage !== 'none';
+  const said = s.content === 'normal' ? own.listStyleType : s.content;
+  if (!pictured && /^"\s*"$/.test(said)) return;
+  window.__vaultMarkers.set(this, { color: pictured ? null : s.color, rect: { left, right, top, bottom } });
+}
+"""
+
+
+def note_markers(page):
+    from playwright.sync_api import Error as PlaywrightError
+
+    page.evaluate(START_MARKERS_JS)
+    devtools = page.context.new_cdp_session(page)
+    try:
+        queue = [devtools.send("DOM.getDocument", {"depth": -1})["root"]]
+        while queue:
+            node = queue.pop()
+            queue += node.get("children", [])
+            for pseudo in node.get("pseudoElements", []):
+                if pseudo["pseudoType"] != "marker":
+                    continue
+                key = {"backendNodeId": pseudo["backendNodeId"]}
+                try:
+                    quad = devtools.send("DOM.getBoxModel", key)["model"]["border"]
+                except PlaywrightError as exc:
+                    if "Could not compute box model" not in str(exc):
+                        raise
+                    continue
+                holder = devtools.send(
+                    "DOM.resolveNode", {"backendNodeId": node["backendNodeId"]}
+                )["object"]["objectId"]
+                xs, ys = quad[0::2], quad[1::2]
+                noted = devtools.send(
+                    "Runtime.callFunctionOn",
+                    {
+                        "objectId": holder,
+                        "functionDeclaration": NOTE_MARKER_JS,
+                        "arguments": [
+                            {"value": v} for v in (min(xs), max(xs), min(ys), max(ys))
+                        ],
+                    },
+                )
+                if "exceptionDetails" in noted:
+                    raise RuntimeError(noted["exceptionDetails"]["text"])
+    finally:
+        devtools.detach()
+
+
 READ_JS = r"""
   const num = (value) => parseFloat(value) || 0;
   const RULE = 'hr, [role="separator"]';
@@ -469,12 +522,18 @@ READ_JS = r"""
       }
       return { left, right, top, bottom };
     };
+    const markerOf = (e) => {
+      const at = (window.__vaultMarkers || new Map()).get(e);
+      if (!at || !drawn(e) || (at.color && !isShown(at.color))) return [];
+      return [{ holder: e, rect: shownPart(at.rect, e, 'static') }];
+    };
     const marksOf = once((k) => {
       const words = textNodes(k).flatMap((n) => rectsOf(n).map((r) => ({ holder: n.parentElement, rect: shownPart(r, n.parentElement, 'static') })));
       const shapes = [...k.querySelectorAll('*')]
         .filter((e) => drawn(e) && !e.parentElement.closest('svg') && (isPicture(e) || edged(e) || iconSet.has(e) || isGlyphed(e)))
         .map((e) => ({ holder: e.parentElement, rect: shownPart(box(e), e.parentElement, css(e).position) }));
-      return words.concat(shapes).filter(({ rect: r }) => r.right > r.left && r.bottom > r.top && r.right > EDGE && r.left < vw - EDGE);
+      const markers = [k, ...k.querySelectorAll('*')].flatMap(markerOf);
+      return words.concat(shapes, markers).filter(({ rect: r }) => r.right > r.left && r.bottom > r.top && r.right > EDGE && r.left < vw - EDGE);
     });
     for (const p of all) {
       if (!drawn(p) || p.closest('nav, [role="navigation"]') || sideways(p)) continue;

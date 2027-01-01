@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated guard redraws row</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  .row, p, button, em, span { display: inline-block; padding: 12px }
+  .row { display: block }
+</style>
+<div class="list"><div class="row" data-id="1"><span>Hostel A</span></div><div class="row" data-id="2"><span>Hostel B</span></div><div class="row" data-id="3"><span>Hostel C</span></div></div>
+<button>Add a hostel</button>
+<script>
+  let chosen;
+  document.addEventListener('click', (e) => {
+    const row = e.target.closest('.row'); if (!row) return;
+    row.innerHTML = '<span>Saved</span>';
+    chosen = row.dataset.id;
+  });
+</script>

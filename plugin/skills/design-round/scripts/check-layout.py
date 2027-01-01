@@ -1032,6 +1032,8 @@ def read_lines(page, rec):  # ruling:R927-1
 def read_records(viewer, page, width, rec):
     at, raised = viewer.at, viewer.record_sizes
     args = record_args(at, width, rec)
+    if "text-tracks" in rec.checks:
+        spacing.note_markers(page)
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     uneven = records.uneven_columns(got["textColumns"])
     rec.add(width, got["faults"], got["seen"])

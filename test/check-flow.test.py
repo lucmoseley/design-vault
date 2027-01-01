@@ -1,4 +1,4 @@
-# #1058
+# #1081
 import bisect
 import contextlib
 import datetime
@@ -1117,6 +1117,12 @@ def run(page, *extra, out=None, process=False):
             data = json.load(fh)
         with open(os.path.join(out, "speed.svg"), encoding="utf8") as fh:
             return proc, data, fh.read()
+
+
+def run_one_load(page):
+    # #1058
+    with unittest.mock.patch.object(flow, "ATTEMPTS", 1):
+        return run(page)
 
 
 def run_page(html):
@@ -2344,7 +2350,7 @@ class MorphPages(unittest.TestCase):
     def test_a_morph_the_browser_draws_at_11_fps_is_measured_and_named_not_measured_148(
         self,
     ):
-        proc, data, _ = run("morph-starved.html")
+        proc, data, _ = run_one_load("morph-starved.html")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(
             [(e["label"], list(e["channels"])) for e in data["elements"]],
@@ -2357,7 +2363,7 @@ class MorphPages(unittest.TestCase):
 
     def test_a_morph_held_while_the_browser_is_starved_is_measured_whole_135(self):
         # #759 #812
-        proc, data, _ = run("morph-hold-starved.html")
+        proc, data, _ = run_one_load("morph-hold-starved.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         [p] = data["pauses"]
         slack = 150  # guess, #759
