@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Marks scrolled out of view</title>
+<style>
+:root { color-scheme: light dark; --page: #fff; --ink: #111; }
+@media (prefers-color-scheme: dark) { :root { --page: #121212; --ink: #eee; } }
+body { margin: 24px; background: var(--page); color: var(--ink); font: 16px/1.5 sans-serif; }
+.side { width: 366px; overflow-x: auto; margin-bottom: 12px; }
+.row { width: 1200px; height: 40px; }
+.down { height: 60px; overflow-y: auto; margin-bottom: 12px; }
+.icon { display: block; width: 24px; height: 24px; }
+[role=tab] { font: inherit; height: 40px; border: 1px solid #767676; background: transparent; color: inherit; }
+.tab-on { background: #1a4fb4; color: #fff; }
+.tick { appearance: none; display: block; width: 20px; height: 20px; margin: 0; border: 2px solid #767676; }
+input:checked.tick, input:checked + .tick { background: #1a4fb4; }
+</style>
+<main>
+<div class="side"><div class="row"><svg id="side-icon" class="icon" style="margin-left:900px" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#000"/></svg></div></div>
+<div class="down"><div style="padding-top:300px"><svg id="down-icon" class="icon" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#000"/></svg></div></div>
+<div class="side"><div class="row" role="tablist" aria-label="Views" style="display:flex"><button id="side-tab" role="tab" aria-selected="true" class="tab-on" style="margin-left:900px;width:100px">Day</button><button role="tab" aria-selected="false" style="width:100px">Week</button></div></div>
+<div class="side"><div class="row"><input type="checkbox" class="tick" id="side-tick" aria-label="tick" checked style="margin-left:900px"></div></div>
+<div class="side"><div class="row"><label style="display:block;margin-left:900px;width:20px"><input type="checkbox" hidden id="side-labelled" checked><span class="tick"></span></label></div></div>
+<div class="side"><div class="row" style="position:relative"><svg id="covered-icon" class="icon" style="position:absolute;left:171px;top:0" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#000"/></svg><span id="far-words" style="position:absolute;left:900px;top:0">far words</span></div></div>
+</main>
+</html>
