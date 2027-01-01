@@ -15,7 +15,7 @@ const work = (turns) => { let x = 0; for (let i = 0; i < turns; i++) x += i; win
 let first = null;
 requestAnimationFrame(function tick(now) {
   if (first === null) first = now;
-  const p = Math.min(1, (now - first) / 500);
+  const p = Math.min(1, (now - first) / 250);
   work(Math.random() * 4e7);
   draw(ease(p));
   if (p < 1) requestAnimationFrame(tick);
