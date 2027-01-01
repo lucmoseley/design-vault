@@ -215,7 +215,7 @@ HOLD_JS = """() => {
 
 
 def scriptable_frames(page):
-    # an unloaded lazy frame has no script context, and evaluate waits on it for ever, #1109
+    # #1109
     return [frame for frame in page.frames if frame.url]
 
 

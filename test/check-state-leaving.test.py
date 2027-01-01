@@ -11,9 +11,9 @@ import urllib.parse
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-import child  # noqa: E402
-import localhost  # noqa: E402
-from check_state import (  # noqa: E402
+import child
+import localhost
+from check_state import (
     CLI_TIMEOUT_S,
     FAULT,
     FIXTURES,
@@ -112,7 +112,7 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
         for query, said in (
             ("silent", "its load was not seen"),
             ("muted", "it leaves for another page, at a time not seen"),
-            ("muted-late", "it leaves for another page, at a time not seen"),
+            ("muted-late", "it leaves for another page, at a time not seen"),  # #1109
         ):
             with self.subTest(query):
                 self.assertEqual(
@@ -127,7 +127,9 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
             "  - [time-limit] the page: no button in the time-limit warning restarts the limit",
         )
 
-    def test_a_warning_s_button_past_an_unloaded_lazy_frame_is_pressed_1109(self):
+    def test_past_a_lazy_frame_a_warning_in_a_frame_counts_and_its_button_is_pressed_1109(
+        self,
+    ):
         code, printed, err = run_line(
             f"{answers_site()}/address.html?lazy&restarts",
             TIME_LINE,

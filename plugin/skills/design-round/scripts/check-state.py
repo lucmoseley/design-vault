@@ -248,7 +248,6 @@ ITEMS = "; "
 VIEWPORT = dict(zip(("width", "height"), conditions.DESKTOP_WINDOW, strict=True))
 LEAVE_POLL_MS = 50  # guess, #868
 WATCH_MS = 1500  # measured: clears a swap every 700 ms, #1067
-# set on a page's window while it is watched with no input
 WATCHED = "__dpWatched"
 REPEATS = 2  # measured: 2 clear a swap every 700 ms, #1067
 LEAVE_MARGIN_MS = 1000  # guess, #868
@@ -3943,9 +3942,9 @@ def _timed(run, run_for, press=None, then=0, *, stops=()):
             while True:
                 page.wait_for_timeout(LEAVE_POLL_MS)
                 now = ask("window.__stDoc") or doc
-                # #1109: a leave the page hid is still the browser's open request
-                left = now != doc or not (docs[doc]["leaving"] or asking)
-                if left or time.monotonic() >= end:
+                # #1109
+                settled = now != doc or not (docs[doc]["leaving"] or asking)
+                if settled or time.monotonic() >= end:
                     return now
 
         def pass_time(ms):

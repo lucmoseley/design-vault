@@ -10,9 +10,9 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-import child  # noqa: E402
-import localhost  # noqa: E402
-from check_state import (  # noqa: E402
+import child
+import localhost
+from check_state import (
     CLI_TIMEOUT_S,
     EXPANDED_LINE,
     FIXTURES,
@@ -23,8 +23,16 @@ from check_state import (  # noqa: E402
     run_line,
     state,
     table_for,
-    written,
 )
+
+
+@contextlib.contextmanager
+def written(source):
+    with tempfile.TemporaryDirectory() as folder:
+        page = pathlib.Path(folder, "page.html")
+        page.write_text(source)
+        yield page.as_uri()
+
 
 OWN_CHANGES = FIXTURES / "own-changes.html"
 OWN_FAULTS = FIXTURES / "own-changes-fault.html"

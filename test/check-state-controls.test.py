@@ -7,19 +7,45 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
-import child  # noqa: E402
-from check_state import (  # noqa: E402
+import child
+from check_state import (
     CLI_TIMEOUT_S,
     EXPANDED_LINE,
     FIXTURES,
     HERE,
-    PORTAL,
     PageRun,
     command,
     run_line,
     state,
     table_for,
 )
+
+PORTAL = """<!doctype html><html lang="en"><title>Portal</title>
+<button id="file" aria-haspopup="menu" aria-expanded="false">File</button>
+<script>
+  const file = document.getElementById("file");
+  const menu = (html) => {
+    const el = document.createElement("div");
+    el.setAttribute("role", "menu");
+    el.innerHTML = html;
+    document.body.append(el);
+    return el;
+  };
+  let open = null;
+  const shut = () => {
+    open?.remove();
+    open = null;
+    file.setAttribute("aria-expanded", false);
+  };
+  file.onclick = () => {
+    if (open) return shut();
+    file.setAttribute("aria-expanded", true);
+    open = menu('<button role="menuitem" aria-haspopup="menu" aria-expanded="false">Share</button>');
+    open.firstChild.onclick = () => menu('<button role="menuitem">Mail</button>');
+  };
+  addEventListener("keydown", (e) => e.key === "Escape" && shut());
+</script></html>"""
+
 
 MENUS = pathlib.Path(HERE, "fixtures", "drivers", "overlay-redrawn.html")
 REDRAWN = MENUS.resolve().as_uri()

@@ -6,23 +6,42 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
-import child  # noqa: E402
-from check_state import (  # noqa: E402
-    CLEAN,
+import child
+from check_state import (
     CLI_TIMEOUT_S,
-    EXEMPT,
     EXPANDED_LINE,
     FAULT,
     FIXTURES,
+    TABLE_TEXT,
     PageRun,
-    RECORDS,
     SCRIPT,
-    TABLE,
-    marked,
-    on,
     run_line,
     state,
 )
+
+CLEAN = FIXTURES / "tier01-clean.html"
+
+
+EXEMPT = FIXTURES / "tier01-exempt.html"
+
+
+TABLE = state.parse(TABLE_TEXT)
+
+
+RECORDS = list(dict.fromkeys(line.id for line in TABLE))
+
+
+def marked(page):
+    return set(re.findall(r'data-fault="([^"]+)"', page.read_text()))
+
+
+def on(record):
+    def mark(test):
+        test.record = record
+        return test
+
+    return mark
+
 
 PAGE_FAULTS = {"vault.time-limit"}
 # measured, #737: the longest third took 115 s, inside the 169 s the file took
