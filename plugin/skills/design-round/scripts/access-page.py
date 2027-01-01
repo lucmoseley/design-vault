@@ -234,10 +234,52 @@ const cutByScroll = (el, r) => {
   const seen = sizeOf(visiblePart(el, r));
   return sizeOf(reachablePart(el, r)).some((s, i) => s - seen[i] > ROUNDED_PX);
 };
+// #1090
+const contentSpan = (a, b, edge, scrolled, whole, shows, back) => {
+  const start = edge - scrolled - (back ? whole - shows : 0);
+  return [Math.max(a, start), Math.min(b, start + whole)];
+};
+const contentIn = (r, e) => {
+  const q = box(e.getBoundingClientRect()), cs = css(e);
+  const [l, right] = scrollsX(e)
+    ? contentSpan(r[0], r[2], q[0] + e.clientLeft, e.scrollLeft, e.scrollWidth, e.clientWidth, runsLeft(cs))
+    : [Math.max(r[0], q[0]), Math.min(r[2], q[2])];
+  const [t, bottom] = scrollsY(e)
+    ? contentSpan(r[1], r[3], q[1] + e.clientTop, e.scrollTop, e.scrollHeight, e.clientHeight, runsUp(cs))
+    : [Math.max(r[1], q[1]), Math.min(r[3], q[3])];
+  return [l, t, right, bottom];
+};
+const boxfuls = (el, r) => {
+  const size = [Infinity, Infinity];
+  let whole = null;
+  visiblePart(el, r, (q, e) => {
+    if (scrollsX(e)) size[0] = Math.min(size[0], e.clientWidth);
+    if (scrollsY(e)) size[1] = Math.min(size[1], e.clientHeight);
+    if (whole) return q;
+    if (!scrolls(e)) return clipTo(q, e);
+    return (whole = contentIn(q, e));
+  });
+  if (!whole || empty(whole)) return [];
+  const [across, down] = [0, 1].map((i) => {
+    const lo = whole[i], hi = whole[i + 2], side = size[i];
+    const n = hi - lo > side + ROUNDED_PX ? Math.ceil((hi - lo) / side) : 1;
+    return Array.from({ length: n }, (_, k) => (n === 1 ? [lo, hi] : k < n - 1 ? [lo + k * side, lo + (k + 1) * side] : [hi - side, hi]));
+  });
+  if (across.length * down.length === 1) return [];
+  return down.flatMap(([t, b]) => across.map(([l, right]) => [l, t, right, b])).filter((part) => !empty(reachablePart(el, part)));
+};
 const standIn = (el, rect) => ({ parentElement: el, closest: (s) => el.closest(s), getBoundingClientRect: rect });
 const spanOf = (rects) => {
   const [l, t, r, b] = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...rects.map((q) => q[i])));
   return new DOMRect(l, t, r - l, b - t);
+};
+const riding = (el, r) => {
+  const origin = () => { const b = el.getBoundingClientRect(); return [b.left - el.scrollLeft, b.top - el.scrollTop]; };
+  const was = origin();
+  return standIn(el, () => {
+    const now = origin();
+    return new DOMRect(r[0] + now[0] - was[0], r[1] + now[1] - was[1], r[2] - r[0], r[3] - r[1]);
+  });
 };
 """
 )

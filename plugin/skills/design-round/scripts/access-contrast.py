@@ -922,18 +922,20 @@ def _thin_notes(page, table, texts):
                 "stem"
             ]
     notes = []
-    for text, phased in placed:
-        if text["logotype"] or text["why"]:
-            continue
+    judged = [(t, p) for t, p in placed if not t["logotype"] and not t["why"]]
+    for (text, fault, _, _), (_, missed, _, _) in zip(
+        maths.element_readings(judged, table.floors),
+        maths.element_readings(judged, table.aim),
+        strict=True,
+    ):
         stem = stems.get(text["setting"])
         thin = text["weight"] < table.thin_weight or (
             stem is not None and stem < table.thin_stem
         )
         if not thin:
             continue
-        if maths.shots_reading(text, phased, table.floors)[0]:
+        if fault:
             continue
-        missed = maths.shots_reading(text, phased, table.aim)[0]
         if missed:
             why = (
                 f"weight {text['weight']}"
@@ -1060,6 +1062,7 @@ def _sighting(c, shots, where):
 
 
 UNREACHED = "could not be scrolled into view, so it was not read"
+PARTLY_REACHED = "could not all be scrolled into view, so the rest was not read"
 RESIZED = "changed the page's size between its shots, so it was not read"
 
 
