@@ -217,7 +217,7 @@ const broughtIn = (r, e) => {
 };
 const reachablePart = (el, r = box(el.getBoundingClientRect())) => visiblePart(el, r, broughtIn);
 // guess, #1083
-const ROUNDED_PX = 1;
+const ROUNDED_PX = 1; // ruling:R1083-1
 const widthOf = (r) => (empty(r) ? 0 : r[2] - r[0]);
 const cutSideways = (el, r) => widthOf(reachablePart(el, r)) - widthOf(visiblePart(el, r)) > ROUNDED_PX;
 const standIn = (el, rect) => ({ parentElement: el, closest: (s) => el.closest(s), getBoundingClientRect: rect });
