@@ -92,7 +92,7 @@ Under `vault.affordance`, each part whose look disagrees with the parts map, and
 
 Once every critic of the first pass has answered, §2's later passes and the settle critics included:
 
-1. **Match.** `python3 ~/design-vault/plain-critic.py match <round folder>` writes the faults only the plain critic named to `gate/plain-only.json`. Never decide a match yourself, or edit what it wrote but for each `outcome`.
+1. **Match.** `python3 ~/design-vault/plain-critic.py match <round folder>` writes the faults only the plain critic named to `gate/plain-only.json`: those its grouping leaves with no vault finding and no vault finding names in full. Never decide a match yourself, or edit what it wrote but for each `outcome`.
 2. **Fix or decline each one in this round**, as any other critic's finding.
 3. **Give each its `outcome`** in `gate/plain-only.json` after design-round §4's last edit: `fixed`; `not-there`, where the page does not show it; or `declined`, for any other reason, one left open included. A `declined` one also takes its row by [design-round §4](../SKILL.md#4-judging).
 4. **Log.** In [a worktree of the vault](../SKILL.md#the-vaults-logs), `python3 plain-critic.py log <round folder>` adds one row a candidate to `data/plain-critic-log.jsonl`, also where nothing was plain-only. Commit it and land it there; the round record need not wait for the landing. It prints the round-record line for [the round record](../SKILL.md#the-round-record).
