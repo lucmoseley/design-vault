@@ -154,10 +154,12 @@ def run(browser, at):
                 looping = max(looping, reveal.settle_revealed(page))
                 mine.unmeasured.extend(reveal.unread_reasons(page))
                 states = [judged(page, pointer, script)]
+                late = []
+                panel = functools.partial(judged, pointer=pointer, script=script)
                 opened, unread = details.read_each_scoped(
-                    page, functools.partial(judged, pointer=pointer, script=script)
+                    page, reveal.revealing(panel, late)
                 )
-                states += [*opened, answering.Judged([], unread, [], [])]
+                states += [*opened, answering.Judged([], unread + late, [], [])]
                 for state in states:
                     for into, got in zip(mine, state, strict=True):
                         into.extend(got)

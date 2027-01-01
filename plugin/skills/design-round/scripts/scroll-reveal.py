@@ -465,3 +465,14 @@ def load_revealed(page, url, width, heights, **view):
 
 def unread_reasons(page):
     return [f"{label}: {why}" for label, why in unread_texts(page)]
+
+
+def revealing(read, unread):
+
+    def scrolled(page):
+        conditions.settle(page)
+        through(page)
+        unread.extend(r for r in unread_reasons(page) if r not in unread)
+        return read(page)
+
+    return scrolled

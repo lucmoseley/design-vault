@@ -111,7 +111,7 @@ def sweep(url, blocks, parts):
     if key not in SWEPT:
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            swept = dom.run(
+            swept, _ = dom.run(
                 browser(),
                 url,
                 blocks,
@@ -193,7 +193,7 @@ def landings(url):
                 ].rules,
             )
             inventory[dom.block_line(block, block.rules[0]).line] = (block, attr)
-    swept = dom.run(
+    swept, _ = dom.run(
         browser(),
         url,
         picks + [block for block, _ in inventory.values()],
@@ -363,7 +363,7 @@ class TheFixtures(unittest.TestCase):
         self.assertTrue(miss[0]["line"].startswith("[page] vault.paste-allowed |"))
         self.assertIn(
             "390 and 1920 px",
-            dom.report("u", [found(served("fault"))["vault.paste-allowed"]]),
+            dom.report("u", [found(served("fault"))["vault.paste-allowed"]], []),
         )
 
     def test_the_program_exits_1_on_a_miss_and_writes_its_findings_over_the_last(self):

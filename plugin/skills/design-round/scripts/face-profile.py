@@ -5,7 +5,9 @@
 
 It loads the page at conditions.py's phone and desktop widths (--widths
 names others), the phone with a touch screen, and lets its fonts load and its
-animations finish as conditions.py does. Each element drawing text of its
+animations finish as conditions.py does. A page that watches its scrolling is
+scrolled through first, as scroll-reveal.py does, and text still not drawn or
+still moving is listed, with its widths, under "text not judged". Each element drawing text of its
 own is put under a setting: its font family, weight, style, stretch, size,
 font-size-adjust, font-variation-settings and font-optical-sizing. A setting
 is read once, through a ruler element given those properties and no
@@ -58,6 +60,7 @@ import siblings  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
 runner = siblings.load(HERE, "runner.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 
 AXES = ("wght", "wdth", "opsz", "GRAD")
 BEYOND = {  # guess, #501
@@ -477,17 +480,27 @@ def parse(argv):
 
 
 def run(at):
-    found = {}
+    found, unread = {}, {}
     with runner.chromium() as browser:
         for w in at.widths:
             with conditions.open_page(
-                browser, at.url, width=w, timeout=at.timeout
+                browser,
+                at.url,
+                width=w,
+                timeout=at.timeout,
+                init_scripts=(reveal.WATCH_JS,),
             ) as page:
                 if at.wait:
                     page.wait_for_selector(at.wait, timeout=at.timeout)
-                conditions.settle_drawn(page)
+                reveal.settle_revealed(page)
+                for missed in reveal.unread_texts(page):
+                    unread.setdefault(tuple(missed), []).append(w)
                 found[w] = profile(page)
-    return found
+    listed = [
+        {"subject": subject, "why": why, "widths": widths}
+        for (subject, why), widths in unread.items()
+    ]
+    return found, listed
 
 
 def main(argv):
@@ -495,7 +508,7 @@ def main(argv):
     path = os.path.join(at.out, "face-profile.json")
     if os.path.exists(path):
         os.remove(path)
-    found, code = runner.run_browser(
+    got, code = runner.run_browser(
         lambda: run(at),
         at.timeout,
         at.url,
@@ -503,10 +516,15 @@ def main(argv):
     )
     if code:
         return code
+    found, unread = got
     os.makedirs(at.out, exist_ok=True)
     with open(path, "w", encoding="utf8") as fh:
         json.dump(
-            {"url": at.url, "widths": {str(w): faces for w, faces in found.items()}},
+            {
+                "url": at.url,
+                "widths": {str(w): faces for w, faces in found.items()},
+                "text_not_judged": unread,
+            },
             fh,
             indent=2,
         )
@@ -516,6 +534,12 @@ def main(argv):
             f"{w}px: {len(faces)} setting(s)" if faces else f"{w}px: no text drawn"
         )
         lines += [describe(f) for f in faces]
+    if unread:
+        lines.append("text not judged:")
+        lines.extend(
+            f"  {u['subject']}: {u['why']} (at {', '.join(map(str, u['widths']))} px)"
+            for u in unread
+        )
     lines.append(f"written: {path}")
     print("\n".join(lines))
     return 0 if any(found.values()) else 6

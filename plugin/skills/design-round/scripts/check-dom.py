@@ -324,6 +324,7 @@ from PIL import Image  # noqa: E402
 
 page_reading = siblings.load(HERE, "page-reading.py")
 probe = siblings.load(HERE, "probe.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 conditions = siblings.load(HERE, "conditions.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 runner = siblings.load(HERE, "runner.py")
@@ -2008,12 +2009,12 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
         tick(served=(1, 1))
 
     def read_load(browser, k, load):
-        target, got = loads[load], {}
+        target, got, unread = loads[load], {}, []
         with conditions.open_page(
             browser,
             target,
             direction="rtl" if load == RTL else None,
-            init_scripts=(LISTEN_JS,),
+            init_scripts=(reveal.WATCH_JS, LISTEN_JS),
             timeout=timeout,
         ) as page:
             widths = tuple(ORIENTATIONS) if load == ORIENTED else WIDTHS
@@ -2034,8 +2035,10 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                         }
                         tick(load=(k, len(to_load)), width=(n, len(widths)))
                         continue
+                    reveal.through(page)
                 else:
-                    conditions.load_drawn(page, target, width, conditions.HEIGHTS)
+                    reveal.load_revealed(page, target, width, conditions.HEIGHTS)
+                unread += [(*t, width) for t in reveal.unread_texts(page)]
                 stamp(page, parts, icon_sizes(blocks))
                 if load == PAGE:
                     stamp_head(page, served)
@@ -2050,16 +2053,19 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                     if block.load == load
                 }
                 tick(load=(k, len(to_load)), width=(n, len(widths)))
-        return got
+        return got, unread
 
     def share(browser, mine, step):
         return [read_load(browser, k, load) for k, load in mine]
 
-    for got in runner.spread_records(
+    unread = collections.defaultdict(set)
+    for got, missed in runner.spread_records(
         browser, list(enumerate(to_load, 1)), share, jobs=jobs
     ):
         for width, held in got.items():
             read[width].update(held)
+        for subject, why, width in missed:
+            unread[subject, why].add(width)
     swept = []
     for width in dict.fromkeys((*WIDTHS, *read)):
         results = []
@@ -2084,15 +2090,19 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                 probe.Result(block_line(block, r.rule), r.subjects) for r in got
             ]
         swept.append((width, results))
-    return swept
+    listed = [
+        {"subject": subject, "why": why, "widths": sorted(widths)}
+        for (subject, why), widths in sorted(unread.items())
+    ]
+    return swept, listed
 
 
 def load_turned(page, url, view):
     width, height = view
     square = width - 1 if height > width else width + 1
-    conditions.load_drawn(page, url, width, None, view=(width, square))
+    reveal.load_revealed(page, url, width, None, view=(width, square))
     other = page.evaluate(TURN_JS)
-    conditions.load_drawn(page, url, width, None, view=view)
+    reveal.load_revealed(page, url, width, None, view=view)
     page.evaluate(STAMP_ROOT_JS, turned_facts(page.evaluate(TURN_JS), other))
 
 
@@ -2155,7 +2165,7 @@ def block_line(block, rule):
     return rule._replace(line=f"[{where}] {rule.line}")
 
 
-def report(url, found):
+def report(url, found, unread):
     lines = [f"check-dom: {url}"]
     for f in found:
         lines.append(f"{f['id']}: {f['answer']}")
@@ -2164,6 +2174,12 @@ def report(url, found):
                 lines.append(
                     f"  {title}, {_widths(held)}: {held['line']}: {held['subject']} {probe.shown(held['value'])}: {held['why']}"
                 )
+    if unread:
+        lines.append("text not judged:")
+        lines.extend(
+            f"  {u['subject']}: {u['why']} (at {', '.join(map(str, u['widths']))} px)"
+            for u in unread
+        )
     return "\n".join(lines)
 
 
@@ -2222,7 +2238,7 @@ def main(argv):
             )
 
     try:
-        swept, code = runner.run_browser(
+        got, code = runner.run_browser(
             go, at.timeout, at.url, conditions.cannot_check(at.url)
         )
     except probe.ProbeError as exc:
@@ -2231,8 +2247,13 @@ def main(argv):
         return 2
     if code:
         return code
+    swept, unread = got
     rules = [r for _, results in swept[:1] for r in (x.rule for x in results)]
     found = probe.findings(rules, swept)
+    if unread:
+        for f in found:
+            if f["answer"] != "fail":
+                f["answer"] = "not judged"
     answers_file.write(
         json_path,
         at.url,
@@ -2240,8 +2261,9 @@ def main(argv):
         parts=at.parts,
         answers={f["id"]: f["answer"] for f in found},
         findings=found,
+        text_not_judged=unread,
     )
-    print(report(at.url, found))
+    print(report(at.url, found, unread))
     print(conditions.shown_line(at))
     print(f"every finding: {json_path}")
     return 1 if any(f["answer"] == "fail" for f in found) else 0
