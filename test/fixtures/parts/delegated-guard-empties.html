@@ -11,9 +11,11 @@
 <div class="list"><div class="row" data-id="1"><span>Hostel A</span></div><div class="row" data-id="2"><span>Hostel B</span></div><div class="row" data-id="3"><span>Hostel C</span></div></div>
 <button>Add a hostel</button>
 <script>
+  let chosen;
   document.addEventListener('click', (e) => {
+    if (chosen) return;
     const list = e.target.closest('.list'); if (!list) return;
     const row = e.target.closest('[data-id]');
-    if (row) list.replaceChildren();
+    if (row) chosen = row;
   });
 </script>

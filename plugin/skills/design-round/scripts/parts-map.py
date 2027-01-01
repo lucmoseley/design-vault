@@ -35,33 +35,34 @@ on by delegation where a handler tests it and the test comes out true:
 `closest` returns it, `matches` or `classList.contains` is true of it, or a
 `dataset` read finds a value on it, as does `getAttribute` or `hasAttribute`
 of anything but `class` and `id`. It counts only where it holds or is the
-event's target, is never tested true for a target outside it, and sits
-strictly inside what is listening, never the body or the root. Of nested
-elements one `matches` selector finds, only the outermost counts. The handler
-is stopped there, before it acts.
+event's target, and sits strictly inside what is listening, never the body or
+the root. An element tested true for a target outside it is struck, unless the
+same handler has already matched, in the same event, an element that holds the
+target and not the tested one: so a row compared with the chosen one is spared,
+and a child of the matched row is struck. Of nested elements one `matches`
+selector finds, only the outermost counts. The handler is stopped at a match,
+before it acts.
 
 A second pass in the same load then reads what a handler tests after a guard on
 a wrapper: a matched element that holds a child element and shows no pointer
 cursor. Each wrapper the first pass found, and every probed element inside it,
-is probed again, last in document order first, and at a wrapper the handler runs
-on. An element keeps the path it had before the first event, and the finds of
-both passes are read together, except that what the first pass found is not
-struck by a test the second makes for a target outside it, as a handler makes
-that marks the chosen row among its siblings. A row that holds an element and
-shows no pointer cursor reads as a wrapper, so its handler runs on too, with
-sends over an open WebSocket held.
+is probed again, and at a wrapper the handler runs on. The finds of both passes
+are read together. A row that holds an element and shows no pointer cursor
+reads as a wrapper, so its handler runs on too, with sends over an open
+WebSocket held.
+
+After every event of both passes the DOM is put back as it was: the same nodes,
+order, attributes and text. An element keeps the path it had before the first
+event, and one drawn during an event is ignored when tested.
 
 Not seen: a handler that identifies its element another way (`tagName`, `id`,
 `parentNode`, jQuery's delegated matching of a tag or class); rows inside a
 wrapper that itself shows a pointer cursor; what a handler tests after a match
-on a pointer row, such as a star inside the row; rows the first pass did not
-find whose handler tests their siblings, or redraws them with an entry added
-above; and, where a row with no pointer cursor holds an element and its handler
-clears the whole list, the rows probed after it. Where such a handler removes
-the row after reading a child that itself holds an element, the child is listed
-for the row. Read as acting: an element a handler matches only to ignore,
-where it holds no other part. A handler that matches nothing runs to its end in
-that load.
+on a pointer row, such as a star inside the row. The DOM alone is put back: a
+handler that runs on and keeps its own state, such as a flag that makes it
+return early, can lose the rows probed after it. Read as acting: an element a
+handler matches only to ignore, where it holds no other part. A handler that
+matches nothing runs to its end in that load.
 
 Each closed <details> whose <summary> a person could click is then opened, as
 check-access.py opens it, and what it holds is listed too: a part there names
@@ -189,19 +190,36 @@ POINTER_JS_HERE
   const elsewhere = new Set();
   const wrappers = new Set();
   const kept = new WeakMap();
-  const keyOf = (el) => (kept.get(el) ?? pathOf(el)).join(' ');
+  const matched = [];
   let target = null;
-  let firstFinds = null;
+  let again = false;
+  const changes = new MutationObserver(() => {});
+  const undo = () => { // ruling:R1053-1
+    for (const r of changes.takeRecords().reverse()) {
+      if (r.type === 'characterData') r.target.data = r.oldValue;
+      else if (r.type === 'childList') {
+        for (const n of r.addedNodes) n.remove();
+        for (const n of r.removedNodes) r.target.insertBefore(n, r.nextSibling);
+      } else if (r.oldValue === null) r.target.removeAttributeNS(r.attributeNamespace, r.attributeName);
+      else if (r.attributeNamespace === null) r.target.setAttribute(r.attributeName, r.oldValue);
+      else r.target.setAttributeNS(r.attributeNamespace, r.attributeName, r.oldValue);
+    }
+    changes.takeRecords();
+  };
   const record = (el, selector) => {
     const by = window.event?.currentTarget;
-    if (!target || !by || !el.isConnected || el === document.body || el === document.documentElement) return;
-    const key = keyOf(el);
-    if (!contains.call(el, target)) { if (!firstFinds?.has(key)) elsewhere.add(key); return; }
+    if (!target || !by || !el.isConnected || !kept.has(el) || el === document.body || el === document.documentElement) return;
+    const key = kept.get(el).join(' ');
+    if (!contains.call(el, target)) {
+      if (matched.every((m) => contains.call(m, el))) elsewhere.add(key); // ruling:R1053-1
+      return;
+    }
     if (by !== window && by !== document && (by === el || !contains.call(by, el))) return;
     found.set(key, selector);
+    matched.push(el);
     const wrapper = el.firstElementChild !== null && !showsPointer(el);
     if (wrapper) wrappers.add(key);
-    if (!(firstFinds && wrapper)) throw STOP; // ruling:R1032-1
+    if (!(again && wrapper)) { matched.length = 0; throw STOP; } // ruling:R1032-1
   };
   const watch = (name, test) => {
     const real = Element.prototype[name];
@@ -250,23 +268,24 @@ POINTER_JS_HERE
     const all = [...document.body.querySelectorAll('*')];
     for (const el of all) kept.set(el, pathOf(el));
     const probed = all.filter((el) => !el.closest(NATIVE) && !el.closest('svg') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    changes.observe(document, { subtree: true, childList: true, attributeOldValue: true, characterDataOldValue: true });
     const probe = (list) => {
       for (const el of list) {
         for (const type of ACT_EVENTS_JSON) {
-          const now = el.isConnected ? el : atPath(kept.get(el));
-          if (!now) break;
           const event = new (kindOf(type))(type, { bubbles: true, cancelable: true, composed: true });
-          target = now;
-          now.dispatchEvent(event);
+          matched.length = 0;
+          target = el;
+          el.dispatchEvent(event);
           target = null;
+          undo();
         }
       }
     };
     probe(probed);
     const firstWrappers = [...wrappers];
     const within = (el) => firstWrappers.some((w) => (kept.get(el).join(' ') + ' ').startsWith(w + ' '));
-    firstFinds = new Set(found.keys());
-    probe(probed.filter(within).reverse());
+    again = true;
+    probe(probed.filter(within));
     const nested = (key, selector) => selector !== null && [...found].some(([outer, same]) => same === selector && key.startsWith(outer + ' '));
     return [...found].filter(([key, selector]) => !elsewhere.has(key) && !nested(key, selector)).map(([key]) => key.split(' ').map(Number));
   };
