@@ -4,7 +4,7 @@
 
 define $prose = css:p, li, dd, blockquote
 define $copy = css:p, li, dd, dt, blockquote, figcaption, caption, td, th, label, small, h1, h2, h3, h4, h5, h6
-define $text = css:p, li, dd, dt, blockquote, figcaption, caption, td, th, label, small, h1, h2, h3, h4, h5, h6, a, button, span, strong, em, b, i, code
+define $text = css:p, li, dd, dt, blockquote, figcaption, caption, td, th, label, small, h1, h2, h3, h4, h5, h6, a, button, span, strong, em, b, i, code, div where bare-div = 0
 define $number = ^[-+−]?[£$€]?(\d{1,3}(,\d{3})+|\d{1,3})(\.\d+)?%?$
 define $amount = ^\(?[-+−]?([A-Z]{2,3})?\p{Sc}?\s?\d+([,.:\s]\d+)*(\s?(%|°[CF]?|\p{Sc}|(?!(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|st|nd|rd|th)[a-z]*\b)[A-Za-z]{1,6}))?(/[a-z]+)?\*?\)?$
 # guess, #936 ruling:R936-2
@@ -246,7 +246,7 @@ vault.gradient-kind | css:body * where over-image = 1 where text matches ^$ $gra
 vault.gradient-kind | $gradients | style:background-image | not matches (radial|conic)-gradient\(.*url\(
 vault.gradient-kind | $gradients | style:background-image | not matches radial-gradient\(.*radial-gradient\(
 vault.gradient-kind | css:body, body :not(progress, meter, [role=progressbar], [role=meter], [role=img]) $gradient where in-part:chart = 0 where style:border-top-left-radius not matches ^(50|100)%$ $not-pill | style:background-image | not matches conic-gradient
-vault.gradient-space | $gradients where stop-distance >= 2 | style:background-image | matches \bin (oklab|oklch)\b|(?<![\w-])(oklab|oklch|lab|lch|color)\(
+vault.gradient-space | $gradients where midpoint-gap >= 2 | style:background-image | matches \bin (oklab|oklch)\b|(?<![\w-])(oklab|oklch|lab|lch|color)\(
 vault.gradient-text | $gradients where text matches \S where in-part:brand-fill = 0 | style:background-clip | not matches \btext\b
 vault.gradient-place | css:form, table, tr, td, th, fieldset, [role=grid], [role=row], [role=gridcell], [role=listbox], [role=option], input:not([type=range], [type=color]), textarea, select, :has(> :is(form, table, [role=grid], [role=listbox])) | style:background-image | not matches gradient\(
 vault.gradient-place | css:body, body * where in-part:hero = 1 | style:background-image | not matches radial-gradient
@@ -274,7 +274,7 @@ vault.true-faces | $text where lang matches ^(zh|ja|ko)\b | style:font-synthesis
 vault.true-faces | $text where lang matches ^(zh|ja|ko)\b | style:font-synthesis-style | = none
 vault.kerning | $text where style:font-family not matches (?i)mono | style:font-kerning | != none
 vault.kerning | $text where style:font-family not matches (?i)mono | style:text-rendering | != optimizespeed
-vault.font-stack | $text | style:font-family | matches (^|,\s*)(serif|sans-serif|monospace|system-ui|ui-[a-z-]+|cursive|fantasy|math|fangsong)$
+vault.font-stack | $text | style:font-family | matches (^|,\s*)(serif|sans-serif|monospace|system-ui|ui-[a-z-]+|cursive|fantasy|math|fangsong)(?i:\s*,\s*("[^"]*(emoji|symbol)[^"]*"|[^,"]*(emoji|symbol)[^,"]*))*$
 vault.fallback-metrics | $text where swap-face = 1 | fallback-matched | = 1
 vault.axis-properties | $text | style:font-optical-sizing | = auto
 vault.axis-properties | $text | style:font-variation-settings | not matches "(wght|wdth|opsz|ital|slnt)"
@@ -302,7 +302,7 @@ define $body-prose = css::is(p, li, dd, blockquote):not(:is(nav, [role=navigatio
 define $dense-text = css:td, th, :is(td, th) :is(p, li, dd, blockquote)
 vault.type-size | $body-prose | style:font-size | >= 16px
 vault.type-size | $body-prose | style:font-size times xheight | >= 8.32px
-vault.type-size | $body-prose where webfont = 1 | style:font-size-adjust | != none
+vault.type-size | $body-prose where webfont = 1 | fallback-matched | = 1
 vault.type-size | $dense-text | style:font-size | >= 14px
 vault.type-size | $dense-text | style:font-size times xheight | >= 7.28px
 vault.type-floor | $text | style:font-size | >= 11px
@@ -341,15 +341,17 @@ vault.heading-space | $headings where space-ratio present | space-ratio | >= 1.5
 # Typography: tracking
 vault.type-tracking | $text where style:text-transform = uppercase | style:letter-spacing | between 0.05em and 0.10em
 define $typed-caps = ^(?=.*[A-ZÀ-ÖØ-Þ]{2})(?=(?:[^A-Z]*[A-Z]){3})(?:[A-ZÀ-ÖØ-Þ]|[^\w]|[\d_])*$
-define $set-small = where style:text-transform != uppercase where text not matches $typed-caps
-vault.type-tracking | css:abbr, p, li, dt, dd, td, th, span, strong, a, button, label, small, h1, h2, h3, h4, h5, h6 where text matches $typed-caps | style:letter-spacing | between 0.05em and 0.10em
+# The faces vault.type-tracking's source names a maker's curve for ruling:R1059-3
+define $judged-size = where style:text-transform != uppercase where text not matches $typed-caps where family not matches ^(inter( var| variable| display)?|intervariable|roboto( flex)?|ibm plex .+|sf[ -](pro|ui).*|new york|-apple-system|blinkmacsystemfont)$
+vault.type-tracking | css:abbr, p, li, dt, dd, td, th, span, strong, a, button, label, small, h1, h2, h3, h4, h5, h6, div where bare-div = 0 where text matches $typed-caps | style:letter-spacing | between 0.05em and 0.10em
 vault.type-tracking | $text where style:font-variant-caps matches small-caps | style:letter-spacing | between 0.05em and 0.10em
-vault.type-tracking | $prose where style:font-size >= 13px where style:font-size < 22px $set-small | style:letter-spacing | = 0px
-vault.type-tracking | $headings where style:font-size >= 13px where style:font-size < 22px $set-small | style:letter-spacing | = 0px
-vault.type-tracking | $text where style:font-size <= 12px $set-small | style:letter-spacing | >= 0.025em
-vault.type-tracking | $headings where style:font-size >= 22px where style:font-size < 32px $set-small | style:letter-spacing | between -0.01em and 0em
-vault.type-tracking | $headings where style:font-size >= 32px where style:font-size < 64px $set-small | style:letter-spacing | between -0.02em and 0em
-vault.type-tracking | $headings where style:font-size >= 64px $set-small | style:letter-spacing | between -0.03em and 0em
+vault.type-tracking | $prose where style:font-size >= 13px where style:font-size < 22px $judged-size | style:letter-spacing | = 0px
+vault.type-tracking | $headings where style:font-size >= 13px where style:font-size < 22px $judged-size | style:letter-spacing | = 0px
+vault.type-tracking | css:div where bare-div = 0 where style:font-size >= 13px where style:font-size < 22px $judged-size | style:letter-spacing | = 0px
+vault.type-tracking | $text where style:font-size <= 12px $judged-size | style:letter-spacing | >= 0.025em
+vault.type-tracking | $headings where style:font-size >= 22px where style:font-size < 32px $judged-size | style:letter-spacing | between -0.01em and 0em
+vault.type-tracking | $headings where style:font-size >= 32px where style:font-size < 64px $judged-size | style:letter-spacing | between -0.02em and 0em
+vault.type-tracking | $headings where style:font-size >= 64px $judged-size | style:letter-spacing | between -0.03em and 0em
 vault.type-tracking | $text | style:letter-spacing | >= -0.03em
 vault.type-tracking | $text where style:font-weight >= 700 | style:letter-spacing | >= 0em
 vault.type-tracking | $text where style:font-stretch < 100% | style:letter-spacing | >= 0em
@@ -367,8 +369,7 @@ vault.centred-text | $cell where style:text-align = center where passage-lines >
 vault.centred-text | $caption where style:text-align = center where passage-lines >= 1 | passage-lines | $centred-lines
 vault.centred-text | css:blockquote where style:text-align = center | lines | $centred-lines
 define $aligned-blocks = css:p, blockquote, dd, figcaption, h1, h2, h3, h4, h5, h6, li, li :not(li :is($not-in-cell, dt, table), li :is($not-in-cell, dt, table) *)
-vault.alignment-count | $aligned-blocks where own-lines > 3 | distinct text-edge within css:section, article, aside, main, header, footer, nav, form | <= 1
-vault.alignment-count | $aligned-blocks where own-lines >= 1 where style:text-align != center | distinct text-edge within css:section, article, aside, main, header, footer, nav, form | <= 1
+vault.alignment-count | $aligned-blocks where own-lines >= 1 where centred-lines not in 1 or 2 or 3 | distinct text-edge within css:section, article, aside, main, header, footer, nav, form | <= 1
 define $justified = css:body * where own-text = 1 where style:text-align = justify
 define $spaced = where lang not matches ^(ja|zh|th|lo|km|my)\b
 vault.justify-space | $justified $spaced | style:text-justify | not in inter-character or distribute
@@ -405,7 +406,7 @@ vault.text-wrap | $balanced-role where lines <= 6 where style:text-align = cente
 vault.text-wrap | css:h1, h2, h3, h4, h5, h6, [role=heading], figcaption, caption, blockquote:not(:has(p)), blockquote p where lines > 6 | style:text-wrap-style | = pretty
 vault.text-wrap | css:p:not(blockquote p, figcaption p, [contenteditable] *), li:not(nav *, blockquote li, figcaption li, [contenteditable] *), li:not(nav *) div:not(:has(div, p), [contenteditable], [contenteditable] *) | style:text-wrap-style | = pretty
 define $editable = [contenteditable]:not([contenteditable=false i])
-vault.edit-wrap | css:textarea, $editable, $editable :is(p, li, div, h1, h2, h3, h4, h5, h6, blockquote) | style:text-wrap-style | in stable or auto
+vault.edit-wrap | css:textarea, $editable, $editable :is(p, li, div, h1, h2, h3, h4, h5, h6, blockquote) where wrap-set = 1 | style:text-wrap-style | in stable or auto
 vault.text-columns | css:body * where style:column-count != auto $running-text | screens | <= 1
 vault.text-columns | css:body * where style:column-width != auto $running-text | screens | <= 1
 vault.text-columns | $headings where parent style:column-count != auto | style:column-span | = all
@@ -552,8 +553,7 @@ vault.card-treatment | $resting-card | distinct style:border-top-width+border-ri
 vault.card-treatment | $resting-card where style:border-top-style != none | distinct style:border-top-color within parent | <= 1
 vault.card-treatment | $resting-card where style:border-left-style != none | distinct style:border-left-color within parent | <= 1
 vault.card-treatment | $resting-card where style:border-bottom-style != none | distinct style:border-bottom-color within parent | <= 1
-# guess, #1037: soft is any blur
-vault.border-shadow | css:body * where style:box-shadow matches \)\s-?[\d.]+px -?[\d.]+px [1-9] where style:position not in fixed or absolute or sticky where style:border-top-width > 0px where style:border-top-width <= 1px | style:border-top-color as alpha | = 0
+vault.border-shadow | css:body * where wide-shadow = 1 where style:position not in fixed or absolute or sticky where style:border-top-width > 0px where style:border-top-width <= 1px | style:border-top-color as alpha | = 0
 vault.image-edge | part:image | style:outline-style | = solid
 vault.image-edge | part:image | style:outline-width | = 1px
 vault.image-edge | part:image | style:outline-offset | = -1px
@@ -601,7 +601,7 @@ vault.forced-colour-edges | $restyled-native-widget $no-outline | style:border-t
 vault.forced-colour-edges | css:input[type=file] where style:border-top-width = 0px | style:border-top-width of ::file-selector-button | > 0px
 
 under print
-vault.table-print-header | css:thead | style:display | = table-header-group
+vault.table-print-header | css:thead where parent screens > 1 | style:display | = table-header-group
 vault.table-print-header | css:table:not([role=presentation], [role=none], :has(> thead > tr > :is(th, td))) where screens > 1 | tag | != table
 
 compare scheme=light scheme=dark
