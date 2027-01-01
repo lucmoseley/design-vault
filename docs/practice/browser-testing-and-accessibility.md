@@ -69,6 +69,15 @@ Researched: 2026-11-13
 - Playwright's `clock.run_for` runs each frame's timers side by side, so a page can leave before a frame's earlier timer fires; stop the clock short of the leave (measured, #1067) [standard or field body, for the tool's own behaviour].
 - Research: #1067.
 
+## Playing a page frame by frame
+
+- Play motion on Chromium's virtual time, so the page's clock moves only when a frame is granted: pause the policy before the load, navigate with `wait_until="commit"`, and for each frame send `Emulation.setVirtualTimePolicy` with a budget of one frame, wait for `virtualTimeBudgetExpired`, then `HeadlessExperimental.beginFrame`. Chromium's `headless/test/data/protocol/helpers/virtual-time-controller.js` and the DevTools Protocol's `HeadlessExperimental.pdl`, read on `main` 2027-01-01 (#1092) [vendor code]. `stepped.py` owns it.
+- The launch flags act on the whole browser and nothing draws until a frame is granted: a stepped page takes its own browser (measured, #1095).
+- `scrollTo` returns a promise that resolves once a frame is drawn, so an `evaluate` that returns it waits for ever; put the call in a braced body (Chromium 161 under Playwright 1.66.1, measured, #1095).
+- A fetch that never ends (server-sent events, a long poll) holds `pauseIfNetworkFetchesPending` for ever; `advance` plays on past it. A script that waits inside one frame for `performance.now()` to move never returns, and `Runtime.evaluate` unanswered tells it from the fetch (measured, #1095).
+- Playwright's `page.clock` is no substitute: see Driving a page into its states.
+- Research: #1092.
+
 ## A browser that stops answering
 
 - `page.evaluate`, `page.content` and `page.set_viewport_size` take no timeout, so `set_default_timeout` does not bound them; `CDPSession.send` takes `timeout`, with none by default. Playwright 1.66.1, signatures read from the installed package [standard or field body, for the tool's own behaviour]

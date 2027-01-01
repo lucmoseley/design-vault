@@ -9,8 +9,6 @@ const loop = document.getElementById("loop");
 const FRAMES = 12;
 let frame = 0;
 setTimeout(() => requestAnimationFrame(function tick() {
-  const held = performance.now();
-  while (performance.now() - held < 350);
   loop.style.transform = `translateX(${300 * frame / FRAMES}px)`;
   if (frame++ < FRAMES) requestAnimationFrame(tick);
 }), 400);

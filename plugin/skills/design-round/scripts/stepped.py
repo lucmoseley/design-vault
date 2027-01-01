@@ -1,0 +1,116 @@
+"""The frame order of Chromium's own test helper:
+https://chromium.googlesource.com/chromium/src/+/main/headless/test/data/protocol/helpers/virtual-time-controller.js
+"""
+
+import asyncio
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import siblings  # noqa: E402
+
+runner = siblings.load(HERE, "runner.py")
+pace = siblings.load(HERE, "flow-pace.py")
+
+ARGS = (
+    "--enable-begin-frame-control",
+    "--run-all-compositor-stages-before-draw",
+    "--disable-threaded-animation",
+    "--disable-threaded-scrolling",
+    "--disable-checker-imaging",
+    "--disable-new-content-rendering-timeout",
+)
+FRAME_MS = 1000 / pace.FPS
+FETCH_WAIT_S = 5  # guess, #1095
+PROBE_S = runner.UNANSWERED_S - 2 * FETCH_WAIT_S - 2
+STUCK = (
+    "a frame never ended: a script that waits for performance.now() or Date.now() "
+    "to move never returns, as the page's clock moves only between frames"
+)
+
+
+class Stepped:
+    def __init__(self, context):
+        self.page = context.new_page()
+        self.cdp = context.new_cdp_session(self.page)
+        paused = self.cdp.send("Emulation.setVirtualTimePolicy", {"policy": "pause"})
+        self.base = paused["virtualTimeTicksBase"]
+        self.frames = 0
+        self.policy = "pauseIfNetworkFetchesPending"
+
+    def load(self, url, timeout):
+        self.page.goto(url, wait_until="commit", timeout=runner.LOAD_TIMEOUT_MS)
+        self.until(
+            lambda: self.page.evaluate("() => document.readyState === 'complete'"),
+            timeout,
+            "the page never finished loading",
+        )
+
+    def until(self, ready, timeout, why):
+        played = 0
+        while not ready():
+            if played >= timeout:
+                raise runner.PageTimeoutError(why)
+            self.frame()
+            played += FRAME_MS
+
+    def play(self, ms):
+        for _ in range(math.ceil(ms / FRAME_MS - 1e-9)):
+            self.frame()
+
+    def frame(self):
+        self.frames += 1
+        self.cdp._sync(self._frame())
+
+    async def _frame(self):
+        session = self.cdp._impl_obj
+        spent = asyncio.get_running_loop().create_future()
+
+        def expired(*_):
+            if not spent.done():
+                spent.set_result(None)
+
+        def send(method, params):
+            return session.send(method, params, timeout=None)
+
+        def grant():
+            return send(
+                "Emulation.setVirtualTimePolicy",
+                {"policy": self.policy, "budget": FRAME_MS},
+            )
+
+        async def drawn():
+            await grant()
+            await spent
+            await send(
+                "HeadlessExperimental.beginFrame",
+                {
+                    "frameTimeTicks": self.base + self.frames * FRAME_MS,
+                    "interval": FRAME_MS,
+                },
+            )
+
+        session.once("Emulation.virtualTimeBudgetExpired", expired)
+        task = asyncio.ensure_future(drawn())
+        try:
+            done, _ = await asyncio.wait({task}, timeout=FETCH_WAIT_S)
+            if not done:
+                try:
+                    await asyncio.wait_for(
+                        send("Runtime.evaluate", {"expression": "1"}), PROBE_S
+                    )
+                except TimeoutError:
+                    raise runner.HungCallError(STUCK) from None
+                if not spent.done():
+                    self.policy = "advance"
+                    await grant()
+                done, _ = await asyncio.wait({task}, timeout=FETCH_WAIT_S)
+                if not done:
+                    raise runner.HungCallError(STUCK)
+            task.result()
+        finally:
+            task.cancel()
+            session.remove_listener("Emulation.virtualTimeBudgetExpired", expired)
