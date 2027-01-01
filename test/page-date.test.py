@@ -1,4 +1,3 @@
-import functools
 import http.server
 import os
 import pathlib
@@ -56,7 +55,6 @@ class Site(localhost.Quiet, http.server.BaseHTTPRequestHandler):
 
 OUT = ("--out", "{at}/out")
 NARROW = (*OUT, "--widths", "390-390")
-STATE, FLOW_RECORDS = "check-state.py", "check-flow.py --records"
 RUNS = {
     "check-measure.py": ("--widths", "390,1440"),
     "check-layout.py": (*NARROW, "--text", "zoom"),
@@ -69,9 +67,9 @@ RUNS = {
     "check-style.py": NARROW,
     "check-markup.py": OUT,
     "check-cross.py": OUT,
-    STATE: OUT,
+    "check-state.py": OUT,
     "check-flow.py": OUT,
-    FLOW_RECORDS: (*OUT, "--parts", "{at}/parts.json"),
+    "check-flow.py --records": (*OUT, "--parts", "{at}/parts.json"),
     "check-frames.py last": (*OUT, "--at", "#mover", "--asset", "{at}/asset.svg"),
     "check-frames.py hash": (*OUT, "--times", "0"),
     "probe.py": (*NARROW, "--table", "{at}/probe.table"),
@@ -113,12 +111,19 @@ class PageDate(unittest.TestCase):
             self.assertEqual(set(Site.days), {"2027-1-20"}, said)
 
 
+def dated(name):
+    def test(self):
+        self.assert_dated(name)
+
+    return test
+
+
 for each in RUNS:
     slug = re.sub(r"\W+", "_", each)
     setattr(
         PageDate,
         f"test_every_page_{slug}_opens_is_on_the_date_given_928",
-        functools.partialmethod(PageDate.assert_dated, each),
+        dated(each),
     )
 
 
