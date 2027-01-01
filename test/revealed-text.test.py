@@ -27,7 +27,7 @@ def page(on_seen, box="width: 900px", shut=False):
         " section { margin-top: 3000px; opacity: 0 } .in { opacity: 1 }"
         " summary { min-height: 48px }"
         f" #late {{ color: #ddd; font-size: 9px; white-space: nowrap; {box} }}</style>"
-        f'<main><h1>Reveal</h1>{section}</main>'
+        f"<main><h1>Reveal</h1>{section}</main>"
         "<script>new IntersectionObserver((seen) => { for (const s of seen)"
         f" {on_seen}; }}).observe(document.querySelector('section'));</script></html>"
     )
@@ -66,9 +66,9 @@ class RevealedText(unittest.TestCase):  # #1034
             )
 
     def access(self, code, on_seen, *args, answers="access.json", **shape):
-        return self.checked(
-            "check-access.py", answers, code, on_seen, *args, **shape
-        )[0]
+        return self.checked("check-access.py", answers, code, on_seen, *args, **shape)[
+            0
+        ]
 
     def test_access_judges_a_revealed_section(self):
         self.assertRegex(self.access(1, ONCE), r"vault\.contrast.*FAIL\n.*p#late")
