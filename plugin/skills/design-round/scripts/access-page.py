@@ -205,10 +205,11 @@ const visiblePart = (el, r, within = clipTo) => {
 };
 const sideways = (e) => e.scrollWidth > e.clientWidth && /auto|scroll/.test(css(e).overflowX);
 // #1063
+const runsBack = (cs) => (cs.direction === 'rtl') !== (/flex/.test(cs.display) && cs.flexDirection === 'row-reverse');
 const broughtIn = (r, e) => {
   if (!sideways(e)) return clipTo(r, e);
   const q = box(e.getBoundingClientRect()), edge = q[0] + e.clientLeft;
-  const start = edge - e.scrollLeft - (css(e).direction === 'rtl' ? e.scrollWidth - e.clientWidth : 0);
+  const start = edge - e.scrollLeft - (runsBack(css(e)) ? e.scrollWidth - e.clientWidth : 0);
   const m = meet(r, [start, q[1], start + e.scrollWidth, q[3]]);
   if (empty(m)) return m;
   const w = Math.min(m[2] - m[0], e.clientWidth), x = Math.min(Math.max(m[0], edge), edge + e.clientWidth - w);
