@@ -490,8 +490,7 @@ def run(at):
                 timeout=at.timeout,
                 wait=at.wait,
             ) as (page, revealed):
-                for missed in revealed.unread:
-                    unread.setdefault(tuple(missed), set()).add(w)
+                reveal.tally(unread, revealed.unread, w)
                 found[w] = profile(page)
     return found, reveal.listed(unread)
 

@@ -461,7 +461,7 @@ def parts_of(html, packet):
         cwd=VAULT,
         timeout=RENDER_TIMEOUT,
     )
-    if mapped.returncode > 1 or not (packet / "pm/parts.json").exists():
+    if mapped.returncode not in (0, 1, 6) or not (packet / "pm/parts.json").exists():
         raise RuntimeError(
             f"parts-map.py exit {mapped.returncode} on {html}: {(mapped.stderr or mapped.stdout).strip()}"
         )

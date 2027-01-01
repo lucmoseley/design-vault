@@ -203,6 +203,7 @@ class StaticPill(unittest.TestCase):
                 "viewports",
                 "unread_stylesheets",
                 "unopened",
+                "text_not_judged",
                 "answers",
                 "parts",
             ],
@@ -801,7 +802,11 @@ class FollowedLinks(unittest.TestCase):  # #863
         self.assertEqual(self.dead("sixth-route")["Instagram"], "#")
 
     def test_a_page_that_only_reacts_to_scrolling_saves_no_link(self):
-        self.assertEqual(self.dead("landing")["Instagram"], "#")
+        code, out, err, found, _ = DONE["landing"]
+        self.assertEqual(code, 6, out + err)
+        self.assertEqual([u["subject"] for u in found["text_not_judged"]], ["button"])
+        dead = {p["text"]: p["dead"] for p in found["parts"] if p["role"] == "link"}
+        self.assertEqual(dead["Instagram"], "#")
 
 
 class ServedLoads(unittest.TestCase):  # #863
