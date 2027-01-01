@@ -94,8 +94,9 @@ is in, or draws only what also differs by chance from one load of the page to
 the next. gate.js tally fails
 vault.affordance on each dead part, whatever it looks like.
 
-scroll-reveal.py scrolls a page that watches its scrolling once through after
-each load, and inside each <details> opened. Text it could not judge is listed as
+scroll-reveal.py scrolls a page that watches its scrolling once through at each
+width before its parts are listed or probed, and inside each <details> opened.
+Text it could not judge is listed as
 text not judged, in the report and parts.json's "text_not_judged", and a
 vault.one-target that would have passed answers "not judged".
 
@@ -733,7 +734,7 @@ def with_dead_links_followed(browser, at, width, got):
 
 def run(at):
     with conditions.chromium(at) as browser:
-        found, unopened, hidden = mapped(browser, at)
+        found, unopened, not_judged = mapped(browser, at)
         found = [
             (name, with_dead_links_followed(browser, at, width, got))
             for (name, got), (_, width, _) in zip(
@@ -744,13 +745,13 @@ def run(at):
             number(found),
             sorted({u for _, got in found for u in got["unread"]}),
             unopened,
-            reveal.listed(hidden),
+            reveal.listed(not_judged),
         )
 
 
 def mapped(browser, at):
     with contextlib.ExitStack() as opened:
-        found, pages, unopened, hidden = [], [], [], {}
+        found, pages, unopened, not_judged = [], [], [], {}
         for name, width, _ in conditions.VIEWPORTS:
             page = opened.enter_context(
                 reveal.open_watched(
@@ -765,16 +766,15 @@ def mapped(browser, at):
             above = page.evaluate(ABOVE_JS)
             conditions.refuse_failed_faces(page)
             paths = delegated(browser, at, width) if above else []
-            got, unread, late = listed_in_every_state(page, name, paths)
-            for text in revealed.unread + late.unread:
-                hidden.setdefault(tuple(text), set()).add(width)
+            got, unopened_here, missed = listed_in_every_state(page, name, paths)
+            reveal.tally(not_judged, revealed.unread + missed, width)
             pages.append((page, paths))
             found.append((name, got))
-            unopened += [u for u in unread if u not in unopened]
+            unopened += [u for u in unopened_here if u not in unopened]
         parts = number(found)
         for (page, paths), (name, got) in zip(pages, found, strict=True):
             draw_keys(page, at.out, name, ids_at(parts, got), paths=paths)
-        return found, unopened, hidden
+        return found, unopened, not_judged
 
 
 def key_image(viewport, n):
@@ -782,19 +782,18 @@ def key_image(viewport, n):
 
 
 def map_opened(page, opened, paths):
-    conditions.settle(page)
     return page.evaluate(MAP_JS, [paths, opened])
 
 
 def listed_in_every_state(page, name, paths):
     got = page.evaluate(MAP_JS, [paths])
-    readings, unread, late = reveal.read_each_opened(
+    readings, unopened, missed = reveal.read_each_opened(
         page, functools.partial(map_opened, paths=paths)
     )
     for n, more in enumerate((r for r in readings if r["parts"]), 1):
         got["parts"] += [p | {"image": key_image(name, n)} for p in more["parts"]]
         got["fragments"] += more["fragments"]
-    return got, unread, late
+    return got, unopened, missed
 
 
 def draw_keys(page, out, name, listed, *, paths):
@@ -820,16 +819,17 @@ def draw_keys(page, out, name, listed, *, paths):
 
 
 def delegated(browser, at, width):
-    with conditions.open_page(
+    with reveal.open_watched(
         browser,
         at.url,
         width=width,
         timeout=at.timeout,
         init_scripts=(PROBE_JS,),
     ) as page:
-        conditions.settle(page)
-        page.route("**/*", lambda route: route.abort())
+        looping = conditions.settle(page)
         page.evaluate(OPEN_ALL_JS)
+        reveal.through(page, looping)
+        page.route("**/*", lambda route: route.abort())
         return page.evaluate("() => window.__partsMapProbe()")
 
 
@@ -999,16 +999,16 @@ def main(argv):
     )
     if code:
         return code
-    parts, unread, unopened, hidden = got
+    parts, unread, unopened, not_judged = got
     answer = one_target(parts)
-    answer["answer"] = reveal.held_back(answer["answer"], hidden)
+    answer["answer"] = reveal.held_back(answer["answer"], not_judged)
     for p in parts:
         del p["path"]
     found = {
         "viewports": {name: [w, h] for name, w, h in conditions.VIEWPORTS},
         "unread_stylesheets": unread,
         "unopened": unopened,
-        "text_not_judged": hidden,
+        "text_not_judged": not_judged,
         "answers": {"vault.one-target": answer},
         "parts": parts,
     }

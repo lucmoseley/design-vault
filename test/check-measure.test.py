@@ -505,6 +505,30 @@ class DetailsCounted(unittest.TestCase):
         got = self.counted(TALL + TOO_LONG_LATE + reveal_js(""))
         self.assertEqual([subject for subject, _ in got["hidden"]], ["p.late"])
 
+    def test_only_running_text_left_uncounted_is_listed_1076(self):
+        faded = (
+            "<style>.late { opacity: 0 } .late.in { opacity: 1 }</style>"
+            f'{TALL}<p class="late" style="width:60ch">{WORDS}</p>'
+            + reveal_js(
+                "for (const s of seen) s.target.classList.toggle('in', s.isIntersecting);"
+            )
+        )
+        hidden_nav = (
+            "<style>.late { visibility: hidden }</style>"
+            f'{TALL}<nav><a class="late" href="#a">Home</a></nav>' + reveal_js("")
+        )
+        for name, body in (("faded", faded), ("nav", hidden_nav)):
+            with self.subTest(name):
+                self.assertEqual(self.counted(body)["hidden"], [])
+
+    def test_a_details_the_page_shuts_on_scroll_is_still_counted_1076(self):
+        shuts = (
+            "<script>addEventListener('scroll', () =>"
+            " { document.querySelector('details').open = false; })</script>"
+        )
+        got = self.counted(details(TALL + TOO_LONG) + shuts)
+        self.assertEqual([b["opened"] for b in got["out"]], [True])
+
     def lines_and_measurements(self, body, setup="() => {}"):
         with (
             tempfile.TemporaryDirectory() as folder,

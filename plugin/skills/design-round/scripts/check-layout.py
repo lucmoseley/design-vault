@@ -179,7 +179,6 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 
 records = siblings.load(HERE, "layout-records.py")
-details = siblings.load(HERE, "drive-details.py")
 loads = siblings.load(HERE, "layout-loads.py")
 spacing = siblings.load(HERE, "layout-spacing.py")  # ruling:R957-1
 page_icons = siblings.load(HERE, "page-icons.py")
@@ -837,8 +836,7 @@ def load_noted(page, url, at, width, **view):
 
 
 def note_unread(revealed, at, width):
-    for found in revealed.unread:
-        at.unread.setdefault(tuple(found), set()).add(width)
+    reveal.tally(at.unread, revealed.unread, width)
 
 
 def watched_context(browser, **options):
@@ -1050,7 +1048,7 @@ def read_records(viewer, page, width, rec):
     checks = rec.checks
     if "line-length" in checks:
         blocks, facts, unopened, late = read_lines(page, rec)
-        note_unread(late, at, width)
+        reveal.tally(at.unread, late, width)
         if unopened:
             rec.unmet["line-length"] = "; ".join(unopened)
         rec.add(

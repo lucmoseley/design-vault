@@ -530,6 +530,20 @@ class PartsOf(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, r"exit \d+ on .*none\.html: \S"):
             runner.parts_of(work / "none.html", work)
 
+    def test_a_map_with_text_not_judged_is_still_read(self):  # #1076
+        work = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        runner = load_runner(str(work))
+
+        def mapped(argv, **_):
+            if "--out" in argv:
+                (work / "pm").mkdir()
+                (work / "pm/parts.json").write_text("{}")
+            return subprocess.CompletedProcess(argv, 6, "", "")
+
+        with mock.patch.object(runner.subprocess, "run", mapped):
+            runner.parts_of(work / "p.html", work)
+
 
 class ClaudeBin(unittest.TestCase):
     def test_the_bare_name_stands_where_the_var_is_unset(self):

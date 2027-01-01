@@ -25,8 +25,8 @@ too; one out of range is marked. A script that leaves one unchanged for 0.25 s
 after it opens is not waited for.
 
 scroll-reveal.py scrolls a page that watches its scrolling once through at each
-width, and inside each <details> opened. Text it could not judge is listed as
-text not judged.
+width, and inside each <details> opened. Running text it could neither count nor
+judge is listed as text not judged.
 
 The page is shown at the machine's own time, or with --date at noon on that day,
 and its clock runs on from there. The report prints the day: give it as --date
@@ -214,6 +214,12 @@ async (opened) => {
       .filter((l) => l.text);
     if (set.length) out.push({ block: label(b), at: order.get(b), size: parseFloat(getComputedStyle(b).fontSize), lines: set, opened: Boolean(opened) });
   }
+  const counted = new Set([...blocks.values()].flat());
+  const uncounted = (n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.data) && !counted.has(n) && !elsewhere(n);
+  window.__unjudged = [...(window.__vaultUnread ?? [])]
+    .filter(([el]) => [...el.childNodes].some(uncounted) && !el.closest(NOT_SET) && !el.closest(NOT_RUNNING) &&
+      !/^(pre|nowrap)/.test(getComputedStyle(el).whiteSpace))
+    .map(([el, why]) => [label(el), why]);
   return out;
 }
 """
@@ -332,8 +338,7 @@ def report(at, breaks, results):
 def hidden_text(results):
     unread = {}
     for width, r in results:
-        for found in r["hidden"]:
-            unread.setdefault(tuple(found), set()).add(width)
+        reveal.tally(unread, r["hidden"], width)
     return reveal.listed(unread)
 
 
@@ -394,21 +399,20 @@ def parse(argv):
     return at
 
 
-def opened_blocks(page, opened):
-    return page.evaluate(LINES_JS, opened)
+def read_blocks(page, opened=None):
+    blocks = page.evaluate(LINES_JS, opened)
+    return blocks, page.evaluate("() => window.__unjudged") + reveal.lost(page, None)
 
 
 def count(page, lo, hi):
-    revealed = reveal.through(page)
+    reveal.through(page)
     conditions.refuse_failed_faces(page)
-    blocks = page.evaluate(LINES_JS)
-    readings, unopened, late = reveal.read_each_opened(page, opened_blocks)
-    for reading in readings:
-        blocks += reading
-    return judge(blocks, lo, hi) | {
-        "unread": unopened,
-        "hidden": revealed.unread + late.unread,
-    }
+    blocks, unjudged = read_blocks(page)
+    readings, unopened, _ = reveal.read_each_opened(page, read_blocks)
+    for more, missed in readings:
+        blocks += more
+        unjudged += missed
+    return judge(blocks, lo, hi) | {"unread": unopened, "hidden": unjudged}
 
 
 def run(at):

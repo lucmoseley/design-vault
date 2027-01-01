@@ -420,7 +420,16 @@ class Revealed(typing.NamedTuple):
 
     @property
     def reasons(self):
-        return [f"{label}: {why}" for label, why in self.unread]
+        return _reasons(self.unread)
+
+
+def _reasons(unread):
+    return [f"{label}: {why}" for label, why in unread]
+
+
+def tally(unread, found, width):
+    for one in found:
+        unread.setdefault(tuple(one), set()).add(width)
 
 
 def _scroll(page):  # ruling:R929-1
@@ -497,16 +506,26 @@ def _read_each_through(walk, page, read):
         return read(page, *opened)
 
     readings, unopened = walk(page, scrolled)
-    return readings, unopened, Revealed(0, late)
+    return readings, unopened, late
+
+
+def _each_held_open(page, read):
+    def held(page, opened):
+        page.evaluate(details.SCOPE_JS, opened)
+        reading = read(page, opened)
+        page.evaluate(details.UNSCOPE_JS)
+        return reading
+
+    return details.read_each_opened(page, held)
 
 
 def read_each_opened(page, read):
-    return _read_each_through(details.read_each_opened, page, read)
+    return _read_each_through(_each_held_open, page, read)
 
 
 def read_each_scoped(page, read):
     readings, unopened, late = _read_each_through(details.read_each_scoped, page, read)
-    return readings, unopened + late.reasons
+    return readings, unopened + _reasons(late)
 
 
 def listed(unread, names=("subject", "why")):
