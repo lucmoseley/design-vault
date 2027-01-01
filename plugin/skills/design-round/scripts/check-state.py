@@ -26,7 +26,7 @@ reads one; a value's items are split by "; ". Blank lines and lines
 starting with # are skipped.
 
 A page may change by itself. Where the reveal, persist, release, single-key,
-space or expanded check would report a miss or a review, the page is first
+space, expanded, inverse or toast check would report a miss or a review, the page is first
 opened afresh and watched with no input, and the input repeated on fresh
 pages: a change that does not come again is not reported, nor, for reveal and
 persist, one the page makes too; space apart, which listens for its player to
@@ -34,8 +34,9 @@ play or pause.
 reveal and persist say a part the page changes itself is not judged, and
 release says so of a failed undo while any of the page changes.
 
-Where single-key, release or expanded finds a change the page also makes, the
-input is repeated on held pages instead: what the page had queued (timeouts,
+Where single-key, release, expanded, inverse or toast finds a change the page
+also makes, the input is repeated on held pages instead: what the page had
+queued (timeouts,
 intervals, animation and idle callbacks, posted tasks) does nothing, its
 running animations are paused, and what the input queues still runs. Where
 the page changes even so (a worker, a socket) and the input's change does not
@@ -1517,6 +1518,24 @@ def _inverse(page, el, lum):
     return None
 
 
+def _toasts(page, shown, sel):
+    return elements(
+        page,
+        "([els, sel]) => els.filter((e) => __st.text(e) && ((sel && e.matches(sel)) || __st.liveOf(e)))",
+        [shown, sel],
+    )
+
+
+def _report_repeated(run, line, ans, at, faults, met, again):
+    kept = run.comes_again(faults, again, _same_part)
+    for where, what in kept.values():
+        ans.miss(line, where, what)
+    if run.unsure:
+        ans.unjudged(line, at, OWN)
+    for _ in range(met):
+        ans.met(line)
+
+
 def _wrong_colours(page, els, lum, kind):
     faults = {}
     for el in els:
@@ -1538,25 +1557,11 @@ def _tip_faults(page, el, lum):
 
 
 def _toast_colours(page, _button, shown, *, sel, lum):
-    toasts = elements(
-        page,
-        "([els, sel]) => els.filter((e) => __st.text(e) && ((sel && e.matches(sel)) || __st.liveOf(e)))",
-        [shown, sel],
-    )
-    return _wrong_colours(page, toasts, lum, "toast")
+    return _wrong_colours(page, _toasts(page, shown, sel), lum, "toast")
 
 
 def check_inverse(run, line, ans):
     lum = line.value["lum"]
-
-    def judged(at, faults, met, again):
-        kept = run.comes_again(faults, again, _same_part)
-        for where, what in kept.values():
-            ans.miss(line, where, what)
-        if run.unsure:
-            ans.unjudged(line, at, OWN)
-        for _ in range(met):
-            ans.met(line)
 
     with run.page(hover_sheets=True) as page:
         for el in elements(page, HOVER_TARGETS):
@@ -1564,13 +1569,15 @@ def check_inverse(run, line, ans):
                 at = info(page, el)
                 faults, met = _tip_faults(page, el, lum)
                 again = at_path(at["path"], lambda p, t, _: _tip_faults(p, t, lum)[0])
-                judged(at, faults, met, again)
+                _report_repeated(run, line, ans, at, faults, met, again)
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
         toast = functools.partial(_toast_colours, sel=run.parts.get("toast"), lum=lum)
-        for i, _, at, (faults, met) in trial(run, page, after=toast):
-            judged(at, faults, met, pressed_again(run, i, toast))
+        for i, button, at, shown in trial(run, page):
+            faults, met = toast(page, button, shown)
+            again = pressed_again(run, i, toast)
+            _report_repeated(run, line, ans, at, faults, met, again)
 
 
 DEFAULT_JS = r"""(dialog) => {
@@ -3562,14 +3569,12 @@ def check_live_region(run, line, ans):
 
 def _toast_faults(page, button, shown, *, sel, ms):
     at = info(page, button)
-    toasts = elements(
-        page,
-        "([els, sel]) => els.filter((e) => __st.text(e) && ((sel && e.matches(sel)) || __st.liveOf(e)))",
-        [shown, sel],
-    )
+    toasts = [
+        (t, info(page, t), page.evaluate("(t) => !!__st.liveOf(t)", t))
+        for t in _toasts(page, shown, sel)
+    ]
     faults, met = {}, 0
-    for t in toasts:
-        where = info(page, t)
+    for t, where, live in toasts:
 
         def fault(kind, what, where=where):
             faults[(where["path"], kind)] = (where, what)
@@ -3580,7 +3585,7 @@ def _toast_faults(page, button, shown, *, sel, ms):
         ):
             moved = page.evaluate("() => __st.describe(document.activeElement)")
             fault("focus", f"it moves focus from {at['where']} to {moved}")
-        if not page.evaluate("(t) => !!__st.liveOf(t)", t):
+        if not live:
             fault("live", "it sits in no live region")
         action = page.evaluate_handle(
             "([t, shut]) => [...t.querySelectorAll('button, a[href]')].find((b) =>"
@@ -3611,14 +3616,10 @@ def check_toast(run, line, ans):
         _toast_faults, sel=run.parts.get(line.value["part"]), ms=line.value["ms"]
     )
     with run.page() as page:
-        for i, _, at, (faults, met) in trial(run, page, after=judge):
-            kept = run.comes_again(faults, pressed_again(run, i, judge), _same_part)
-            for where, what in kept.values():
-                ans.miss(line, where, what)
-            if run.unsure:
-                ans.unjudged(line, at, OWN)
-            for _ in range(met):
-                ans.met(line)
+        for i, button, at, shown in trial(run, page):
+            faults, met = judge(page, button, shown)
+            again = pressed_again(run, i, judge)
+            _report_repeated(run, line, ans, at, faults, met, again)
 
 
 def _navigations(page):

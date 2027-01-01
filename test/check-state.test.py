@@ -1254,6 +1254,21 @@ setInterval(()=>{q.innerHTML='<p role=tooltip id=t>Quote '+ ++k+'</p>'},%d)</scr
 )
 
 
+def offering_undo(after=""):
+    return (BESIDE_A_QUOTE % QUOTED).replace(
+        "s.textContent='Saved'}",
+        "s.innerHTML='Saved <a href=#u>Undo</a>';%s}" % after,
+    ) + "<a href=#u>Undo</a>"
+
+
+GOES_MS = 4000  # guess, #1073
+UNDO_GOES = "setTimeout(()=>{s.hidden=true},%d)" % GOES_MS
+LIGHT_TIP = (
+    "<style>#h{display:none;background:#fff;color:#000}#a:hover+#h{display:block}"
+    "</style><button type=button id=a>Rooms</button><p role=tooltip id=h>Six beds</p>"
+)
+
+
 class AToastBesideASwappingQuote(OwnChangesRun):  # #1073
     def test_the_swap_is_no_toast_of_the_pages_own_lightness(self):
         self.clean_source(BESIDE_A_QUOTE % QUOTED, "vault.inverse-surface")
@@ -1272,17 +1287,29 @@ class AToastBesideASwappingQuote(OwnChangesRun):  # #1073
             "},%d)</script>" % SWAP_MS,
             "};%s.onmessage=step</script>" % (WORKER_EVERY % UNQUIET_MS),
         ).replace("'Saved'}", "'Saved';setTimeout(()=>{},%d)}" % LINGER_MS)
-        for record in LIVE_RECORDS:
-            with self.subTest(record):
-                f = self.found(source, record)
-                self.assertEqual(f["misses"], [])
-                self.assertEqual({u["what"] for u in f["unjudged"]}, {state.OWN})
+        with written(source) as page:
+            for record in LIVE_RECORDS:
+                with self.subTest(record):
+                    f = self.judged(page, record)
+                    self.assertEqual(f["misses"], [])
+                    self.assertEqual({u["what"] for u in f["unjudged"]}, {state.OWN})
+
+    def test_a_lasting_undo_toast_passes_beside_a_swap(self):
+        self.clean_source(offering_undo(), "vault.status-no-focus")
+
+    def test_an_undo_toast_that_goes_still_fails_beside_a_swap(self):
+        f = self.found(offering_undo(UNDO_GOES), "vault.status-no-focus")
+        self.assertEqual({m["where"].split()[0] for m in f["misses"]}, {"p#s"}, f)
+
+    def test_a_light_tooltip_still_fails_beside_a_swapping_one(self):
+        f = self.found(TIPPED + LIGHT_TIP, "vault.inverse-surface")
+        self.assertEqual({m["where"].split()[0] for m in f["misses"]}, {"p#h"}, f)
 
     def test_the_fixtures_pass_still_late_and_swapping(self):
-        for state_of in ("", "#late", "#swap"):
+        for fragment in ("", "#late", "#swap"):
             for record in LIVE_RECORDS:
-                with self.subTest(record, page=state_of):
-                    self.clean(f"{OWN_CHANGES.as_uri()}{state_of}", record)
+                with self.subTest(record, page=fragment):
+                    self.clean(f"{OWN_CHANGES.as_uri()}{fragment}", record)
 
     def test_a_toast_of_the_pages_own_lightness_still_fails(self):
         f = self.judged(f"{OWN_FAULTS.as_uri()}#swap", "vault.inverse-surface")
