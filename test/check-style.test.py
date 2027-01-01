@@ -2949,20 +2949,19 @@ class Cases(OnAPage):
     pass
 
 
-def _run_cases(rid):
+def _run_case(rid, case):
     def test(self):
-        for case in CASES[rid]:
-            run = {k: v for k, v in case.items() if k != "want"}
-            run.setdefault("widths", (320, 1024))
-            with self.subTest(body=case["body"], css=case["css"]):
-                got = self.finding(rid, **run)
-                self.assertEqual(got["answer"], case["want"], got)
+        run = {k: v for k, v in case.items() if k not in ("want", "title")}
+        run.setdefault("widths", (320, 1024))
+        got = self.finding(rid, **run)
+        self.assertEqual(got["answer"], case["want"], (run, got))
 
     return test
 
 
-for rid in CASES:
-    setattr(Cases, "test_" + re.sub(r"\W", "_", rid), _run_cases(rid))
+for rid, own in CASES.items():
+    for each in own:
+        setattr(Cases, style_cases.name(rid, each["title"]), _run_case(rid, each))
 
 
 class Guard(unittest.TestCase):
@@ -2976,6 +2975,20 @@ class Guard(unittest.TestCase):
 
     def test_every_case_is_of_a_record_the_table_answers_1037(self):
         self.assertLessEqual(set(CASES), set(table_ids()))
+
+    def test_a_case_without_a_title_is_refused_by_record_1060(self):
+        untitled = {"vault.x": [style_cases.case("pass", "", title=" ")]}
+        with self.assertRaisesRegex(ValueError, "vault.x has no title"):
+            style_cases.refuse_untitled(untitled)
+
+    def test_two_cases_that_would_share_a_name_are_refused_by_record_1060(self):
+        for other in ("fails a box", "fails a  box!"):
+            own = [
+                style_cases.case("fail", "", title=title)
+                for title in ("fails a box!", other)
+            ]
+            with self.assertRaisesRegex(ValueError, "vault.x has two cases titled"):
+                style_cases.refuse_untitled({"vault.x": own})
 
 
 class AcrossPages(unittest.TestCase):
