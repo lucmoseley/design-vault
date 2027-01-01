@@ -1378,8 +1378,7 @@ class Boxfuls(Browsed):  # #1090
     def test_text_that_turns_unreadable_past_its_boxs_first_width_is_faulted_once(self):
         self.assertEqual(
             sorted(
-                f["subject"].split(" > ")[-1]
-                for f in self.out["vault.contrast"].faults
+                f["subject"].split(" > ")[-1] for f in self.out["vault.contrast"].faults
             ),
             [
                 "div#made::before",
