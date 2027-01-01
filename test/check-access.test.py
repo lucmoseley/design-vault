@@ -1338,15 +1338,21 @@ class ScrolledDownContrast(Browsed):  # #1084
             self.faulted("vault.contrast"),
             [
                 "div#noted::before",
+                "p#behind-bar",
+                "p#clear-again",
+                "p#clear-of-bar",
                 "p#low-faint",
                 "p#straddling",
                 "span#tenth",
             ],
         )
-        self.assertEqual(self.faulted("vault.control-edges"), ["input#low-pale"])
+        self.assertEqual(
+            self.faulted("vault.control-edges"),
+            ["input#field-behind-bar", "input#low-pale"],
+        )
 
     def test_each_box_is_scrolled_back(self):
-        self.assertEqual(self.scrolled, [0] * 5)
+        self.assertEqual(self.scrolled, [0] * 7)
 
 
 class HeldPhases(Browsed):  # #772

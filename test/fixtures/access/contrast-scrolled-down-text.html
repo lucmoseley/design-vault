@@ -12,6 +12,8 @@
   input { width: 120px; padding: 6px; font: inherit; background: #fff; border: 1px solid #222; }
   .pale { border-color: #ddd; }
   .noted::before { content: "Generated note"; color: #ddd; display: block; margin-top: 500px; }
+  .tall { height: 200px; }
+  .bar { position: sticky; bottom: 0; height: 60px; background: #024; }
 </style>
 </head>
 <body>
@@ -29,5 +31,7 @@ eight
 nine
 <span class="faint" id="tenth">ten, faint</span></pre></div>
   <div class="box"><div style="padding: 88px 0 500px; background: linear-gradient(#fff 100px, #222 100px)"><p id="straddling" style="line-height: 24px">Words whose lower half is on dark ground</p></div></div>
+  <div class="box tall"><div style="padding: 500px 0"><p class="faint" id="clear-of-bar" style="line-height: 24px">Faint words centred</p><p class="faint" id="behind-bar" style="margin-top: 41px">Faint words behind the bar</p></div><div class="bar"></div></div>
+  <div class="box tall"><div style="padding: 500px 0"><p class="faint" id="clear-again" style="line-height: 24px">Faint words centred again</p><div style="margin-top: 41px"><input class="pale" id="field-behind-bar" aria-label="behind" style="padding: 0"></div></div><div class="bar"></div></div>
 </body>
 </html>
