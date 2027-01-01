@@ -20,8 +20,8 @@ ARGS = (
     "--disable-new-content-rendering-timeout",
 )
 FRAME_MS = 1000 / pace.FPS
-FETCH_WAIT_S = 5  # guess, #1095
-PROBE_S = runner.UNANSWERED_S - 2 * FETCH_WAIT_S - 2  # guess, #1095
+FETCH_WAIT_S = 5  # guess, #1095 ruling:R1095-1
+PROBE_S = runner.UNANSWERED_S - 2 * FETCH_WAIT_S - 2  # guess, #1095 ruling:R1095-1
 STUCK = (
     "a frame never ended: a script that waits for performance.now() or Date.now() "
     "to move never returns, as the page's clock moves only between frames"
