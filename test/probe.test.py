@@ -87,17 +87,21 @@ def declaring(out):
     return run_at
 
 
-def values(url, table, parts=None):
+def results(url, table, parts=None):
     page = browser().new_page()
     try:
         page.goto(url)
         conditions.settle(page)
-        return [
-            {s.subject: (s.value, s.verdict) for s in r.subjects}
-            for r in probe.read(page, probe.parse(table), parts)
-        ]
+        return probe.read(page, probe.parse(table), parts)
     finally:
         page.close()
+
+
+def values(url, table, parts=None):
+    return [
+        {s.subject: (s.value, s.verdict) for s in r.subjects}
+        for r in results(url, table, parts)
+    ]
 
 
 class OneCopy(unittest.TestCase):
@@ -435,36 +439,35 @@ class Reads(unittest.TestCase):
                     "a",
                     '@import "b.css";\n@import "gone.css";\n#a { color: rgb(1, 2, 3); }',
                 ),
-                ("b", '@import "a.css";\n@import "c.css";\n#b { color: rgb(4, 5, 6); }'),
+                (
+                    "b",
+                    '@import "a.css";\n@import "c.css";\n#b { color: rgb(4, 5, 6); }',
+                ),
                 ("c", "#c { color: rgb(7, 8, 9); }"),
             ):
                 pathlib.Path(folder, f"{name}.css").write_text(css, encoding="utf8")
             page = pathlib.Path(folder, "p.html")
             page.write_text(
-                '<!doctype html><style>@import url(a.css) (min-width: 1px);</style>'
+                "<!doctype html><style>@import url(a.css) (min-width: 1px);</style>"
                 '<p id="a">Text</p><p id="b">Text</p><p id="c">Text</p>',
                 encoding="utf8",
             )
             table = "A | sheet | decl:color | present\nB | css:p | authored:color | present\n"
             with localhost.served(directory=folder) as base:
                 for url in (page.as_uri(), f"{base}/p.html"):
-                    with self.subTest(url), contextlib.redirect_stderr(
-                        io.StringIO()
-                    ) as said:
-                        probe._unread.clear()
-                        tab = browser().new_page()
-                        try:
-                            tab.goto(url)
-                            conditions.settle(tab)
-                            sheet, cascade = probe.read(tab, probe.parse(table))
-                        finally:
-                            tab.close()
+                    with (
+                        self.subTest(url),
+                        contextlib.redirect_stderr(io.StringIO()) as said,
+                    ):
+                        sheet, cascade = results(url, table)
                         self.assertEqual(
                             sorted((s.subject, s.value) for s in sheet.subjects),
                             [
                                 (f"#{n} @ (min-width: 1px)", f"rgb({rgb})")
                                 for n, rgb in zip(
-                                    "abc", ("1, 2, 3", "4, 5, 6", "7, 8, 9"), strict=True
+                                    "abc",
+                                    ("1, 2, 3", "4, 5, 6", "7, 8, 9"),
+                                    strict=True,
                                 )
                             ],
                         )
@@ -1438,7 +1441,7 @@ class Sweep(unittest.TestCase):
                 values(page.as_uri(), "A | sheet | decl:color | present")
         self.assertEqual(said.getvalue().count("gone.css is left out"), 1)
 
-    def test_a_linked_sheet_with_an_import_reads_where_the_page_refuses_added_styles_939(
+    def test_a_linked_sheet_with_an_import_reads_where_the_page_refuses_added_styles_939_1101(
         self,
     ):
         with tempfile.TemporaryDirectory() as folder:
@@ -1453,15 +1456,13 @@ class Sweep(unittest.TestCase):
                 '<link rel="stylesheet" href="p.css"><p id="a">Text</p><p id="b">Text</p>',
                 encoding="utf8",
             )
-            sheet, _ = self.asked(
-                page.as_uri(), "A | sheet | decl:color | present", [320]
-            )
+            with contextlib.redirect_stderr(io.StringIO()) as said:
+                sheet, _ = self.asked(
+                    page.as_uri(), "A | sheet | decl:color | present", [320]
+                )
             authored, _ = self.asked(
                 page.as_uri(), "A | css:p | authored:color | present", [320]
             )
-            probe._unread.clear()
-            with contextlib.redirect_stderr(io.StringIO()) as said:
-                values(page.as_uri(), "A | sheet | decl:color | present")
         self.assertRegex(said.getvalue(), r"an @import of \S+p\.css is left out")
         self.assertEqual(sheet, [[{"#a": "rgb(1, 2, 3)"}]])
         self.assertEqual(authored, [[{"p#a": "rgb(1, 2, 3)", "p#b": "rgb(4, 5, 6)"}]])

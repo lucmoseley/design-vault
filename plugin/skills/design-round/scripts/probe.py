@@ -359,7 +359,15 @@ LOGICAL_SIDES = {
 }
 WIDTH_KEYWORDS = {"thin": 1, "medium": 3, "thick": 5}
 # CSS Values 4's absolute lengths in px: https://www.w3.org/TR/css-values-4/#absolute-lengths
-ABSOLUTE_PX = {"px": 1, "pt": 4 / 3, "pc": 16, "in": 96, "cm": 96 / 2.54, "mm": 96 / 25.4, "q": 96 / 101.6}
+ABSOLUTE_PX = {
+    "px": 1,
+    "pt": 4 / 3,
+    "pc": 16,
+    "in": 96,
+    "cm": 96 / 2.54,
+    "mm": 96 / 25.4,
+    "q": 96 / 101.6,
+}
 WIDTH_TOKEN = re.compile(r"(\d+\.?\d*|\.\d+)(px|pt|pc|in|cm|mm|q|em|rem)", re.I)
 KEYWORD_READS = (
     "count",
@@ -1622,13 +1630,10 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
         }).join(' / ');
         return { value, rgba: read.lens ? rgba(value) : null };
       }
-      case 'written': {
-        const side = read.name.split('-')[1], across = tcs.writingMode === 'horizontal-tb';
-        const inline = (side === 'left') === (tcs.direction === 'ltr') ? 'start' : 'end';
-        const logical = !across ? null : side === 'top' ? 'border-block-start-width'
-          : side === 'bottom' ? 'border-block-end-width' : `border-inline-${inline}-width`;
-        return { value: tcs.getPropertyValue(read.name), logical };
-      }
+      case 'written': return {
+        value: tcs.getPropertyValue(read.name),
+        across: tcs.writingMode === 'horizontal-tb', ltr: tcs.direction === 'ltr',
+      };
       case 'attr': return { value: target.getAttribute(read.name) };
       case 'xheight': return { value: xheight(tcs) };
       case 'text': return { value: (target.innerText ?? target.textContent ?? '').replace(/\s+/g, ' ').trim() };
@@ -2596,10 +2601,10 @@ def _resolved(page, texts):
 
 def _written(page, spec, rows, authored):
     computed = [row["by"][spec] for row in rows]
-    texts = [
-        values[spec[1]] or values.get(got["logical"], "")
-        for values, got in zip(authored, computed, strict=True)
-    ]
+    texts = []
+    for values, got in zip(authored, computed, strict=True):
+        logical = LOGICAL_SIDES[spec[1]][0 if got["ltr"] else -1]
+        texts.append(values[spec[1]] or (values[logical] if got["across"] else ""))
     return _texts(
         [
             _written_width(cell["value"], got["value"], row)
@@ -2611,21 +2616,24 @@ def _written(page, spec, rows, authored):
 
 
 def _written_width(text, computed, row):
-    widths = []
+    drawn = float(computed.removesuffix("px"))
+    width = next(_widths(text, row), None)
+    # guess, #1101: snapping and zoom move a drawn width by 1px at most
+    if width is None or not drawn or abs(width - drawn) > 1:
+        return computed
+    return f"{round(width, PLACES):g}px"
+
+
+def _widths(text, row):
     for token in re.sub(r"calc\(([^()\s]+)\)", r"\1", text.lower()).split():
         if token in WIDTH_KEYWORDS:
-            widths.append(WIDTH_KEYWORDS[token])
+            yield WIDTH_KEYWORDS[token]
         elif m := WIDTH_TOKEN.fullmatch(token):
             n, unit = float(m[1]), m[2]
             if unit in ("em", "rem"):
-                widths.append(n * row["fontSize" if unit == "em" else "rootSize"])
+                yield n * row["fontSize" if unit == "em" else "rootSize"]
             else:
-                widths.append(n * ABSOLUTE_PX[unit])
-    drawn = float(computed.removesuffix("px"))
-    # guess, #1101: snapping and zoom move a drawn width by 1px at most
-    if not widths or not drawn or abs(widths[0] - drawn) > 1:
-        return computed
-    return f"{round(widths[0], PLACES):g}px"
+                yield n * ABSOLUTE_PX[unit]
 
 
 def _winning(matched, name):
