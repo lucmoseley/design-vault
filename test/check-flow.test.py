@@ -10,6 +10,7 @@ import math
 import os
 import pathlib
 import random
+import socket
 import subprocess
 import sys
 import tempfile
@@ -2260,11 +2261,23 @@ class Stepping(unittest.TestCase):
         self.assertIsNone(data)
 
     def test_frames_past_a_held_request_follow_real_time(self):
-        with stepped_page("morph-hold.html") as player:
+        with (
+            unittest.mock.patch.object(flow.stepped, "FRAME_MS", 200),  # guess, #1095
+            stepped_page("smooth.html") as player,
+        ):
             player.policy = "advance"
             began = time.monotonic()
-            player.play(500)
-            self.assertGreaterEqual(time.monotonic() - began, 0.5)
+            player.play(2000)
+            self.assertGreaterEqual(time.monotonic() - began, 2)
+
+    def test_the_first_load_keeps_to_timeout(self):
+        with socket.create_server(("127.0.0.1", 0)) as silent:
+            began = time.monotonic()
+            with tempfile.TemporaryDirectory() as out:
+                url = f"http://127.0.0.1:{silent.getsockname()[1]}/"
+                proc = in_process([url, "--out", out, "--timeout", "1000"])
+        self.assertEqual(proc.returncode, 4, proc.stdout + proc.stderr)
+        self.assertLess(time.monotonic() - began, 15)  # guess, #1095
 
     def test_a_fetch_held_open_does_not_stop_the_clock(self):
         release = threading.Event()
