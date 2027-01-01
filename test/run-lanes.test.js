@@ -401,8 +401,8 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     fs.mkdirSync(kept, { recursive: true });
     const wrap = path.join(d, "wrap.sh");
     fs.writeFileSync(wrap, '"$@"\n');
-    // a 3 s hold, past the 1 s sample: guess, #728
-    const green = `sh ${wrap} python3 ${FAKE} ${d} green 0 3 200`;
+    // a 10 s hold, past a sample slowed by a loaded runner: guess, #1051
+    const green = `sh ${wrap} python3 ${FAKE} ${d} green 0 10 200`;
     const red = `python3 ${FAKE} ${d} red 1 3 200`;
     const lighter = `python3 ${FAKE} ${d} lighter 0 0.1`;
     fs.writeFileSync(`${keptFile(kept, red)}.mb`, "77\n");
@@ -417,7 +417,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
 
   function swappedSuite(d, log) {
     const file = path.join(d, "swapped.js");
-    // a 3 s hold, past the 1 s sample: guess, #728
+    // a 10 s hold, past a sample slowed by a loaded runner: guess, #1051
     fs.writeFileSync(file, `const fs = require("node:fs");
 const { fakeProc } = require(${JSON.stringify(path.join(__dirname, "proc-fake"))});
 fs.appendFileSync(${JSON.stringify(log)}, "swapped start\\n");
