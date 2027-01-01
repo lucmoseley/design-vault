@@ -490,7 +490,7 @@ EPS = 1e-6  # guess, #501
 PLACES = 4  # guess, #501
 LINE_SHARE = 0.5  # guess, #960
 LINE_EM = 0.25  # guess, #960: a taller strip is a highlight, not an underline
-SNAPPED_PX = 1  # guess, #1101
+SNAPPED_PX = 1  # guess, #1101 ruling:R1101-1
 BASE_UNIT = {"length": "px", "time": "ms", "percent": "%"}
 # FontFace's attributes by their CSS descriptor names:
 # https://www.w3.org/TR/css-font-loading-3/#fontface-interface
