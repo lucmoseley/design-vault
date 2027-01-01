@@ -506,20 +506,20 @@ vault.forced-colour-edges | css:input:not($native-widget), select, textarea, but
 vault.forced-colour-edges | $restyled-native-widget where style:box-shadow != none $no-outline | style:border-top-width | > 0px
 
 # Surfaces
-vault.border-width | css:hr:first-child, hr:last-child where style:border-top-width > 0px | style:border-top-width | = 1px
-vault.border-width | css:hr where style:border-top-width > 0px where prev style:border-bottom-width = 0px | style:border-top-width | = 1px
-vault.border-width | css:hr where style:border-top-width > 0px where next style:border-top-width = 0px | style:border-top-width | = 1px
-vault.border-width | css:hr where style:border-top-width > 0px where prev style:border-bottom-width > 0px where next style:border-top-width > 0px | style:border-top-width | between 1px and 2px
-vault.border-width | css:hr where style:border-top-width = 0px where style:border-bottom-width > 0px | style:border-bottom-width | = 1px
+vault.border-width | css:hr:first-child, hr:last-child where style:border-top-width > 0px | written:border-top-width | = 1px
+vault.border-width | css:hr where style:border-top-width > 0px where prev style:border-bottom-width = 0px | written:border-top-width | = 1px
+vault.border-width | css:hr where style:border-top-width > 0px where next style:border-top-width = 0px | written:border-top-width | = 1px
+vault.border-width | css:hr where style:border-top-width > 0px where prev style:border-bottom-width > 0px where next style:border-top-width > 0px | written:border-top-width | between 1px and 2px
+vault.border-width | css:hr where style:border-top-width = 0px where style:border-bottom-width > 0px | written:border-bottom-width | = 1px
 vault.border-width | css:hr where style:border-top-width = 0px where style:border-bottom-width = 0px | style:height | = 1px
 define $unselected = *:not(input, select, textarea, button, hr, [aria-selected=true], [aria-current]:not([aria-current=false]), [aria-pressed=true])
 define $state-shown = [aria-selected=true], [aria-current]:not([aria-current=false]), [aria-pressed=true]
-vault.border-width | css:body $unselected where style:border-top-style in solid or dashed or dotted where style:border-top-color as alpha > 0 | style:border-top-width | = 1px
-vault.border-width | css:body $unselected where style:border-top-width = 0px where style:border-bottom-style in solid or dashed or dotted where style:border-bottom-color as alpha > 0 | style:border-bottom-width | = 1px
-vault.border-width | $controls where style:border-top-style = solid where style:border-top-color as alpha > 0 | style:border-top-width | between 1px and 2px
-vault.border-width | $controls where style:border-top-width = 0px where style:border-bottom-style = solid | style:border-bottom-width | between 1px and 2px
-vault.border-width | css:$state-shown where style:border-top-style = solid where style:border-top-color as alpha > 0 | style:border-top-width | between 1px and 2px
-vault.border-width | css:$state-shown where style:border-top-width = 0px where style:border-bottom-style = solid | style:border-bottom-width | between 1px and 2px
+vault.border-width | css:body $unselected where style:border-top-style in solid or dashed or dotted where style:border-top-color as alpha > 0 | written:border-top-width | = 1px
+vault.border-width | css:body $unselected where style:border-top-width = 0px where style:border-bottom-style in solid or dashed or dotted where style:border-bottom-color as alpha > 0 | written:border-bottom-width | = 1px
+vault.border-width | $controls where style:border-top-style = solid where style:border-top-color as alpha > 0 | written:border-top-width | between 1px and 2px
+vault.border-width | $controls where style:border-top-width = 0px where style:border-bottom-style = solid | written:border-bottom-width | between 1px and 2px
+vault.border-width | css:$state-shown where style:border-top-style = solid where style:border-top-color as alpha > 0 | written:border-top-width | between 1px and 2px
+vault.border-width | css:$state-shown where style:border-top-width = 0px where style:border-bottom-style = solid | written:border-bottom-width | between 1px and 2px
 vault.border-style | css:body *:not(hr, td, th, tr, input, select, textarea, button) where style:border-left-style != none | style:border-top-style | in none or solid or hidden
 vault.border-style | css:body *:not(hr, td, th, tr, input, select, textarea, button) where style:border-left-style = none | style:border-top-style | in none or solid or hidden or dotted or dashed
 vault.border-style | css:td, th, tr | style:border-top-style | in none or solid or hidden or dotted or dashed
@@ -538,8 +538,8 @@ vault.heading-rule | css::is(h1, h2, h3, h4, h5, h6) + hr:not(hr + * + hr) where
 # measured: none sampled of 206 one-sided side borders of 1 px on 20 public pages is an accent, #895 ruling:R895-1
 define $divider = 1px
 define $distinct-kind = blockquote, aside, figure, pre, [role=alert], [role=note], [role=figure], [aria-current]:not([aria-current=false]), li:has(> [aria-current]:not([aria-current=false]))
-vault.side-accent | css:body *:not($distinct-kind) where style:border-left-width > $divider | style:border-left-width minus style:border-top-width | <= 0px
-vault.side-accent | css:body *:not($distinct-kind) where style:border-right-width > $divider | style:border-right-width minus style:border-top-width | <= 0px
+vault.side-accent | css:body *:not($distinct-kind) where written:border-left-width > $divider | written:border-left-width minus written:border-top-width | <= 0px
+vault.side-accent | css:body *:not($distinct-kind) where written:border-right-width > $divider | written:border-right-width minus written:border-top-width | <= 0px
 define $boxed-controls = css:select, textarea, button, input:not($native-widget)
 define $menus = [role=menu], [popover]:not(dialog, [role=dialog], [role=tooltip])
 vault.radius-scale | css:body * where style:border-top-left-radius > 0px $not-pill | distinct style:border-top-left-radius | <= 5
@@ -559,7 +559,7 @@ vault.card-treatment | $resting-card | distinct style:border-top-width+border-ri
 vault.card-treatment | $resting-card where style:border-top-style != none | distinct style:border-top-color within parent | <= 1
 vault.card-treatment | $resting-card where style:border-left-style != none | distinct style:border-left-color within parent | <= 1
 vault.card-treatment | $resting-card where style:border-bottom-style != none | distinct style:border-bottom-color within parent | <= 1
-vault.border-shadow | css:body * where wide-shadow = 1 where style:position not in fixed or absolute or sticky where style:border-top-width > 0px where style:border-top-width <= 1px | style:border-top-color as alpha | = 0
+vault.border-shadow | css:body * where wide-shadow = 1 where style:position not in fixed or absolute or sticky where style:border-top-width > 0px where written:border-top-width <= 1px | style:border-top-color as alpha | = 0
 vault.image-edge | part:image | style:outline-style | = solid
 vault.image-edge | part:image | style:outline-width | = 1px
 vault.image-edge | part:image | style:outline-offset | = -1px

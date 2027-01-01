@@ -379,6 +379,106 @@ class Reads(unittest.TestCase):
             got, {"p#area": (4, "pass"), "p#meal": (4, "pass"), "p#none": (0, "miss")}
         )
 
+    def test_a_letters_read_leaves_out_a_hidden_label_1101(self):
+        (got,) = values(
+            "data:text/html;charset=utf-8,<style>.vh{position:absolute;width:1px;height:1px;"
+            "overflow:hidden;clip-path:inset(50%)}</style><p id=labelled>"
+            "<span class=vh>Price per night: </span>£12.50</p><p id=drawn>Price per night</p>",
+            "A | css:p | letters | >= 1\n",
+        )
+        self.assertEqual(got, {"p#labelled": (0, "miss"), "p#drawn": (13, "pass")})
+
+    def test_a_written_width_is_the_page_s_own_not_the_drawn_one_1101(self):
+        styles = {
+            "half": "border-left: 1.5px solid",
+            "token": "border-left: var(--w) solid red",
+            "logical": "border-inline-start: 1.5px solid",
+            "turned": "direction: rtl; border-inline-end: 1.5px solid",
+            "em": "font-size: 15px; border-left: 0.1em solid",
+            "zoomed": "zoom: .9; border: 1px solid",
+            "thin": "border: thin solid",
+            "bare": "border-style: solid",
+            "none": "border: 2px none",
+            "sum": "border-left: calc( 2px - .5px ) solid",
+            "coloured": "border-left: var(--c) var(--w) solid",
+            "outranked": "",
+        }
+        (got,) = values(
+            "data:text/html,<style>:root{--w:1.5px;--c:rgb(0 0 0)}"
+            "@layer a{[id=outranked]{border-left:5px solid!important}}"
+            "[id=outranked]{border-left-width:1px!important}</style>"
+            + "".join(f"<div id={k} style='{v}'>a</div>" for k, v in styles.items()),
+            "A | css:div | written:border-left-width | present\n",
+        )
+        self.assertEqual(
+            {k.removeprefix("div#"): v for k, (v, _) in got.items()},
+            {
+                "half": "1.5px",
+                "token": "1.5px",
+                "logical": "1.5px",
+                "turned": "1.5px",
+                "em": "1.5px",
+                "zoomed": "1px",
+                "thin": "1px",
+                "bare": "3px",
+                "none": "0px",
+                "sum": "1.5px",
+                "coloured": "1.5px",
+                "outranked": "5px",
+            },
+        )
+
+    def test_the_sheet_and_cascade_reads_follow_each_import_once_1101(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, css in (
+                (
+                    "a",
+                    '@import "b.css";\n@import "gone.css";\n#a { color: rgb(1, 2, 3); }',
+                ),
+                ("b", '@import "a.css";\n@import "c.css";\n#b { color: rgb(4, 5, 6); }'),
+                ("c", "#c { color: rgb(7, 8, 9); }"),
+            ):
+                pathlib.Path(folder, f"{name}.css").write_text(css, encoding="utf8")
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                '<!doctype html><style>@import url(a.css) (min-width: 1px);</style>'
+                '<p id="a">Text</p><p id="b">Text</p><p id="c">Text</p>',
+                encoding="utf8",
+            )
+            table = "A | sheet | decl:color | present\nB | css:p | authored:color | present\n"
+            with localhost.served(directory=folder) as base:
+                for url in (page.as_uri(), f"{base}/p.html"):
+                    with self.subTest(url), contextlib.redirect_stderr(
+                        io.StringIO()
+                    ) as said:
+                        probe._unread.clear()
+                        tab = browser().new_page()
+                        try:
+                            tab.goto(url)
+                            conditions.settle(tab)
+                            sheet, cascade = probe.read(tab, probe.parse(table))
+                        finally:
+                            tab.close()
+                        self.assertEqual(
+                            sorted((s.subject, s.value) for s in sheet.subjects),
+                            [
+                                (f"#{n} @ (min-width: 1px)", f"rgb({rgb})")
+                                for n, rgb in zip(
+                                    "abc", ("1, 2, 3", "4, 5, 6", "7, 8, 9"), strict=True
+                                )
+                            ],
+                        )
+                        self.assertEqual(
+                            {s.subject: s.value for s in cascade.subjects},
+                            {
+                                "p#a": "rgb(1, 2, 3)",
+                                "p#b": "rgb(4, 5, 6)",
+                                "p#c": "rgb(7, 8, 9)",
+                            },
+                        )
+                        if url.startswith("file:"):
+                            self.assertIn("gone.css is left out", said.getvalue())
+
     def test_only_an_open_details_counts_the_lines_under_its_summary_874(self):
         for state, want in (("", 2), (" open", 4)):
             with self.subTest(state):
@@ -1359,6 +1459,10 @@ class Sweep(unittest.TestCase):
             authored, _ = self.asked(
                 page.as_uri(), "A | css:p | authored:color | present", [320]
             )
+            probe._unread.clear()
+            with contextlib.redirect_stderr(io.StringIO()) as said:
+                values(page.as_uri(), "A | sheet | decl:color | present")
+        self.assertRegex(said.getvalue(), r"an @import of \S+p\.css is left out")
         self.assertEqual(sheet, [[{"#a": "rgb(1, 2, 3)"}]])
         self.assertEqual(authored, [[{"p#a": "rgb(1, 2, 3)", "p#b": "rgb(4, 5, 6)"}]])
 
