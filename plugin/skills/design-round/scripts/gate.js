@@ -37,6 +37,8 @@ function ownLevel(q) {
 
 const strength = (q) => q.fields.source.value.split("; strength: ")[1];
 const evidenced = (q) => /^domain evidence\b/.test(strength(q));
+const keptAgainst = (q, vaultQuestion) => strength(q).match(/^kept against (\S+), \S.* \d{4}-\d{2}-\d{2}$/)?.[1] === vaultQuestion.id;
+const outweighs = (q, vaultQuestion) => evidenced(q) || keptAgainst(q, vaultQuestion);
 
 function yieldsTo(a, b) {
   const bLevel = ownLevel(b);
@@ -69,7 +71,7 @@ function clashes(questions, targets) {
       else if (yielding === "unread") reason = "unread";
       else if (owner === "vault" && b.fields.owner.value === "vault" && Math.min(la, lb) > LAW_LEVEL) reason = "vault-levels";
       else if (la === lb) reason = "same-level";
-      else if (Math.min(la, lb) === PROJECT_LEVEL && Math.max(la, lb) === EVIDENCE_LEVEL && !evidenced(la < lb ? a : b)) reason = "evidence";
+      else if (Math.min(la, lb) === PROJECT_LEVEL && Math.max(la, lb) === EVIDENCE_LEVEL && !outweighs(...(la < lb ? [a, b] : [b, a]))) reason = "evidence";
       const winner = reason === "stage" ? early : reason ? null : la < lb ? a : b;
       found.push({ a, b, yielding, reason: reason ?? (ownLevel(winner) === LAW_LEVEL ? "law" : "project"), winner });
     }
@@ -626,13 +628,13 @@ function readAssetArgs({ asset, fact: facts = [] }) {
   return { asset, facts: [...new Set(facts)] };
 }
 
-const SETTLED = { stage: "the dependency order decides first, and a later step never changes an earlier one", law: "within one step, law and WCAG beat every other rule", project: "within one step, the project beats every vault question but law and WCAG, and domain evidence only on evidence of its own" };
+const SETTLED = { stage: "the dependency order decides first, and an earlier step wins by default", law: "within one step, law and WCAG beat every other rule", project: "within one step, the project beats every vault question but law and WCAG, and domain evidence only on evidence of its own or a recorded answer that keeps it" };
 const FOR_FOUNDER = {
   "same-owner": "both are {owner}'s own",
   "same-level": "both at one precedence level",
   unread: "it turns on a vault level the rule records do not record",
   "vault-levels": "both are vault questions below law, which the rule records do not rank",
-  evidence: "the project's rule departs from domain evidence, and stands only on evidence of its own",
+  evidence: "the project's rule departs from domain evidence, and stands only on evidence of its own or a recorded answer that keeps it",
 };
 const YIELDING = { neither: "neither yields to the other", each: "each yields to the other", unread: "whether one yields to the other is not read" };
 

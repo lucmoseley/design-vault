@@ -1,5 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const { runInProcess } = require("./core-run-in-process.js");
 const path = require("node:path");
 const { test } = require("node:test");
@@ -106,19 +107,33 @@ test("two calls on the same inputs give the same list, numbering included", () =
 
 test("a vault question that is not law or WCAG gives way to the project's", () => {
   assert.equal(clash(fixtureClashes(), "vault.spacing", "demo.spacing"),
-    "- Settled by precedence (within one step, the project beats every vault question but law and WCAG, and domain evidence only on evidence of its own): N. vault.spacing and N. demo.spacing both write spacing and neither yields to the other; demo.spacing stands.");
+    "- Settled by precedence (within one step, the project beats every vault question but law and WCAG, and domain evidence only on evidence of its own or a recorded answer that keeps it): N. vault.spacing and N. demo.spacing both write spacing and neither yields to the other; demo.spacing stands.");
 });
 
 test("a project question that departs from a vault question on domain evidence goes to the founder, unless the vault's gives way or the project's rests on evidence too", () => {
   const lines = fixtureClashes();
   assert.equal(clash(lines, "vault.filters", "demo.filters"),
-    "- For the founder (the project's rule departs from domain evidence, and stands only on evidence of its own): N. vault.filters and N. demo.filters both write filters and neither yields to the other.");
+    "- For the founder (the project's rule departs from domain evidence, and stands only on evidence of its own or a recorded answer that keeps it): N. vault.filters and N. demo.filters both write filters and neither yields to the other.");
   assert.ok(!lines.some((l) => l.includes("labels")), lines.join("\n"));
   for (const other of ["vault.filters", "demo.filters"]) {
     assert.match(clash(lines, other, "vault.law-filters"), /^- Settled by precedence \(within one step, law and WCAG beat every other rule\): .*; vault\.law-filters stands\.$/);
   }
   assert.match(clash(lines, "vault.sort", "demo.sort"), /^- Settled by precedence \(within one step, the project beats .*\): .*; demo\.sort stands\.$/);
   assert.match(clash(lines, "vault.sort", "demo.law-sort"), /^- Settled by precedence \(within one step, law and WCAG beat every other rule\): .*; demo\.law-sort stands\.$/);
+});
+
+test("a project question kept against a vault question on domain evidence stands against that one, on a dated answer alone", () => {
+  const { writeText } = gateScratch("gate-list-kept-");
+  const project = fs.readFileSync(path.join(FIXTURES, "list-project.md"), "utf8");
+  const filters = /(### demo\.filters\n[\s\S]*?; strength: )client brief/;
+  const line = (strength) => {
+    const file = writeText("list-project.md", project.replace(filters, (_, before) => before + strength));
+    return clash(clashLines(list(["--asset", "web-surface"], [FIXTURE_GATES[0], file]).out), "vault.filters", "demo.filters");
+  };
+  assert.match(line("kept against vault.filters, the client 2027-01-01"), /^- Settled by precedence \(within one step, the project beats .*\): .*; demo\.filters stands\.$/);
+  for (const strength of ["kept against vault.sort, the client 2027-01-01", "kept against vault.filters, the client", "kept against vault.filters"]) {
+    assert.match(line(strength), /^- For the founder \(the project's rule departs from domain evidence, /, strength);
+  }
 });
 
 test("a law or WCAG vault question stands against the project's, and against another vault question", () => {
@@ -133,7 +148,7 @@ test("the sweep's reflow question stands at level 1, against the project, and it
   assert.equal(clash(lines, "vault.reflow", "demo.reflow"),
     "- Settled by precedence (within one step, law and WCAG beat every other rule): N. vault.reflow and N. demo.reflow both write reflow and neither yields to the other; vault.reflow stands.");
   assert.equal(clash(lines, "vault.layout", "demo.first-screen"),
-    "- Settled by precedence (within one step, the project beats every vault question but law and WCAG, and domain evidence only on evidence of its own): N. vault.layout and N. demo.first-screen both write first screen and each yields to the other; demo.first-screen stands.");
+    "- Settled by precedence (within one step, the project beats every vault question but law and WCAG, and domain evidence only on evidence of its own or a recorded answer that keeps it): N. vault.layout and N. demo.first-screen both write first screen and each yields to the other; demo.first-screen stands.");
 });
 
 test("two of one project's questions that clash go to the founder, whether neither yields or each does, or one is law", () => {

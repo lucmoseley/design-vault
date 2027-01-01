@@ -576,7 +576,7 @@ test("a clash between two stages, the records not both one project's, is settled
   ].join("\n\n")}\n`);
   assert.equal(run("check", vault, project).status, 0);
   const out = ok(list(["--asset", "web-surface"], [vault, project]));
-  const byOrder = "Settled by precedence (the dependency order decides first, and a later step never changes an earlier one)";
+  const byOrder = "Settled by precedence (the dependency order decides first, and an earlier step wins by default)";
   assert.match(clashLine(out, "vault.edge-style", "acme.edge-style"), new RegExp(`^- ${byOrder.replace(/[()]/g, "\\$&")}: .*; vault\\.edge-style stands\\.$`));
   assert.match(clashLine(out, "vault.law-gap", "acme.gap"), /\(the dependency order .*; acme\.gap stands\.$/);
   assert.match(clashLine(out, "vault.tone", "acme.tone"), /^- Settled by precedence \(within one step, the project beats .*; acme\.tone stands\.$/);
