@@ -41,6 +41,7 @@ const assertChooses = (chosen, { runs = [], skips = [] }, label) => {
 const PART_SECONDS = 120;
 const WHOLE = new Set(["test/check-load-vitals.test.py"]);
 const suiteOf = (unit) => unit.replace(/ --part=.*| --test-shard=\S+/, "");
+const failingPython = (bin) => fs.writeFileSync(path.join(bin, "python3"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
 const within = (inner, outer, label) => assert.deepEqual(inner.filter((s) => !outer.includes(s)), [], label);
 
 test("the lander's --shard=k/n runs each unit in exactly one shard, their recorded seconds within one unit of each other (#462, #992, #1005)", () => {
@@ -74,14 +75,11 @@ test("a suite recorded past 120 s is cut into parts of 120 s or less, node's by 
 test("a shard holding a share of node's files checks the node suite's needs before it runs (#1051)", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vault-node-share-"));
   after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const read = (file) => fs.readFileSync(path.join(__dirname, file), "utf8");
   const root = buildScratchVault(path.join(dir, "vault"), {
     "plan-shard.js": `console.log(${JSON.stringify(NODE.replace("node --test", "node --test --test-shard=2/3"))})`,
   });
-  const needing = read("all.sh").replace(NODE, `${NODE}\tchromium`);
-  assert.notEqual(needing, read("all.sh"));
-  fs.writeFileSync(path.join(root, "test", "all.sh"), needing);
-  fs.writeFileSync(path.join(dir, "python3"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  fs.writeFileSync(path.join(root, "test", "all.sh"), relist(NODE, `${NODE}\tchromium`));
+  failingPython(dir);
   const env = allShEnv({ ...idleMachine(dir), PATH: `${dir}${path.delimiter}${process.env.PATH}` });
   const r = spawnSync("bash", ["test/all.sh", "--shard=1/1"], { cwd: root, env, encoding: "utf8" });
   assert.equal(r.status, 1, r.stdout);
@@ -92,7 +90,7 @@ test("a shard holding a share of node's files checks the node suite's needs befo
 test("a shard holding a part checks its suite's needs before any part runs (#1005)", () => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vault-part-"));
   after(() => fs.rmSync(bin, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(bin, "python3"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  failingPython(bin);
   const units = parseRuns(allSh(["--plan", "--shard=1/1"]).stdout);
   const n = units.length;
   const k = Array.from({ length: n }, (_, i) => i + 1)
