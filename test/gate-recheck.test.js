@@ -101,6 +101,19 @@ test("a script or code question the candidate passed before the fix and fails af
   assert.equal(parseOutcomes(recheck({ answered: v2 }).out)["v2-water vault.proof"], "2");
 });
 
+test("a vault question a recorded answer overrules stops no fix when it fails on the re-run (#1006)", () => {
+  const project = writeText("project.md", "### demo.contrast\n- applies-when: any; the page\n- question: Does demo.contrast hold?\n- answered-by: code\n- writes: contrast\n- yields-to: level 1\n- source: the client's brief; strength: kept against vault.contrast, the client 2027-01-01\n- era: timeless\n- owner: demo\n");
+  const answer = (file, edit = () => {}) =>
+    buildBrokenCopy(file, (d) => {
+      for (const given of Object.values(d.answers)) given["demo.contrast"] = { answer: "pass", evidence: "as the client asked" };
+      edit(d);
+    });
+  const broke = answer(ANSWERED, (d) => (d.answers["v1-arches"]["vault.contrast"] = { answer: "fail", evidence: "exit 1" }));
+  const args = ["--before", answer(BEFORE), "--answered", broke, ...FAULTS.flatMap((f) => ["--fault", f]), ...CRITICS.flatMap((c) => ["--critic", c])];
+  const r = runGate("recheck", "--asset", "web-surface", ...args, GATE, project);
+  assert.equal(parseOutcomes(r.out)["v1-arches vault.tone-look"], "cleared", r.out + r.err);
+});
+
 test("a re-check critic must answer each fault it is owed and the other questions, for exactly the candidates fixed", () => {
   const noOthers = buildBrokenCopy(CRITICS[1], (d) => delete d.answers["v1-arches"].others);
   refused(recheck({ critics: [CRITICS[0], noOthers, CRITICS[2]] }), /critic-b\.json: gives v1-arches no answer to others/);

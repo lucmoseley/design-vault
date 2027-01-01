@@ -32,6 +32,22 @@ const said = (answer, evidence = `settled ${answer}`) => ({ answer, evidence });
 
 const refused = refusedWithout(/^Tally of/m);
 
+test("a vault question a recorded answer overrules is no fault and owes no settle critic, and its evidence still prints (#1006)", () => {
+  const rule = (id, against) => `### demo.${id}\n- applies-when: any; the page\n- question: Does demo.${id} hold?\n- answered-by: code\n- writes: ${id}\n- yields-to: level 1\n- source: the client's brief; strength: kept against ${against}, the client 2027-01-01\n- era: timeless\n- owner: demo\n`;
+  const project = writeText("project.md", `${rule("tone", "vault.tone-look")}\n${rule("proof", "vault.proof")}`);
+  const answered = buildBrokenCopy(ANSWERED, ({ answers }) => {
+    for (const given of Object.values(answers)) for (const id of ["demo.tone", "demo.proof"]) given[id] = said("pass", "as the client asked");
+  });
+  const r = run("tally", "--asset", "web-surface", "--answered", answered, "--critic", CRITIC, GATE, project);
+  assert.match(r.err, /unfinished: 2 question\(s\)/, "the two No or Unsure on vault.tone-look await no one");
+  const v = parseVerdicts(r.out);
+  for (const candidate of ["v1-arches", "v2-water"]) assert.equal(v[candidate]["vault.tone-look"].verdict, "overruled");
+  assert.equal(v["v2-water"]["vault.proof"].verdict, "overruled");
+  assert.equal(v["v1-arches"]["vault.proof"].verdict, "pass");
+  assert.match(r.out, /^v2-water: 0 fault\(s\), .*, 2 overruled\.$/m);
+  assert.match(r.out, /vault\.proof \(code\): overruled, .*\n {5}the '200 happy guests' count has no source/);
+});
+
 test("the one critic's Yes passes a look question, and its No or Unsure awaits a settle critic, never a fault on its word", () => {
   const r = tally();
   assert.equal(r.status, 3, r.out + r.err);

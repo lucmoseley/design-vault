@@ -63,14 +63,29 @@ function appliesWhenFault(value) {
   return unknown.length ? `names an asset condition outside the vocabulary: ${unknown.join(", ")} (it is any, or ${ASSET_TERMS.join(", ")})` : null;
 }
 
+function isDate(text) {
+  const [y, m, d] = (text.match(/^(\d{4})-(\d{2})-(\d{2})$/) ?? []).slice(1).map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+const strengthOf = (q) => q.fields.source.value.split("; strength: ")[1];
+
+function readKept(q) {
+  const [, against, date] = strengthOf(q).match(/^kept against (\S+), the (?:founder|client) (\S+)$/) ?? [];
+  return against && isDate(date) ? { against } : null;
+}
+
+function keptFault(q, ids) {
+  if (!/\bkept against\b/i.test(strengthOf(q))) return null;
+  const kept = readKept(q);
+  if (!kept) return "has a `kept against` strength that is not exactly `kept against <question id>, <the founder or the client> <YYYY-MM-DD>`";
+  return kept.against.startsWith("vault.") && ids.has(kept.against) ? null : `is kept against ${kept.against}, which is no vault question in the files given`;
+}
+
 function eraFault(value) {
   if (value === "timeless") return null;
-  const dated = value.match(/^dated (\d{4})-(\d{2})-(\d{2})$/);
-  if (dated) {
-    const [y, m, d] = dated.slice(1).map(Number);
-    const date = new Date(Date.UTC(y, m - 1, d));
-    if (date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d) return null;
-  }
+  if (value.startsWith("dated ") && isDate(value.slice("dated ".length))) return null;
   return `has an era that is neither \`timeless\` nor \`dated <YYYY-MM-DD>\`: ${value}`;
 }
 
@@ -133,6 +148,10 @@ function checkGates(files) {
         if (why) fault(why, era.line);
       }
       if (source?.value && !/; strength: \S/.test(source.value)) fault("gives its source no `; strength: `", source.line);
+      else if (source?.value) {
+        const why = keptFault(q, firstSeen);
+        if (why) fault(why, source.line);
+      }
       if (owner?.value && !(q.id.startsWith(`${owner.value}.`) && q.id.length > owner.value.length + 1)) fault(`is not prefixed by its owner, \`${owner.value}.\``);
       for (const [message, at] of recordFaults(q)) fault(message, at);
       if (yieldsTo?.value) {
@@ -158,4 +177,4 @@ function applies(appliesWhen, asset, facts) {
   return condition.split(" and ").every((t) => holds(t.trim()));
 }
 
-module.exports = { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion };
+module.exports = { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion, strengthOf, readKept };

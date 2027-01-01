@@ -42,7 +42,7 @@ His answer is his mark and note on the review page, his words in a session, or h
 
 ## Record the answer
 
-1. Edit the round record in place: the Look line takes `yes` and the commit it covers, `no`, or `yes, with changes`, then his words and where he gave them. Write the delta below it, and add the weakest parts.
+1. Edit the round record in place: the Look line takes `yes` and the commit it covers, `no`, or `yes, with changes`, then his words and where he gave them. Write the delta below it, and add the weakest parts. Record what he said, or a yes accepted, on each clash with evidence as [gate-check §6](gate-check.md) says.
 2. Append the pass's row to [the round log](../SKILL.md#the-round-log), check it and commit it as §3 step 5 says:
 
    ```json

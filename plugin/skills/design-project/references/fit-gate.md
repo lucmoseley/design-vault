@@ -4,7 +4,7 @@
 
 Report each question PASS, FAIL with what breaks it, or FIT RISK. **A question that rests on something <client> has not settled is a FIT RISK, shown to the founder for a ruling, never "not a defect" or "the client's call".**
 
-A question rests only on what <client> gives as a fact or a goal, which its `strength` names, never on evidence or an estimate such as a guess at who visits.
+A question rests only on what <client> gives as a fact or a goal, which its `strength` names (its `source`, where the strength is a `kept against` record), never on evidence or an estimate such as a guess at who visits.
 
 ## Audience
 
