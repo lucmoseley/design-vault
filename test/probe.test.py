@@ -1612,23 +1612,16 @@ class Sweep(unittest.TestCase):
                 encoding="utf8",
             )
             with probe.conditions.open_page(browser(), path.as_uri(), width=320) as at:
-                opened = at.context.new_cdp_session
                 swaps = ["document.body.innerHTML += ''"]
+                send_all = probe.runner.send_all
 
-                def session(page):
-                    devtools = opened(page)
-                    send = devtools.send
-
-                    def asked(method, params=None):
-                        if method == "CSS.getMatchedStylesForNode" and swaps:
-                            page.evaluate(swaps.pop())
-                        return send(method, params)
-
-                    devtools.send = asked
-                    return devtools
+                def asked(session, method, params):
+                    if method == "CSS.getMatchedStylesForNode" and swaps:
+                        at.evaluate(swaps.pop())
+                    return send_all(session, method, params)
 
                 probe._cascades.clear()
-                with unittest.mock.patch.object(at.context, "new_cdp_session", session):
+                with unittest.mock.patch.object(probe.runner, "send_all", asked):
                     results = probe.read(
                         at, probe.parse("R | css:p | authored:font-size | present")
                     )
