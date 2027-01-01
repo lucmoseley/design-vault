@@ -176,7 +176,9 @@ class Matched(Round):
         replies = ({"sameFault": same}, {"names": names})
         out = self.call("match", *replies, code=code)
         if self.calls.exists():
-            self.sent, *self.checks = map(json.loads, self.calls.read_text().splitlines())
+            self.sent, *self.checks = map(
+                json.loads, self.calls.read_text().splitlines()
+            )
             self.told = pathlib.Path(self.sent["cwd"], "findings.json").read_text()
         return out
 
