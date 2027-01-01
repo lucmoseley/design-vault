@@ -143,7 +143,7 @@ failing() {
   if ((${#files[@]} == 1)) || [[ -s $named ]]; then printf 'FAIL %s\n' "${files[@]}"; else printf 'RED  %s\n' "$suite"; fi
 }
 
-red_suites=${VAULT_RED_SUITES:-}
+red_suites_file=${VAULT_RED_SUITES:-}
 unset VAULT_RED_SUITES
 timings=${VAULT_SUITE_TIMES:-}
 [[ -n $timings ]] && ! mkdir -p "$timings" 2>/dev/null && timings=''
@@ -177,7 +177,7 @@ finish() {
   cat "${log[$1]}"
   if (($2)); then
     mapfile -t -O "${#reds[@]}" reds < <(failing "$suite" "${log[$1]}.failed")
-    [[ -z $red_suites ]] || echo "$suite" >>"$red_suites"
+    [[ -z $red_suites_file ]] || echo "$suite" >>"$red_suites_file"
   elif [[ -n $timings ]]; then
     keep "$took" "$(timed "$suite")"
     peak="$(kept "${log[$1]}.mb" 0)"

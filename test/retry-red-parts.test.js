@@ -29,13 +29,13 @@ test("after a red shard, a run naming the long suite's file in the same job runs
 
   const env = allShEnv({ ...IDLE, CI: "1", RUNNER_TEMP: temp, VAULT_RED_SUITES: undefined, GIT_INDEX_FILE: undefined });
   const allSh = (...args) => spawnSync("bash", ["test/all.sh", ...args], { cwd: root, env, encoding: "utf8" });
-  const recorded = () => fs.readFileSync(path.join(temp, "vault-red-suites"), "utf8");
+  const readRecorded = () => fs.readFileSync(path.join(temp, "vault-red-suites"), "utf8");
   const oneRed = "python3 test/long.test.py --part=2/4\n";
 
   const shard = allSh("--shard=1/1");
-  assert.deepEqual([shard.status, shard.stderr, recorded()], [1, "FAIL test/long.test.py\n", oneRed], shard.stdout);
+  assert.deepEqual([shard.status, shard.stderr, readRecorded()], [1, "FAIL test/long.test.py\n", oneRed], shard.stdout);
   const plan = allSh("--plan", "test/long.test.py", "test/other.test.py");
   assert.deepEqual([plan.status, plan.stdout], [0, "RUN python3 test/long.test.py --part=2/4\nRUN python3 test/other.test.py\n"], plan.stderr);
   const retry = allSh("test/long.test.py");
-  assert.deepEqual([retry.status, retry.stderr, recorded()], [1, "FAIL test/long.test.py\n", oneRed], retry.stdout);
+  assert.deepEqual([retry.status, retry.stderr, readRecorded()], [1, "FAIL test/long.test.py\n", oneRed], retry.stdout);
 });
