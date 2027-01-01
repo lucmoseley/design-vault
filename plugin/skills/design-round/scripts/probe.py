@@ -101,15 +101,15 @@ READS, one value per element:
                        fill blended down to the white canvas; backdrop is its
                        parent's. ground-set is 1 where any of them is filled
   contrast             WCAG contrast of its text over its ground
-  theme-ground         the ground of the theme it lies in: the body's, or, in
-                       a dark page footer on a light page, the footer's painted
+  theme-dark           1 where the ground of the theme it lies in is dark, else
+                       0. That ground is the body's, or, in a dark page footer on a light page, the footer's painted
                        ground. A footer of a dark ground of its own lies in
                        that theme itself, and one of a light ground does not.
                        The page's footer here is the last one outside main
   page-contrast, fill-contrast, fill-distance  its ground against its
-                       theme-ground in WCAG contrast, against its parent's in
+                       theme's ground in WCAG contrast, against its parent's in
                        WCAG contrast, and against its parent's in CIEDE2000
-  page-tint            how far its ground is tinted off its theme-ground: the
+  page-tint            how far its ground is tinted off its theme's ground: the
                        lesser of its OKLCH chroma and its distance from that
                        ground in OKLab a and b, lightness left out
   row-distance         its ground against the commonest ground of its rows, in
@@ -380,7 +380,7 @@ KEYWORD_READS = (
     "row-distance",
     "page-contrast",
     "page-tint",
-    "theme-ground",
+    "theme-dark",
     "edge-contrast",
     "accent-contrast",
     "own-text",
@@ -422,7 +422,6 @@ COLOUR_READS = (
     "paint",
     "switch",
     "footer-ground",
-    "theme-ground",
 )
 NAMES_OF = {
     "paint": ("fill", "edge", "icon", "strongest"),
@@ -812,6 +811,7 @@ ROWS_JS = (
     + reveal.UNREAD_OF_JS
     + RGBA_JS
     + FLOW_OF_JS
+    + page_reading.LUM_JS
     + r"""
 const keptOf = (els, { all, exposed }, drawn = drawnTest()) =>
   (all ? els : els.filter((el) => unreadOf(el) || ((!exposed || window[exposed].has(el)) && drawn(el))));
@@ -874,10 +874,9 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
       ?? footers.filter((f) => f.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
     return footer ? paintedGround(footer, part) : null;
   };
+  // measured: 0.179, where white and black text tie, #1086
+  const dark = (colour) => lum(colour) < 0.179;
   const themeGround = (el) => {
-    // measured: 0.179, where white and black text tie, #1086
-    const linear = (v) => (v <= 0.04045 * 255 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
-    const dark = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) < 0.179;
     const page = ground(document.body);
     const footer = [...document.querySelectorAll(FOOTERS)].filter((f) => !f.closest('main')).at(-1);
     if (dark(page) || !footer?.contains(el)) return page;
@@ -1666,10 +1665,7 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
       }
       case 'page-contrast':
       case 'page-tint': return { pair: [ground(target), themeGround(target)] };
-      case 'theme-ground': {
-        const c = themeGround(target);
-        return { value: shown(c), rgba: c };
-      }
+      case 'theme-dark': return { value: dark(themeGround(target)) ? 1 : 0 };
       case 'edge-contrast': {
         const back = ground(target.parentElement);
         const pairs = [[ground(target), back]];

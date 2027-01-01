@@ -132,6 +132,19 @@ CASES = {
             title="fails the same dark box where no owner block is declared",
         ),
         case(
+            "pass",
+            BAND + '<details><summary style="background: #1a1a1a; color: #eee">Rooms</summary>'
+            '</details><div role="tab" style="background: #1a1a1a; color: #eee">Food</div>',
+            "body { background: #fff }",
+            title="passes a dark summary and tab on a white page #1086",
+        ),
+        case(
+            "fail",
+            '<a href="/a" style="display: block; background: #1a1a1a; color: #eee"><p>Loft</p></a>',
+            "body { background: #fff }",
+            title="fails a dark card that is one whole link #1086",
+        ),
+        case(
             "no match",
             "<p>Rooms by the sea.</p>",
             title="leaves out a page with no neighbouring grey grounds",
