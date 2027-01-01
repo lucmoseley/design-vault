@@ -1072,10 +1072,10 @@ DRIVERS = {
 }
 DRIVERS = {k: v.replace("SWAP", str(SWAP_MS)) for k, v in DRIVERS.items()}
 JUDGED = ("interval", "timeout", "frames", "css", "web")
-WORKER_EVERY = (
+WORKER = (
     "new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),%d)'])))"
+    ".onmessage=step" % SWAP_MS
 )
-WORKER = f"{WORKER_EVERY % SWAP_MS}.onmessage=step"
 QUOTE = """<!doctype html><title>Quote</title>
 <button type=button id=b>Next quote</button><p id=q>Quote 0</p>
 <script>let k=0;const step=()=>{q.textContent='Quote '+ ++k};%s;%s</script>"""
