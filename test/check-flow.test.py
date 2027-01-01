@@ -1498,7 +1498,7 @@ dash.animate([{ transform: "none" }, { transform: "translateX(300px)" }], { dura
 <script>
 arm.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(10deg)", offset: 0.4 },
   { transform: "rotate(50deg)", offset: 0.8, easing: "cubic-bezier(0.333333, 0.666667, 0.666667, 1)" }, { transform: "rotate(60deg)" }],
-  { duration: 500, delay: DELAY, fill: "forwards" });
+  { duration: 250, delay: DELAY, fill: "forwards" });
 </script>""".replace("DELAY", str(delay))
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "arm.html")
@@ -1512,7 +1512,7 @@ arm.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(10deg)", offset
             (st["element"], st["way"], st["from"], st["to"]), ("div#arm", "up", 0.25, 1)
         )
         self.assertIn("transform", st["channels"])
-        self.assertAlmostEqual(st["at"] - data["edges_ms"][0], 200, delta=1)
+        self.assertAlmostEqual(st["at"] - data["edges_ms"][0], 100, delta=1)
         self.assertRegex(
             proc.stdout,
             r"\n  div#arm steps up at \d+ ms, from 25% to 100% of its top speed \(",
@@ -2262,6 +2262,7 @@ class Stepping(unittest.TestCase):
         self.assertIn(flow.stepped.STUCK, proc.stderr)
         self.assertIsNone(data)
 
+    # #1095
     def test_frames_past_a_held_request_follow_real_time(self):
         with (
             unittest.mock.patch.object(flow.stepped, "FRAME_MS", 200),  # guess, #1095
