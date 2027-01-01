@@ -1024,9 +1024,7 @@ class ScrolledControls(unittest.TestCase):  # #1063
                 "input#pale-tick",
             ],
         )
-        self.assertEqual(
-            self.faulted("vault.controls-on-photo"), ["button#pale-word"]
-        )
+        self.assertEqual(self.faulted("vault.controls-on-photo"), ["button#pale-word"])
         self.assertEqual(
             self.read,
             [

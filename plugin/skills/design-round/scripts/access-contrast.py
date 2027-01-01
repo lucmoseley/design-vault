@@ -1049,9 +1049,7 @@ UNREACHED = "could not be scrolled into view, so it was not read"
 
 
 def _read_glyphs(page, photo, icons, where, *, cache):  # #1063
-    sighted = {
-        k: _sighting(c, None, where) for k, c in enumerate(photo) if c["why"]
-    }
+    sighted = {k: _sighting(c, None, where) for k, c in enumerate(photo) if c["why"]}
     figures, read, resized = {}, set(), False
     wanted = sorted({c["at"] for c in [*photo, *icons] if "at" in c})
     for rects in _rect_views(page, "__contrastControls", wanted, read):
@@ -1117,9 +1115,7 @@ def _read_states(page, states):  # #1063
         off = shoot(page, marks)
         page.evaluate(prelude.labelled_js(STATE_JS), True)
         for k, rect in rects.items():
-            ratios[k] = (
-                state_figure(on, off, rect) if on.shape == off.shape else None
-            )
+            ratios[k] = state_figure(on, off, rect) if on.shape == off.shape else None
             if ratios[k] is not None:
                 read.add(k)
     return [
