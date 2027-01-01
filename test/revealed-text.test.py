@@ -65,10 +65,10 @@ CARD = (
 
 
 class RevealedInDetails(unittest.TestCase):  # #1076
-    def ran(self, script, answers, code, body, on_seen, *args):
+    def ran(self, script, answers, code, html, *args):
         with tempfile.TemporaryDirectory() as folder:
             path = pathlib.Path(folder, "p.html")
-            path.write_text(late_page(body, on_seen), encoding="utf8")
+            path.write_text(html, encoding="utf8")
             r = child.run(
                 [
                     sys.executable,
@@ -100,8 +100,7 @@ class RevealedInDetails(unittest.TestCase):  # #1076
                 "check-layout.py",
                 "layout.json",
                 code,
-                far(LONG_LINE),
-                on_seen,
+                late_page(far(LONG_LINE), on_seen),
                 "--widths",
                 "1280-1280",
                 "--records",
@@ -124,13 +123,20 @@ class RevealedInDetails(unittest.TestCase):  # #1076
 
     def test_measure_lists_a_line_never_revealed_and_exits_6(self):
         out, _ = self.ran(
-            "check-measure.py", None, 6, far(LONG_LINE), "void s", "--widths", "1280"
+            "check-measure.py",
+            None,
+            6,
+            late_page(far(LONG_LINE), "void s"),
+            "--widths",
+            "1280",
         )
         self.assertIn("text not judged:\n  details > p.late: still hidden", out)
         self.assertIn("count its lines by hand", out)
 
     def parts(self, code, body, on_seen):
-        out, found = self.ran("parts-map.py", "parts.json", code, body, on_seen)
+        out, found = self.ran(
+            "parts-map.py", "parts.json", code, late_page(body, on_seen)
+        )
         return out, found, {p["text"]: p for p in found["parts"]}
 
     def test_parts_map_lists_a_link_revealed_in_a_closed_details(self):
