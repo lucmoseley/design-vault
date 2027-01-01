@@ -980,6 +980,82 @@ class ScrolledCharts(unittest.TestCase):  # #1061
         self.assertEqual(self.scrolled, [0, 0, 0, 0])
 
 
+class ScrolledControls(unittest.TestCase):  # #1063
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+
+        name = "contrast-tier01-scrolled-controls.html"
+        url = pathlib.Path(FIXTURES, name).resolve().as_uri()
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto(url)
+                cls.out, readings = contrasts.measure(
+                    page,
+                    TABLE,
+                    parts={},
+                    absent={"chart", "carousel"},
+                    texts=None,
+                    fresh=None,
+                )
+                cls.scrolled = page.evaluate(
+                    "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft)"
+                )
+            finally:
+                browser.close()
+        cls.read = sorted((r.role, r.subject.split(" > ")[-1]) for r in readings)
+
+    def faulted(self, question):
+        found = self.out[question]
+        self.assertEqual(found.unmeasured, [])
+        return sorted(f["subject"].split(" > ")[-1] for f in found.faults)
+
+    def test_icons_state_marks_and_photo_controls_are_scrolled_in_and_read(self):
+        self.assertEqual(
+            self.faulted("vault.contrast-ladder"),
+            [
+                "button#carded-icon",
+                "button#last-icon",
+                "button#pale-icon",
+                "button#right-to-left-icon",
+                "input#labelled-tick",
+                "input#pale-tick",
+            ],
+        )
+        self.assertEqual(self.faulted("vault.controls-on-photo"), ["button#pale-word"])
+        self.assertEqual(
+            self.read,
+            [
+                ("contrast on its photo", "button#dark-word"),
+                ("icon", "button#dark-icon"),
+                ("icon", "button#first-icon"),
+                ("state mark", "input#dark-tick"),
+            ],
+        )
+
+    def test_fill_text_and_forced_colour_edges_off_to_the_side_are_judged(self):
+        self.assertEqual(self.faulted("vault.fill-text"), ["span#faint-words"])
+        self.assertEqual(
+            self.faulted("vault.forced-colours-edge"), ["button#shadow-edge"]
+        )
+
+    def test_a_control_no_view_shows_is_reported(self):
+        control = {"subject": "button#gone", "at": 0, "why": None, "box": None}
+        with mock.patch.object(contrasts, "_rect_views", lambda *_: iter(())):
+            photo, icons = contrasts._read_glyphs(
+                None, [control], [control], None, cache={}
+            )
+            states = contrasts._read_states(None, [control])
+        self.assertEqual([s.why for s in photo], [contrasts.UNREACHED])
+        self.assertEqual(icons, [("button#gone", None, contrasts.UNREACHED)])
+        self.assertEqual(states, [("button#gone", None, contrasts.UNREACHED)])
+
+    def test_each_box_is_scrolled_back(self):
+        self.assertEqual(self.scrolled, [0] * 12)
+
+
 class MovingCharts(unittest.TestCase):  # #848
     @classmethod
     def setUpClass(cls):

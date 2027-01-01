@@ -168,6 +168,20 @@ CASES = {
         case("fail", P, "p { font-family: Georgia }"),
         case("fail", P, "p { font-family: Kitsch-serif }"),
         case("no match", NONE),
+        case(
+            "pass",
+            P,
+            'p { font-family: Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",'
+            ' "Segoe UI Symbol", "Noto Color Emoji" }',
+        ),
+        case("fail", P, 'p { font-family: Georgia, "Segoe UI Emoji" }'),
+        case("fail", P, "p { font-family: sans-serif, Arial }"),
+        case("fail", f"<div>{WORDS}</div>", "div { font-family: Georgia }"),
+        case(
+            "pass",
+            f"<div>{P}</div>",
+            "div { font-family: Georgia } p { font-family: serif }",
+        ),
     ],
     "vault.fallback-metrics": [
         case("fail", P, face("Web", "font-display: swap;") + WEB),
@@ -328,6 +342,12 @@ CASES = {
             SANS + " li { font-size: 14px }",
         ),
         case("no match", NONE),
+        case("fail", P, face("Web") + " body { font: 24px/1.5 Web, sans-serif }"),
+        case(
+            "pass",
+            P,
+            face("Web") + FALLBACK + " body { font: 24px/1.5 Web, Back, sans-serif }",
+        ),
     ],
     "vault.type-floor": [
         case("pass", "<small>Terms apply</small>", SANS + " small { font-size: 13px }"),
@@ -417,6 +437,9 @@ CASES = {
         tracked("no match", "td", "letter-spacing: 0", "10 GB"),
         tracked("pass", "p", "letter-spacing: 0"),
         tracked("fail", "p", "letter-spacing: 0.02em"),
+        tracked("fail", "div", "letter-spacing: 0.05em"),
+        tracked("fail", "div", "font-size: 12px", "BOOK NOW TODAY"),
+        tracked("fail", "p", "font-family: 'SF Mono'; letter-spacing: -0.01em"),
         tracked("pass", "p", "text-transform: uppercase; letter-spacing: 0.08em"),
         tracked("fail", "p", "text-transform: uppercase"),
         tracked("pass", "h2", "letter-spacing: 0.06em", "FAQ"),
@@ -443,5 +466,21 @@ CASES = {
             " letter-spacing: -0.01em",
         ),
         case("no match", NONE),
+        *(
+            tracked("pass", "p", f"font-family: {face_}; letter-spacing: -0.01em")
+            for face_ in (
+                "Inter",
+                "Roboto",
+                "'IBM Plex Sans'",
+                "-apple-system",
+                "'SF Pro Text'",
+            )
+        ),
+        tracked("fail", "p", "font-family: Interstate; letter-spacing: -0.01em"),
+        tracked("fail", "p", "font-family: Inter; letter-spacing: -0.05em"),
+        tracked("fail", "p", "font-family: Inter; text-transform: uppercase"),
+        tracked(
+            "fail", "p", "font-family: Inter; font-weight: 700; letter-spacing: -0.01em"
+        ),
     ],
 }

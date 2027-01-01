@@ -191,10 +191,11 @@ const restingStops = () => {
   return [...document.querySelectorAll(TARGET)]
     .filter((el) => el.tabIndex >= 0 && el.getClientRects().length && shown(el) && !disabled(el) && atRest(el));
 };
-const visiblePart = (el, r) => {
+const clipTo = (r, e) => meet(r, box(e.getBoundingClientRect()));
+const visiblePart = (el, r, within = clipTo) => {
   for (let e = el; e && e !== document.body && e !== document.documentElement;) {
     const cs = css(e);
-    if (clips(cs)) r = meet(r, box(e.getBoundingClientRect()));
+    if (clips(cs)) r = within(r, e);
     if (cs.position === 'fixed') break;
     let p = e.parentElement;
     if (cs.position === 'absolute') while (p && p !== document.body && css(p).position === 'static') p = p.parentElement;
@@ -202,6 +203,18 @@ const visiblePart = (el, r) => {
   }
   return r;
 };
+const sideways = (e) => e.scrollWidth > e.clientWidth && /auto|scroll/.test(css(e).overflowX);
+// #1063
+const broughtIn = (r, e) => {
+  if (!sideways(e)) return clipTo(r, e);
+  const q = box(e.getBoundingClientRect()), edge = q[0] + e.clientLeft;
+  const start = edge - e.scrollLeft - (css(e).direction === 'rtl' ? e.scrollWidth - e.clientWidth : 0);
+  const m = meet(r, [start, q[1], start + e.scrollWidth, q[3]]);
+  if (empty(m)) return m;
+  const w = Math.min(m[2] - m[0], e.clientWidth), x = Math.min(Math.max(m[0], edge), edge + e.clientWidth - w);
+  return [x, m[1], x + w, m[3]];
+};
+const reachablePart = (el, r = box(el.getBoundingClientRect())) => visiblePart(el, r, broughtIn);
 """
 )
 

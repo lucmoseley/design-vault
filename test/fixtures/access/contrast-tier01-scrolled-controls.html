@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controls off to the side of a scrolling box</title>
+<style>
+  body { margin: 0; background: #ffffff; font: 16px sans-serif; }
+  .box { width: 366px; margin: 12px; overflow-x: auto; }
+  .row { width: 1207px; }
+  .card { overflow: hidden; width: 390px; }
+  .bare { border: 0; padding: 0; background: none; font: inherit; }
+  .shot { position: relative; width: 160px; height: 40px; }
+  .shot img { position: absolute; inset: 0; width: 160px; height: 40px; }
+  .tick { appearance: none; width: 20px; height: 20px; margin: 0; border: 2px solid #000000; }
+  .tick.pale:checked, input:checked + .tick.pale { background: #eeeeee; }
+  .tick.dark:checked { background: #000000; }
+</style>
+</head>
+<body>
+<main>
+<div class="box"><div class="row"><div style="margin-left:900px;width:160px"><button class="bare" id="pale-icon" aria-label="pale icon"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></div></div></div>
+<div class="box"><div class="row"><div style="margin-left:900px;width:160px"><button class="bare" id="dark-icon" aria-label="dark icon"><svg width="20" height="20"><rect width="20" height="20" fill="#000000"/></svg></button></div></div></div>
+<div class="card"><div class="box"><div class="row"><div style="margin-left:900px;width:160px"><button class="bare" id="carded-icon" aria-label="carded icon"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></div></div></div>
+</div>
+<div class="box" dir="rtl"><div class="row"><div style="margin-right:900px;width:160px"><button class="bare" id="right-to-left-icon" aria-label="right to left icon"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></div></div></div>
+<div class="box"><div class="row" style="display:flex"><button class="bare" id="first-icon" aria-label="first icon"><svg width="20" height="20"><rect width="20" height="20" fill="#000000"/></svg></button><span style="margin-left:1000px"><button class="bare" id="last-icon" aria-label="last icon"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></span></div></div>
+<div class="box"><div class="row"><div style="margin-left:900px;width:160px"><div class="shot"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='white'/%3E%3C/svg%3E" alt=""><button class="bare" id="pale-word" style="position:relative;color:#eeeeee">pale word</button></div></div></div></div>
+<div class="box"><div class="row"><div style="margin-left:900px;width:160px"><div class="shot"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='white'/%3E%3C/svg%3E" alt=""><button class="bare" id="dark-word" style="position:relative;color:#000000">dark word</button></div></div></div></div>
+<div class="box"><div class="row"><div style="margin-left:900px;width:160px"><input type="checkbox" class="tick pale" aria-label="pale tick" id="pale-tick"></div></div></div>
+<div class="box"><div class="row"><div style="margin-left:900px;width:160px"><input type="checkbox" class="tick dark" aria-label="dark tick" id="dark-tick"></div></div></div>
+<div class="box"><div class="row"><div style="margin-left:900px;width:160px"><label><input type="checkbox" hidden id="labelled-tick"><span class="tick pale" style="display:block"></span>pale label</label></div></div></div>
+<div class="box"><div class="row"><div style="margin-left:900px;width:160px"><span id="faint-words" style="background:#eeeeee;color:#ffffff">faint words</span></div></div></div>
+<div class="box"><div class="row"><div style="margin-left:900px;width:160px"><button id="shadow-edge" style="border:0;box-shadow:0 0 4px #000;background:#ffffff">shadow edge</button></div></div></div>
+</main>
+</body>
+</html>

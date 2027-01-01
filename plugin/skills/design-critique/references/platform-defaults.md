@@ -52,7 +52,7 @@ Record: `vault.font-stack`.
 
 - **Why.** With no generic family at the end, a sans face that fails to load falls back to the browser's default serif (MDN). A close fallback also makes the jump smaller when the web font arrives (Latin 2019).
 - **Trade-off.** An unusual face has no close system match, so the fallback is a compromise.
-- **Clash.** `vault.type-size` matches the fallback's x-height with `font-size-adjust`, and `vault.font-display` sets how the swap happens.
+- **Clash.** `vault.type-size` matches the fallback's x-height with `font-size-adjust` or a `size-adjust` fallback face, and `vault.font-display` sets how the swap happens.
 
 ### Fluid type that still zooms
 

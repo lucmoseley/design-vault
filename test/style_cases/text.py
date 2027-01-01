@@ -85,6 +85,10 @@ CASES = {
             "pass", f"<section>{P}</section><section>{p('text-align: right')}</section>"
         ),
         case("no match", NONE),
+        case(
+            "fail",
+            f"<section>{p('', 'Sea side')}{p('text-align: center; width: 150px')}</section>",
+        ),
     ],
     "vault.justify-space": [
         case("pass", p("text-align: justify; hyphens: auto")),
@@ -186,7 +190,11 @@ CASES = {
             "<textarea></textarea>",
             "body { text-wrap: pretty } textarea { text-wrap: stable }",
         ),
-        case("pass", "<textarea></textarea>", "textarea { text-wrap: auto }"),
+        case(
+            "pass",
+            "<textarea></textarea>",
+            "body { text-wrap: pretty } textarea { text-wrap: auto }",
+        ),
         case("fail", "<textarea></textarea>", "textarea { text-wrap: pretty }"),
         case("fail", "<textarea></textarea>", "body { text-wrap: pretty }"),
         case(
@@ -199,6 +207,12 @@ CASES = {
             '<div contenteditable="false" style="text-wrap: pretty">Sea</div>',
         ),
         case("no match", P),
+        case("no match", "<textarea></textarea>"),
+        case(
+            "pass",
+            '<div style="text-wrap: pretty"><div style="text-wrap: stable">'
+            "<textarea></textarea></div></div>",
+        ),
     ],
     "vault.text-columns": [
         case("pass", f'<div style="column-count: 2">{P}</div>'),
