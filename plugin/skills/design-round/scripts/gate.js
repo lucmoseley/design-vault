@@ -3,11 +3,10 @@
 const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 const path = require("node:path");
-const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion, strengthOf, readKept, isDay } = require("./gate-form.js");
+const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion, LAW_LEVEL, PROJECT_LEVEL, EVIDENCE_LEVEL, ownLevel, isEvidenced, parseKept, isDay } = require("./gate-form.js");
 const { KINDS, reaches, readChangesSince } = require("./change-kinds.js");
 const DECLARABLE = [...PARTS, ...DECLARED_ONLY];
 
-const [LAW_LEVEL, PROJECT_LEVEL, EVIDENCE_LEVEL] = [1, 2, 3];
 const CANNOT_MEASURE = "cannot measure";
 const MEASURED = ["pass", "fail", CANNOT_MEASURE];
 const LOOKED = ["yes", "no", "unsure"];
@@ -29,14 +28,7 @@ const { low: { value: SWEEP_LOW }, high: { value: SWEEP_HIGH } } = require("./sw
 const SWEEPS = ["check-layout.py", "check-style.py"];
 const WIDTHS_LINE = /^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?Widths(?::\*\*|\*\*:|:)[ \t]*(.*?)[ \t]*$/m;
 
-function ownLevel(q) {
-  if (/^(law|WCAG)\b/.test(strengthOf(q))) return LAW_LEVEL;
-  if (q.fields.owner.value !== "vault") return PROJECT_LEVEL;
-  return evidenced(q) ? EVIDENCE_LEVEL : null;
-}
-
-const evidenced = (q) => /^domain evidence\b/.test(strengthOf(q));
-const isKeptAgainst = (q, other) => ownLevel(q) === PROJECT_LEVEL && other.fields.owner.value === "vault" && ownLevel(other) !== LAW_LEVEL && readKept(q)?.against === other.id;
+const isKeptAgainst = (q, other) => parseKept(q)?.against === other.id;
 
 function yieldsTo(a, b) {
   const bLevel = ownLevel(b);
@@ -58,12 +50,12 @@ function clashes(questions, targets) {
     for (const b of [...questions.slice(i + 1), ...unasked]) {
       if (a.fields.writes.value !== b.fields.writes.value) continue;
       const [ab, ba] = [yieldsTo(a, b), yieldsTo(b, a)];
-      if (ab !== null && ba !== null && ab !== ba) continue;
-      const yielding = ab === null || ba === null ? "unread" : ab ? "each" : "neither";
+      const keeper = isKeptAgainst(a, b) ? a : isKeptAgainst(b, a) ? b : null;
+      if (!keeper && ab !== null && ba !== null && ab !== ba) continue;
+      const yielding = ab === null || ba === null ? "unread" : ab !== ba ? "one" : ab ? "each" : "neither";
       const owner = a.fields.owner.value;
       const [la, lb] = [ownLevel(a) ?? Infinity, ownLevel(b) ?? Infinity];
       const [early, earlyYields, lateYields] = stageRank(a) < stageRank(b) ? [a, ab, ba] : [b, ba, ab];
-      const keeper = isKeptAgainst(a, b) ? a : isKeptAgainst(b, a) ? b : null;
       let reason;
       if (keeper) reason = "kept";
       else if (owner !== "vault" && owner === b.fields.owner.value) reason = "same-owner";
@@ -71,7 +63,7 @@ function clashes(questions, targets) {
       else if (yielding === "unread") reason = "unread";
       else if (owner === "vault" && b.fields.owner.value === "vault" && Math.min(la, lb) > LAW_LEVEL) reason = "vault-levels";
       else if (la === lb) reason = "same-level";
-      else if (Math.min(la, lb) === PROJECT_LEVEL && Math.max(la, lb) === EVIDENCE_LEVEL && !evidenced(la < lb ? a : b)) reason = "evidence";
+      else if (Math.min(la, lb) === PROJECT_LEVEL && Math.max(la, lb) === EVIDENCE_LEVEL && !isEvidenced(la < lb ? a : b)) reason = "evidence";
       const winner = keeper ?? (reason === "stage" ? early : reason ? null : la < lb ? a : b);
       found.push({ a, b, yielding, reason: reason ?? (ownLevel(winner) === LAW_LEVEL ? "law" : "project"), winner });
     }
@@ -82,23 +74,25 @@ function clashes(questions, targets) {
 const answererOf = (q) => q.fields["answered-by"].value;
 const isScriptOwed = (q) => answererOf(q) === "script" && q.fields.script?.value === OWED;
 
-const assetRecords = (files, asset, facts, staged) =>
-  files
+function assetRecords(files, asset, facts, staged) {
+  const records = files
     .flatMap(({ file, text }) => parseGate(text).questions.map((q) => Object.assign(q, { area: path.basename(file, ".md") })))
     .filter((q) => staged || q.fields.status?.value !== "staged")
     .filter((q) => applies(q.fields["applies-when"].value, asset, facts));
+  for (const q of records) q.overruledBy = records.find((other) => isKeptAgainst(other, q));
+  return records;
+}
 
 function listGates(files, asset, facts, staged = false) {
   const records = assetRecords(files, asset, facts, staged);
   const kept = records.filter((q) => isGateQuestion(q, staged));
-  const targets = records.filter((q) => answererOf(q) === "builder" && q.fields.owner.value === "vault");
+  const isAskedElsewhere = (q) => ["builder", "whole-page"].includes(answererOf(q));
+  const [targets, own] = [true, false].map((vault) => records.filter((q) => isAskedElsewhere(q) && (q.fields.owner.value === "vault") === vault));
   const look = kept.filter((q) => answererOf(q) === "look" || isScriptOwed(q));
   const answered = kept.filter((q) => !look.includes(q));
   const numbered = [...look, ...answered];
   numbered.forEach((q, i) => (q.n = i + 1));
-  const found = clashes(numbered, targets);
-  const overruled = new Set(found.filter((c) => c.reason === "kept").map((c) => (c.winner === c.a ? c.b : c.a).id));
-  return { look, answered, clashes: found, overruled };
+  return { look, answered, clashes: clashes([...numbered, ...own], targets) };
 }
 
 const hasStage = (q) => STAGES.includes(q.fields.stage?.value);
@@ -337,7 +331,7 @@ function tallyGates(list, answers, critics, maps, settled, pass) {
         ? affordanceRow(q, candidate, critics, maps[candidate], settled)
         : verdictOf(q, answers[candidate][q.id], () => critics.map(({ name, answers: given }) => ({ name, ...given[candidate][q.id] })), settled.get(settleKey(candidate, q.id)), gateVerdict),
     );
-    for (const row of rows) if (list.overruled.has(row.q.id) && row.verdict !== "pass" && !row.parts?.some((r) => r.cell === "dead")) row.verdict = "overruled";
+    for (const row of rows) if (row.q.overruledBy && row.verdict !== "pass" && !row.parts?.some((r) => r.cell === "dead")) row.verdict = "overruled";
     return { candidate, rows };
   });
 }
@@ -459,7 +453,7 @@ function recheckFaults(list, answers, before, fixed, critics, settled, maps) {
     const lookedAt = (id) => critics.map(({ name, answers: given }) => ({ name, ...given[candidate][id] }));
     const othersLooked = lookedAt(OTHERS);
     const others = { ...lookVerdict(othersLooked, settled.get(settleKey(candidate, OTHERS)), panelVerdict), looked: othersLooked };
-    const broken = list.answered.filter((q) => !list.overruled.has(q.id) && before[candidate]?.[q.id]?.answer === "pass" && answers[candidate][q.id].answer === "fail");
+    const broken = list.answered.filter((q) => !q.overruledBy && before[candidate]?.[q.id]?.answer === "pass" && answers[candidate][q.id].answer === "fail");
     const newDead = byId.has(PARTS_QUESTION) && ids.some((id) => id !== PARTS_QUESTION) ? { q: byId.get(PARTS_QUESTION), parts: newlyDead(maps.before[candidate], maps.now[candidate]) } : null;
     const faults = ids.map((id) => {
       let fault = verdictOf(byId.get(id), answers[candidate][id], () => lookedAt(id), settled.get(settleKey(candidate, id)), panelVerdict);
@@ -635,7 +629,7 @@ const FOR_FOUNDER = {
   "vault-levels": "both are vault questions below law, which the rule records do not rank",
   evidence: "the project's rule departs from domain evidence, and stands only on evidence of its own or a recorded answer that keeps it",
 };
-const YIELDING = { neither: "neither yields to the other", each: "each yields to the other", unread: "whether one yields to the other is not read" };
+const YIELDING = { one: "one yields to the other", neither: "neither yields to the other", each: "each yields to the other", unread: "whether one yields to the other is not read" };
 
 function passLabel({ questions, phase }) {
   const asked = new Map();
@@ -670,7 +664,7 @@ function printList({ look, answered, clashes: found }, { asset, facts }, lookOnl
     if (winner) console.log(`- Settled by precedence (${SETTLED[reason]}): ${pair}; ${winner.id} stands.`);
     else {
       console.log(`- For the founder (${FOR_FOUNDER[reason].replace("{owner}", a.fields.owner.value)}): ${pair}.`);
-      if (reason === "evidence") console.log(`  The evidence: ${(evidenced(a) ? a : b).fields.source.value}`);
+      if (reason === "evidence") console.log(`  The evidence: ${(isEvidenced(a) ? a : b).fields.source.value}`);
     }
   }
 }
@@ -688,7 +682,8 @@ function groupIds(records, key) {
   for (const q of records) groups.set(key(q), [...(groups.get(key(q)) ?? []), q.id]);
   return groups;
 }
-const numberedLines = (records, label, textOf) => (records.length ? records.map((q, i) => buildEntry(`${i + 1}. ${q.id} (${label(q)})`, q, textOf(q))).join("\n") : "None.");
+const overruledLine = ({ overruledBy }) => (overruledBy ? `\n   Overruled, so no fault and nothing to fix, where it goes against the project's kept rule ${overruledBy.id}: ${overruledBy.fields.question.value}` : "");
+const numberedLines = (records, label, textOf) => (records.length ? records.map((q, i) => buildEntry(`${i + 1}. ${q.id} (${label(q)})`, q, textOf(q)) + overruledLine(q)).join("\n") : "None.");
 
 function printTargets(records, given, stage, partsPresent) {
   const parts = stage === "build" ? `, for a candidate with ${partsPresent.length ? partsPresent.join(", ") : "none of the parts the records name"}` : "";
@@ -717,6 +712,7 @@ function printScripts(records, given, changed, { range, from }, date) {
     const kept = all.filter((entry) => !run(entry));
     if (kept.length) console.log(`\nNot re-run, as no change since ${changed.since} is of a kind it reads: ${kept.map(({ line }) => line || UNNAMED_SCRIPT).join("; ")}.`);
   }
+  for (const q of records) if (q.overruledBy) console.log(`\n${q.id}${overruledLine(q)}`);
   const owed = records.filter(isScriptOwed);
   if (owed.length) console.log(`\nScript owed, so the gate critics look instead: ${owed.map((q) => q.id).join(", ")}.`);
 }

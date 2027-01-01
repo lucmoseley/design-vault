@@ -1269,7 +1269,7 @@ LIGHT_TIP = (
 )
 
 
-class AToastBesideASwappingQuote(OwnChangesRun):  # #1073
+class AToastBesideASwappingQuote(OwnChangesRun):
     def test_the_swap_is_no_toast_of_the_pages_own_lightness(self):
         self.clean_source(BESIDE_A_QUOTE % QUOTED, "vault.inverse-surface")
 

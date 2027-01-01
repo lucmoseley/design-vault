@@ -70,16 +70,27 @@ function isDay(text) {
 
 const strengthOf = (q) => q.fields.source.value.split("; strength: ")[1];
 
-function readKept(q) {
+const [LAW_LEVEL, PROJECT_LEVEL, EVIDENCE_LEVEL] = [1, 2, 3];
+
+function ownLevel(q) {
+  if (/^(law|WCAG)\b/.test(strengthOf(q))) return LAW_LEVEL;
+  if (q.fields.owner.value !== "vault") return PROJECT_LEVEL;
+  return isEvidenced(q) ? EVIDENCE_LEVEL : null;
+}
+
+const isEvidenced = (q) => /^domain evidence\b/.test(strengthOf(q));
+
+function parseKept(q) {
   const [, against, date] = strengthOf(q).match(/^kept against (\S+), the (?:founder|client) (\S+)$/) ?? [];
   return against && isDay(date) ? { against } : null;
 }
 
 function keptFault(q, byId) {
-  if (!/\bkept against\b/i.test(q.fields.source.value)) return null;
-  const kept = readKept(q);
+  if (!/\bkept against\b/i.test(strengthOf(q)) && !/\bkept against `?[\w-]+\.[\w-]/i.test(q.fields.source.value)) return null;
+  const kept = parseKept(q);
   if (!kept) return "has a `kept against` strength that is not exactly `kept against <question id>, <the founder or the client> <YYYY-MM-DD>`";
   if (!kept.against.startsWith("vault.") || !byId.has(kept.against)) return `is kept against ${kept.against}, which is no vault question in the files given`;
+  if (/^(law|WCAG)\b/.test(strengthOf(byId.get(kept.against)))) return `is kept against ${kept.against}, which rests on law or WCAG, so no answer overrules it`;
   const [own, other] = [q, byId.get(kept.against)].map((k) => k.fields.writes?.value);
   return own === other ? null : `is kept against ${kept.against}, which writes ${other}, not ${own}, so the two never clash`;
 }
@@ -179,4 +190,4 @@ function applies(appliesWhen, asset, facts) {
   return condition.split(" and ").every((t) => holds(t.trim()));
 }
 
-module.exports = { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion, strengthOf, readKept, isDay };
+module.exports = { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion, LAW_LEVEL, PROJECT_LEVEL, EVIDENCE_LEVEL, ownLevel, isEvidenced, parseKept, isDay };
