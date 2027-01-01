@@ -189,11 +189,11 @@ if (($#)) && ((!${#named[@]})); then
   exit 0
 fi
 # #1077
-red_suites=${RUNNER_TEMP:+$RUNNER_TEMP/vault-red-suites}
-if (($#)) && [[ -s $red_suites ]]; then
+red_suites_file=${RUNNER_TEMP:+$RUNNER_TEMP/vault-red-suites}
+if (($#)) && [[ -s $red_suites_file ]]; then
   parts=()
   for suite in "${named[@]}"; do
-    mapfile -t red < <(grep -F -- "$suite --part=" "$red_suites")
+    mapfile -t red < <(grep -F -- "$suite --part=" "$red_suites_file")
     if ((${#red[@]})); then parts+=("${red[@]}"); else parts+=("$suite"); fi
   done
   named=("${parts[@]}")
@@ -306,6 +306,6 @@ process.stdout.write(String(require(`${core}/scripts/lib/suite-ceiling.js`).ceil
     echo "the suite ceiling will not read from workflow-core or is already spent, so this run is not judged against it before it starts"
   fi
 fi
-[[ -n $shard ]] || red_suites=''
-VAULT_RED_SUITES=$red_suites bash "$vault/test/run-lanes.sh" "${run[@]}" || exit 1
+[[ -n $shard ]] || red_suites_file=''
+VAULT_RED_SUITES=$red_suites_file bash "$vault/test/run-lanes.sh" "${run[@]}" || exit 1
 if (($#)); then echo "${#run[@]} named suite(s) passed"; elif [[ -n $shard ]]; then echo "${#run[@]} suites of shard $shard passed"; else echo "${#run[@]} of ${#suites[@]} suites passed"; fi
