@@ -1784,6 +1784,11 @@ for (const el of document.querySelectorAll('.late')) late.observe(el);
 """
 ONCE_JS = OBSERVED_JS % "if (s.isIntersecting) s.target.classList.add('in');"
 WHILE_SEEN_JS = OBSERVED_JS % "s.target.classList.toggle('in', s.isIntersecting);"
+SHOW_JS = (
+    "const show = () => { for (const el of document.querySelectorAll('.late'))"
+    " if (el.getBoundingClientRect().top < innerHeight) el.classList.add('in'); };"
+)
+PAST_DUE_MS = 150  # measured 150: 0 of 5 loads scrolled on the due-time wait #1102
 UNSEEN_CSS = ".late { visibility: hidden } .late.in { visibility: visible }"
 EVERY_P = "A | css:p | style:display | = block"
 ALL_PASS = {"p#top": "pass", "p#p1": "pass", "p#p2": "pass", "p#p3": "pass"}
