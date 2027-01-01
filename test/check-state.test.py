@@ -1,4 +1,5 @@
 import contextlib
+import functools
 import io
 import json
 import os
@@ -456,16 +457,15 @@ class Answers(localhost.QuietFiles):
         self.end_headers()
 
 
+answering = child.per_process(functools.partial(localhost.served, Answers, FIXTURES))
+
+
 class WhatLeavesThePage(unittest.TestCase):  # #868
     run_line = TheCommandLine.run_line
 
-    @classmethod
-    def setUpClass(cls):
-        cls.site = cls.enterClassContext(localhost.served(Answers, FIXTURES))
-
     def judged(self, query, exits=0):
         code, printed, err = self.run_line(
-            f"{self.site}/address.html?{query}",
+            f"{answering()}/address.html?{query}",
             TIME_LINE,
             "--timeout",
             LEAVE_TIMEOUT_MS,
