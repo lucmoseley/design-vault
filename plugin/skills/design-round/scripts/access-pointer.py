@@ -142,15 +142,15 @@ def run(browser, at):
     for name, width, _ in conditions.VIEWPORTS:
         mine = answering.unjudged()
         for pointer in conditions.POINTERS:
-            with reveal.opened(
+            with reveal.open_revealed(
                 browser,
                 at.url,
                 pointer=pointer,
                 width=width,
                 timeout=at.timeout,
-            ) as (page, seen):
-                looping = max(looping, seen.looping)
-                mine.unmeasured.extend(seen.reasons)
+            ) as (page, revealed):
+                looping = max(looping, revealed.looping)
+                mine.unmeasured.extend(revealed.reasons)
                 states = [judged(page, pointer, script)]
                 opened, unread = reveal.read_each_scoped(
                     page, functools.partial(judged, pointer=pointer, script=script)

@@ -2025,7 +2025,7 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
             widths = tuple(ORIENTATIONS) if load == ORIENTED else WIDTHS
             for n, width in enumerate(widths, 1):
                 if load == ORIENTED:
-                    seen = load_turned(page, target, (width, ORIENTATIONS[width]))
+                    revealed = load_turned(page, target, (width, ORIENTATIONS[width]))
                 elif load == MISSING:
                     conditions.load(page, target, width, conditions.HEIGHTS)
                     if failed := conditions.failed_faces(page):
@@ -2040,10 +2040,12 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                         }
                         tick(load=(k, len(to_load)), width=(n, len(widths)))
                         continue
-                    seen = reveal.through(page)
+                    revealed = reveal.through(page)
                 else:
-                    seen = reveal.load_revealed(page, target, width, conditions.HEIGHTS)
-                unread += [(load, *t, width) for t in seen.unread]
+                    revealed = reveal.load_revealed(
+                        page, target, width, conditions.HEIGHTS
+                    )
+                unread += [(load, *t, width) for t in revealed.unread]
                 stamp(page, parts, icon_sizes(blocks))
                 if load == PAGE:
                     stamp_head(page, served)
@@ -2110,9 +2112,9 @@ def load_turned(page, url, view):
     square = width - 1 if height > width else width + 1
     reveal.load_revealed(page, url, width, None, view=(width, square))
     other = page.evaluate(TURN_JS)
-    seen = reveal.load_revealed(page, url, width, None, view=view)
+    revealed = reveal.load_revealed(page, url, width, None, view=view)
     page.evaluate(STAMP_ROOT_JS, turned_facts(page.evaluate(TURN_JS), other))
-    return seen
+    return revealed
 
 
 def turned_facts(here, other):

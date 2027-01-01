@@ -483,14 +483,14 @@ def run(at):
     found, unread = {}, {}
     with runner.chromium() as browser:
         for w in at.widths:
-            with reveal.opened(
+            with reveal.open_revealed(
                 browser,
                 at.url,
                 width=w,
                 timeout=at.timeout,
                 wait=at.wait,
-            ) as (page, seen):
-                for missed in seen.unread:
+            ) as (page, revealed):
+                for missed in revealed.unread:
                     unread.setdefault(tuple(missed), set()).add(w)
                 found[w] = profile(page)
     return found, reveal.listed(unread)

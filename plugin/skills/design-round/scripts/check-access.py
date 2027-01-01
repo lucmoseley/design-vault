@@ -1850,7 +1850,7 @@ NAME_AT_LOAD_JS = "() => document.querySelectorAll('details').forEach((d) => { d
 
 
 def opened_states(browser, at, width, read, **options):
-    with reveal.opened(
+    with reveal.open_revealed(
         browser,
         at.url,
         width=width,
@@ -1884,21 +1884,21 @@ def read_scheme(page, at, table):
 def theme_answer(browser, at, width, *, light, answered, readings):
     out, shipped = answering.unjudged(), []
     for name, options in contrasts.SCHEMES:
-        with reveal.opened(
+        with reveal.open_revealed(
             browser,
             at.url,
             width=width,
             timeout=at.timeout,
             init_scripts=(LISTEN_JS,),
             **options,
-        ) as (page, seen):
+        ) as (page, revealed):
             if contrasts.signature(page) == light:
                 continue
             shipped.append(name)
             table = contrasts.scheme_table(name, at.table)
             judged, measured, dark = read_scheme(page, at, table)
             found = [contrasts.scheme(name, judged, measured, answered)]
-            out.unmeasured.extend(seen.reasons)
+            out.unmeasured.extend(revealed.reasons)
             if details.has_shut(page):
                 opened, unread = opened_states(
                     browser,
@@ -1961,14 +1961,14 @@ def scheme_answers(browser, at, name, width):
 
 
 def viewport_answers(browser, at, name, width):
-    with reveal.opened(
+    with reveal.open_revealed(
         browser,
         at.url,
         width=width,
         timeout=at.timeout,
         init_scripts=(LISTEN_JS,),
-    ) as (page, seen):
-        looping, unread = seen.looping, seen.reasons
+    ) as (page, revealed):
+        looping, unread = revealed.looping, revealed.reasons
         got, shots = read_texts(page, at.logotype)
         measured, contrast_readings = contrast_answers(page, at, (got, shots), at.table)
         light = contrasts.signature(page)

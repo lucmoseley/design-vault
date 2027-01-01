@@ -414,7 +414,7 @@ class UnwatchedError(Exception):
         self.url = url
 
 
-class Seen(typing.NamedTuple):
+class Revealed(typing.NamedTuple):
     looping: int
     unread: list
 
@@ -461,15 +461,13 @@ def lost_with_role(page, role):
     return lost(page, f'[role="{role}"]' + (f", {native}" if native else ""))
 
 
-def through(page):
-    looping = _scroll(page)
-    return Seen(looping, page.evaluate(UNREAD_TEXTS_JS) + lost(page, None))
+def through(page, looping=0):
+    looping = max(looping, _scroll(page))
+    return Revealed(looping, page.evaluate(UNREAD_TEXTS_JS) + lost(page, None))
 
 
 def load_revealed(page, url, width, heights, **view):
-    looping = conditions.load_drawn(page, url, width, heights, **view)
-    seen = through(page)
-    return seen._replace(looping=max(looping, seen.looping))
+    return through(page, conditions.load_drawn(page, url, width, heights, **view))
 
 
 def open_watched(browser, url, *, init_scripts=(), **options):
@@ -479,17 +477,17 @@ def open_watched(browser, url, *, init_scripts=(), **options):
 
 
 @contextlib.contextmanager
-def opened(browser, url, *, wait=None, **options):  # ruling:R1068-1
-    with open_watched(browser, url, **options) as page:
+def open_revealed(
+    browser, url, *, wait=None, timeout=None, **options
+):  # ruling:R1068-1
+    with open_watched(browser, url, timeout=timeout, **options) as page:
         if wait:
-            page.wait_for_selector(wait, timeout=options["timeout"])
-        looping = conditions.settle_drawn(page)
-        seen = through(page)
-        yield page, seen._replace(looping=max(looping, seen.looping))
+            page.wait_for_selector(wait, timeout=timeout)
+        yield page, through(page, conditions.settle_drawn(page))
 
 
-def held_back(verdict, unread):  # ruling:R1068-1
-    return "not judged" if unread and verdict == "pass" else verdict
+def held_back(verdict, unread, held="not judged"):  # ruling:R1068-1
+    return held if unread and verdict == "pass" else verdict
 
 
 def read_each_scoped(page, read):

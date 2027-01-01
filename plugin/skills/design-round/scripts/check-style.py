@@ -473,9 +473,9 @@ def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
     reads, homes = {}, {}
 
     def read(page):
-        seen = reveal.through(page)
+        revealed = reveal.through(page)
         got = type_sizes.read(page, hero=parts.get("hero"), logo=parts.get("logo"))
-        return {**got, "unread": seen.unread}
+        return {**got, "unread": revealed.unread}
 
     out = {line.id: _finding(line.id) for line in block.rules}
     for want in (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH):

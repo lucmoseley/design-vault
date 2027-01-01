@@ -830,13 +830,13 @@ def text_faults(base, got, *, grow=None):
 
 
 def load_noted(page, url, at, width, **view):
-    seen = reveal.load_revealed(page, url, width, at.heights, **view)
-    note_unread(seen, at, width)
-    return seen.looping
+    revealed = reveal.load_revealed(page, url, width, at.heights, **view)
+    note_unread(revealed, at, width)
+    return revealed.looping
 
 
-def note_unread(seen, at, width):
-    for found in seen.unread:
+def note_unread(revealed, at, width):
+    for found in revealed.unread:
         at.unread.setdefault(tuple(found), set()).add(width)
 
 
@@ -1230,7 +1230,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
         for width in {min(max(w, low), high) for w in loads.MIRRORED_AT}:
             read = []
             for direction in ("ltr", "rtl"):
-                with reveal.opened(
+                with reveal.open_revealed(
                     browser,
                     at.url,
                     direction=direction,
@@ -1240,8 +1240,8 @@ def _in_views(browser, at, rec, page_as, *, tick):
                         "height": conditions.height_at(width, at.heights),
                     },
                     timeout=at.timeout,
-                ) as (page, seen_here):
-                    note_unread(seen_here, at, width)
+                ) as (page, revealed):
+                    note_unread(revealed, at, width)
                     read.append(
                         page.evaluate(
                             rec.scripts["mirror"], [at.parts.get("logo"), records.EDGE]
@@ -1546,11 +1546,10 @@ def answers(at, runs, text_runs):
     verdicts[SPACING_QUESTION] = (
         None if spaced is None else "fail" if failing(spaced, TEXT_KINDS) else "pass"
     )
-    if at.unread:
-        for question, verdict in verdicts.items():
-            if verdict == "pass":
-                verdicts[question] = "cannot measure"
-    return verdicts
+    return {
+        question: reveal.held_back(verdict, at.unread, "cannot measure")
+        for question, verdict in verdicts.items()
+    }
 
 
 def failing(runs, kinds=KINDS):
