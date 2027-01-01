@@ -217,3 +217,4 @@
 {"id":"R1086-1","issue":1086,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1086#issuecomment-8281111717","governs":["plugin/skills/design-critique/rules/surfaces.md#vault.ground-step"],"supersedes":["R1037-2"]}
 {"id":"R1076-1","issue":1076,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1076#issuecomment-8283024854","governs":[]}
 {"id":"R1083-1","issue":1083,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1083#issuecomment-8281675161","governs":["plugin/skills/design-round/scripts/access-page.py"]}
+{"id":"R1082-1","issue":1082,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1082#issuecomment-8287184739","governs":[]}
