@@ -714,7 +714,6 @@ class ScrollRevealed(unittest.TestCase):  # #1076
         self.assertEqual(found["answers"]["vault.one-target"]["answer"], "not judged")
         self.assertIn("details > a.late: still hidden", out)
 
-
     def test_the_page_s_own_link_never_revealed_is_listed(self):
         code, out, err, found, _ = self.mapped("", tag="div")
         self.assertEqual(code, 6, out + err)

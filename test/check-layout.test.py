@@ -2418,7 +2418,14 @@ class ScrollRevealedDetails(unittest.TestCase):  # #1076
             )
             out = os.path.join(folder, "out")
             r = run_it(
-                page, "--out", out, "--widths", "1280-1280", "--records", "--table", table
+                page,
+                "--out",
+                out,
+                "--widths",
+                "1280-1280",
+                "--records",
+                "--table",
+                table,
             )
             with open(os.path.join(out, "layout.json"), encoding="utf8") as fh:
                 return r.stdout + r.stderr, json.load(fh)
