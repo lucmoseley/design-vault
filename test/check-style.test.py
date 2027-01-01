@@ -2961,7 +2961,9 @@ def _run_case(rid, case):
 
 for rid, own in CASES.items():
     for each in own:
-        setattr(Cases, style_cases.name(rid, each["title"]), _run_case(rid, each))
+        setattr(
+            Cases, style_cases.method_name(rid, each["title"]), _run_case(rid, each)
+        )
 
 
 class Guard(unittest.TestCase):
@@ -2979,16 +2981,18 @@ class Guard(unittest.TestCase):
     def test_a_case_without_a_title_is_refused_by_record_1060(self):
         untitled = {"vault.x": [style_cases.case("pass", "", title=" ")]}
         with self.assertRaisesRegex(ValueError, "vault.x has no title"):
-            style_cases.refuse_untitled(untitled)
+            style_cases.refuse_bad_titles(untitled)
 
     def test_two_cases_that_would_share_a_name_are_refused_by_record_1060(self):
-        for other in ("fails a box", "fails a  box!"):
+        for other in ("fails a box!", "fails a box", "fails a  box."):
             own = [
                 style_cases.case("fail", "", title=title)
                 for title in ("fails a box!", other)
             ]
-            with self.assertRaisesRegex(ValueError, "vault.x has two cases titled"):
-                style_cases.refuse_untitled({"vault.x": own})
+            with self.assertRaisesRegex(
+                ValueError, "vault.x titled .* names the same test"
+            ):
+                style_cases.refuse_bad_titles({"vault.x": own})
 
 
 class AcrossPages(unittest.TestCase):
