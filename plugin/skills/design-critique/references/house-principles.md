@@ -39,7 +39,7 @@ Record: `vault.wcag-aa`.
   5. impeccable's craft rules;
   6. impeccable's "AI look" bans.
 
-  On look (the value system, the brand), the project wins at level 2 as listed. On behaviour (what a part does, how a visitor reaches it), a project rule that departs from level-3 evidence wins only on evidence of its own, recorded in its rules file. Without it, the clash goes to the founder once, with the evidence: he answers it, or puts it to the client. An answer that keeps the rule is recorded with it, in the `source` form [the rule records](../rules.md) give, and holds from then on; an answer that drops it changes the rule.
+  On look (the value system, the brand), the project wins at level 2 as listed. On behaviour (what a part does, how a visitor reaches it), a project rule that departs from level-3 evidence wins only on evidence of its own, recorded in its rules file. Without it, the clash goes to the founder once, with the evidence: he answers it, or puts it to the client. An answer that keeps the rule is recorded with it, in the `source` form [the rule records](../rules.md) give, and holds from then on.
 - **When.** Two rules set one property of one part to different values and neither yields to the other. Between steps, the dependency order decides first.
 - **Trade-off.** A project rule may beat better evidence at level 4 on a recorded reason. Asking evidence for a behaviour that departs from level 3 slows a client's own idea down.
 - **Clash.** Two rules the levels cannot rank go to the founder: two of one project's rules, at one step or across steps, or two vault rules below level 2 where neither names the other in `yields-to`.

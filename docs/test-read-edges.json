@@ -136,6 +136,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/round-log.test.js",
 			"test/rule-store-pointers.test.js",
 			"test/select-suites.test.js",
@@ -197,6 +198,7 @@
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
 			"test/plugin-deps.test.js",
+			"test/retry-red-parts.test.js",
 			"test/rule-store-pointers.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
@@ -224,6 +226,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
@@ -448,6 +451,7 @@
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
 			"test/plugin-deps.test.js",
+			"test/retry-red-parts.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
@@ -500,6 +504,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/rule-triggers.test.js",
 			"test/run-lanes.test.js",
 			"test/select-suites.test.js",
@@ -523,6 +528,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
@@ -768,6 +774,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
@@ -1833,6 +1840,7 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/gate/list-project.md": [
+			"test/gate-list.test.js",
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3661,6 +3669,7 @@
 			"test/npm-preflight.test.js",
 			"test/proc.contract.test.js",
 			"test/ps.contract.test.js",
+			"test/retry-red-parts.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
@@ -3813,6 +3822,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
@@ -3895,6 +3905,11 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/retry-red-parts.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/revealed-text.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3959,6 +3974,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/run-lanes.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js"
@@ -3968,6 +3984,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/run-lanes.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
@@ -4003,6 +4020,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
@@ -4058,6 +4076,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
@@ -4072,6 +4091,7 @@
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
+			"test/retry-red-parts.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
