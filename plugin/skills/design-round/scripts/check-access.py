@@ -406,20 +406,25 @@ MEASURE_JS = (
 
   // #1083
   const aside = (window.__aside = []);
-  const textSpan = (el) => {
+  const textRects = (el) => {
     const all = document.createRange();
-    return box(spanOf([...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.data)).flatMap((n) => {
+    return [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.data)).flatMap((n) => {
       all.selectNodeContents(n);
       return [...all.getClientRects()].map((r) => box(r));
-    })));
+    });
   };
-  const overflows = (el, r) => cutByScroll(el, r) || boxfuls(el, r).length > 0;
+  const writingBox = (el) => {
+    const [l, t, r, b] = contentBox(el);
+    if (el.localName !== 'textarea') return [l, t, r, b];
+    const x = l - el.scrollLeft, y = t - el.scrollTop;
+    return [x, y, x + el.scrollWidth - (el.clientWidth - (r - l)), y + el.scrollHeight - (el.clientHeight - (b - t))];
+  };
   // #1090
-  const setOff = (entry, node, r) => {
-    const parts = boxfuls(node, r);
-    for (const part of parts.length ? parts : [r]) aside.push({ ...entry, el: riding(node, part), tile: parts.length > 0 });
+  const setOff = (entry, node, drawn) => {
+    const span = box(spanOf(drawn)), parts = boxfuls(node, span, drawn);
+    for (const part of parts.length ? parts : [span]) aside.push({ ...entry, el: riding(node, part), boxful: parts.length > 0 });
   };
-  const first = (a) => aside.findIndex((x) => x.of === a.of && x.kind === a.kind && x.generated === a.generated);
+  const groupOf = (a) => aside.findIndex((x) => x.of === a.of && x.kind === a.kind && x.generated === a.generated);
   const textsIn = (top, skip, setAside) => {
     const replaced = [...document.querySelectorAll('video, canvas')].filter(shown).map((e) => box(e.getBoundingClientRect()));
     const texts = new Map();
@@ -433,7 +438,7 @@ MEASURE_JS = (
       if (setAside?.has(el)) continue;
       const drawn = [...range.getClientRects()].map((r) => box(r));
       if (setAside && drawn.some((r) => overflows(el, r))) {
-        setAside.set(el, textSpan(el));
+        setAside.set(el, textRects(el));
         texts.delete(el);
         continue;
       }
@@ -462,8 +467,8 @@ MEASURE_JS = (
       const hint = !/\S/.test(value) && /\S/.test(el.placeholder || '');
       if (!hint && !/\S/.test(value)) continue;
       const cs = css(el), ts = hint ? getComputedStyle(el, '::placeholder') : cs;
-      if (setAside && overflows(el, contentBox(el))) {
-        setAside.set(el, contentBox(el));
+      if (setAside && overflows(el, writingBox(el))) {
+        setAside.set(el, [writingBox(el)]);
         continue;
       }
       const content = visiblePart(el, contentBox(el));
@@ -476,7 +481,7 @@ MEASURE_JS = (
   };
   const asideTexts = new Map();
   const texts = textsIn(document.body, restingIn, asideTexts);
-  for (const [el, span] of asideTexts) setOff({ of: el, kind: 'text' }, el, span);
+  for (const [el, drawn] of asideTexts) setOff({ of: el, kind: 'text' }, el, drawn);
   window.__restingTexts = (i) => [...textsIn(resting[i], () => false).values()];
   const entriesOf = (found) => [...found].map(([el, t]) => ({ el, rects: t.rects }));
   window.__texts = entriesOf(texts);
@@ -538,8 +543,8 @@ MEASURE_JS = (
     const picked = (kind) => indexes.filter((k) => aside[k].kind === kind);
     const wanted = new Set(picked('text').map((k) => aside[k].of));
     const found = textsIn(document.body, (el) => !wanted.has(el));
-    for (const [el, t] of found) t.of = first({ of: el, kind: 'text' });
-    const inFull = (k) => !aside[k].tile || !cutByScroll(aside[k].el.parentElement, box(aside[k].el.getBoundingClientRect()));
+    for (const [el, t] of found) t.group = groupOf({ of: el, kind: 'text' });
+    const inFull = (k) => !aside[k].boxful || !cutByScroll(aside[k].el.parentElement, box(aside[k].el.getBoundingClientRect()));
     window.__texts = entriesOf(found);
     const whole = picked('control').map((k) => [k, boxesOf(aside[k].of)]).filter(([, c]) => c && (cutToo ? !empty(visiblePart(c.el, c.boxes[0].rect)) : !cutOff(c)));
     return {
@@ -551,7 +556,7 @@ MEASURE_JS = (
   };
   window.__asideNamed = () => aside.map((a) => {
     const text = a.kind === 'generated' ? window.__generated[a.generated].text : null;
-    return { kind: a.kind, of: first(a), subject: text ? text.subject : label(a.of),
+    return { kind: a.kind, group: groupOf(a), subject: text ? text.subject : label(a.of),
       logotype: text ? text.logotype : a.kind === 'text' ? logotype(a.of) : null };
   });
   // #188
@@ -615,8 +620,8 @@ GENERATED_JS = r"""
   return window.__generated.flatMap((g, i) => {
     g.rects = boxes[i] === null ? [] : boxes[i].map((r) => visiblePart(g.el, r)).filter((r) => !empty(r));
     if (wanted && !wanted.includes(i)) return [];
-    if (!wanted && boxes[i]?.some((r) => cutByScroll(g.el, r) || boxfuls(g.el, r).length)) {
-      window.__setOffGenerated(i, g.el, box(spanOf(boxes[i])));
+    if (!wanted && boxes[i]?.some((r) => overflows(g.el, r))) {
+      window.__setOffGenerated(i, g.el, boxes[i]);
       return [];
     }
     if (boxes[i] !== null && !g.rects.length) return [];
@@ -1898,13 +1903,14 @@ def read_aside(page, pseudos):  # #1083
             )
             got["texts"] += found
             for t in found:
-                read.update(entry_of.get(t.get("generated"), ()))
+                if "generated" in t:
+                    read.update(entry_of[t["generated"]])
         read.update(got["read"])
         if got["texts"] or got["controls"]:
             views.append(complete_view(page, got))
-    partly = {named[k]["of"] for k in read}
-    missed = {a["of"]: a for k, a in enumerate(named) if k not in read}
-    return views, [{**a, "partly": of in partly} for of, a in missed.items()]
+    partly = {named[k]["group"] for k in read}
+    missed = {a["group"]: a for k, a in enumerate(named) if k not in read}
+    return views, [{**a, "partly": g in partly} for g, a in missed.items()]
 
 
 def lies_over(page, texts, barred):

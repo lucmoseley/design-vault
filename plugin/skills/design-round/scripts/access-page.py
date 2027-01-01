@@ -209,23 +209,26 @@ const scrolls = (e) => scrollsX(e) || scrollsY(e);
 // #1063
 const runsLeft = (cs) => (cs.direction === 'rtl') !== (/flex/.test(cs.display) && cs.flexDirection === 'row-reverse');
 const runsUp = (cs) => /flex/.test(cs.display) && cs.flexDirection === 'column-reverse';
-const slidIn = (from, to, edge, scrolled, whole, shows, back) => {
+const contentSpan = (a, b, edge, scrolled, whole, shows, back) => {
   const start = edge - scrolled - (back ? whole - shows : 0);
-  const a = Math.max(from, start), b = Math.min(to, start + whole);
+  return [Math.max(a, start), Math.min(b, start + whole)];
+};
+const slidIn = (from, to, edge, scrolled, whole, shows, back) => {
+  const [a, b] = contentSpan(from, to, edge, scrolled, whole, shows, back);
   const size = Math.min(b - a, shows), at = Math.min(Math.max(a, edge), edge + shows - size);
   return b > a ? [at, at + size] : [a, a];
 };
-const broughtIn = (r, e) => {
-  if (!scrolls(e)) return clipTo(r, e);
+const alongBox = (r, e, along) => {
   const q = box(e.getBoundingClientRect()), cs = css(e);
   const [l, right] = scrollsX(e)
-    ? slidIn(r[0], r[2], q[0] + e.clientLeft, e.scrollLeft, e.scrollWidth, e.clientWidth, runsLeft(cs))
+    ? along(r[0], r[2], q[0] + e.clientLeft, e.scrollLeft, e.scrollWidth, e.clientWidth, runsLeft(cs))
     : [Math.max(r[0], q[0]), Math.min(r[2], q[2])];
   const [t, bottom] = scrollsY(e)
-    ? slidIn(r[1], r[3], q[1] + e.clientTop, e.scrollTop, e.scrollHeight, e.clientHeight, runsUp(cs))
+    ? along(r[1], r[3], q[1] + e.clientTop, e.scrollTop, e.scrollHeight, e.clientHeight, runsUp(cs))
     : [Math.max(r[1], q[1]), Math.min(r[3], q[3])];
   return [l, t, right, bottom];
 };
+const broughtIn = (r, e) => (scrolls(e) ? alongBox(r, e, slidIn) : clipTo(r, e));
 const reachablePart = (el, r = box(el.getBoundingClientRect())) => visiblePart(el, r, broughtIn);
 // guess, #1083
 const ROUNDED_PX = 1; // ruling:R1083-1
@@ -234,40 +237,51 @@ const cutByScroll = (el, r) => {
   const seen = sizeOf(visiblePart(el, r));
   return sizeOf(reachablePart(el, r)).some((s, i) => s - seen[i] > ROUNDED_PX);
 };
+const roomIn = (s, el) => {
+  const b = s.getBoundingClientRect(), node = el instanceof Node ? el : el.parentElement;
+  const own = [b.left + s.clientLeft, b.top + s.clientTop, b.left + s.clientLeft + s.clientWidth, b.top + s.clientTop + s.clientHeight];
+  let past = false;
+  const room = visiblePart(s, own, (q, a) => {
+    past ||= a !== s && scrolls(a);
+    return past || a === s ? q : clipTo(q, a);
+  });
+  const clear = [...room];
+  for (const bar of s.querySelectorAll('*')) {
+    const cs = css(bar);
+    if (cs.position !== 'sticky' || !shown(bar) || bar.contains(node)) continue;
+    const r = bar.getBoundingClientRect();
+    if (cs.top !== 'auto') clear[1] = Math.max(clear[1], own[1] + parseFloat(cs.top) + r.height);
+    if (cs.bottom !== 'auto') clear[3] = Math.min(clear[3], own[3] - parseFloat(cs.bottom) - r.height);
+    if (cs.left !== 'auto') clear[0] = Math.max(clear[0], own[0] + parseFloat(cs.left) + r.width);
+    if (cs.right !== 'auto') clear[2] = Math.min(clear[2], own[2] - parseFloat(cs.right) - r.width);
+  }
+  return empty(clear) ? room : clear;
+};
 // #1090
-const contentSpan = (a, b, edge, scrolled, whole, shows, back) => {
-  const start = edge - scrolled - (back ? whole - shows : 0);
-  return [Math.max(a, start), Math.min(b, start + whole)];
-};
-const contentIn = (r, e) => {
-  const q = box(e.getBoundingClientRect()), cs = css(e);
-  const [l, right] = scrollsX(e)
-    ? contentSpan(r[0], r[2], q[0] + e.clientLeft, e.scrollLeft, e.scrollWidth, e.clientWidth, runsLeft(cs))
-    : [Math.max(r[0], q[0]), Math.min(r[2], q[2])];
-  const [t, bottom] = scrollsY(e)
-    ? contentSpan(r[1], r[3], q[1] + e.clientTop, e.scrollTop, e.scrollHeight, e.clientHeight, runsUp(cs))
-    : [Math.max(r[1], q[1]), Math.min(r[3], q[3])];
-  return [l, t, right, bottom];
-};
-const boxfuls = (el, r) => {
+const boxfuls = (el, r, drawn = [r]) => {
   const size = [Infinity, Infinity];
   let whole = null;
   visiblePart(el, r, (q, e) => {
-    if (scrollsX(e)) size[0] = Math.min(size[0], e.clientWidth);
-    if (scrollsY(e)) size[1] = Math.min(size[1], e.clientHeight);
+    if (scrolls(e)) {
+      const room = roomIn(e, el);
+      if (scrollsX(e)) size[0] = Math.min(size[0], room[2] - room[0]);
+      if (scrollsY(e)) size[1] = Math.min(size[1], room[3] - room[1]);
+    }
     if (whole) return q;
     if (!scrolls(e)) return clipTo(q, e);
-    return (whole = contentIn(q, e));
+    return (whole = alongBox(q, e, contentSpan));
   });
-  if (!whole || empty(whole)) return [];
+  if (!whole || empty(whole) || size.some((side) => side < DRAWN_PX)) return [];
   const [across, down] = [0, 1].map((i) => {
     const lo = whole[i], hi = whole[i + 2], side = size[i];
     const n = hi - lo > side + ROUNDED_PX ? Math.ceil((hi - lo) / side) : 1;
     return Array.from({ length: n }, (_, k) => (n === 1 ? [lo, hi] : k < n - 1 ? [lo + k * side, lo + (k + 1) * side] : [hi - side, hi]));
   });
   if (across.length * down.length === 1) return [];
-  return down.flatMap(([t, b]) => across.map(([l, right]) => [l, t, right, b])).filter((part) => !empty(reachablePart(el, part)));
+  return down.flatMap(([t, b]) => across.map(([l, right]) => [l, t, right, b]))
+    .filter((part) => drawn.some((d) => !empty(meet(part, d))) && !empty(reachablePart(el, part)));
 };
+const overflows = (el, r) => cutByScroll(el, r) || boxfuls(el, r).length > 0;
 const standIn = (el, rect) => ({ parentElement: el, closest: (s) => el.closest(s), getBoundingClientRect: rect });
 const spanOf = (rects) => {
   const [l, t, r, b] = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...rects.map((q) => q[i])));

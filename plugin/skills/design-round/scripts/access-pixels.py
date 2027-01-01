@@ -228,21 +228,26 @@ def phased_texts(got, phased):  # #1083
     ]
 
 
+_Reading = collections.namedtuple("_Reading", "text fault why worst")
+
+
 def element_readings(placed, floors):  # #1090
     groups = {}
     for n, (text, phased) in enumerate(placed):
-        key = next(((k, text[k]) for k in ("generated", "of") if k in text), n)
-        groups.setdefault(key, []).append((text, *shots_reading(text, phased, floors)))
+        key = next(((k, text[k]) for k in ("generated", "group") if k in text), n)
+        groups.setdefault(key, []).append(
+            _Reading(text, *shots_reading(text, phased, floors))
+        )
     return [_worst_boxful(g) for g in groups.values()]
 
 
 def _worst_boxful(readings):
-    faulted = [r for r in readings if r[1]]
-    measured = [r for r in readings if r[3] is not None]
-    text, fault, why, worst = min(
-        faulted or measured or readings, key=lambda r: r[3] or 0
+    faulted = [r for r in readings if r.fault]
+    measured = [r for r in readings if r.worst is not None]
+    worst = min(faulted or measured or readings, key=lambda r: r.worst or 0)
+    return worst._replace(
+        why=worst.why or next((r.why for r in readings if r.why), None)
     )
-    return text, fault, why or next((r[2] for r in readings if r[2]), None), worst
 
 
 def text_reading(shot, ink, text, floors, *, held=()):
