@@ -489,12 +489,12 @@ class DetailsCounted(unittest.TestCase):
     def test_text_revealed_on_scroll_in_a_closed_details_is_counted_1076(self):
         got = self.counted(details(TALL + TOO_LONG_LATE) + reveal_js(REVEAL))
         self.assertEqual([b["opened"] for b in got["out"]], [True])
-        self.assertEqual(got["hidden"], [])
+        self.assertEqual(got["not_judged"], [])
 
     def test_text_never_revealed_in_a_closed_details_is_listed_1076(self):
         got = self.counted(details(TALL + TOO_LONG_LATE) + reveal_js(""))
         self.assertEqual(
-            got["hidden"], [["details > p.late", measure.reveal.STILL_HIDDEN]]
+            got["not_judged"], [["details > p.late", measure.reveal.STILL_HIDDEN]]
         )
         code, why = measure.verdict(None, {"unread": []}, [(390, got)])
         self.assertEqual(code, 6, why)
@@ -503,7 +503,7 @@ class DetailsCounted(unittest.TestCase):
         got = self.counted(TALL + TOO_LONG_LATE + reveal_js(REVEAL))
         self.assertEqual([b["opened"] for b in got["out"]], [False])
         got = self.counted(TALL + TOO_LONG_LATE + reveal_js(""))
-        self.assertEqual([subject for subject, _ in got["hidden"]], ["p.late"])
+        self.assertEqual([subject for subject, _ in got["not_judged"]], ["p.late"])
 
     def test_only_running_text_left_uncounted_is_listed_1076(self):
         faded = (
@@ -519,7 +519,7 @@ class DetailsCounted(unittest.TestCase):
         )
         for name, body in (("faded", faded), ("nav", hidden_nav)):
             with self.subTest(name):
-                self.assertEqual(self.counted(body)["hidden"], [])
+                self.assertEqual(self.counted(body)["not_judged"], [])
 
     def test_a_details_the_page_shuts_on_scroll_is_still_counted_1076(self):
         shuts = (

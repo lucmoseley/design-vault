@@ -331,14 +331,14 @@ def report(at, breaks, results):
             if len(b["bad"]) > SHOWN:
                 lines.append(f"    and {len(b['bad']) - SHOWN} more")
         lines += [f"  UNREAD {why}" for why in r["unread"]]
-    lines += reveal.listed_lines(hidden_text(results))
+    lines += reveal.listed_lines(not_judged_text(results))
     return "\n".join(lines)
 
 
-def hidden_text(results):
+def not_judged_text(results):
     unread = {}
     for width, r in results:
-        reveal.tally(unread, r["hidden"], width)
+        reveal.tally(unread, r["not_judged"], width)
     return reveal.listed(unread)
 
 
@@ -412,7 +412,7 @@ def count(page, lo, hi):
     for more, missed in readings:
         blocks += more
         unjudged += missed
-    return judge(blocks, lo, hi) | {"unread": unopened, "hidden": unjudged}
+    return judge(blocks, lo, hi) | {"unread": unopened, "not_judged": unjudged}
 
 
 def run(at):
@@ -498,7 +498,7 @@ def verdict(at, breaks, results):
             "The Measure lens is unjudged: a <details> named above could not be read open;"
             " count its lines by hand."
         )
-    if hidden_text(results):
+    if not_judged_text(results):
         return 6, (
             "The Measure lens is unjudged: text named above as not judged;"
             " count its lines by hand."
