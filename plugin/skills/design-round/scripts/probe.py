@@ -2068,6 +2068,7 @@ RESOLVE_JS = r"""
 CASCADES_KEPT = (
     32  # guess above the 4 keys block 1 met over 640-700 px on the Suspects page, #833
 )
+MATCHED_AT_ONCE = 64  # guess, #1051: a reply is a few hundred KB
 _cascades = collections.OrderedDict()
 _accepted = set()  # #847
 _unread = set()
@@ -2475,12 +2476,19 @@ def _authored(page, names, got):
                 if p["name"].isdigit()
             }
             read = {}
-            for key, n in missing.items():
-                node = devtools.send("DOM.requestNode", {"objectId": handles[n]})
-                matched = devtools.send(
-                    "CSS.getMatchedStylesForNode", {"nodeId": node["nodeId"]}
+            # send_all skips Playwright's copy of each reply, ~1.8 million values in one style check (#1051)
+            for batch in itertools.batched(missing, MATCHED_AT_ONCE):
+                nodes = runner.send_all(
+                    devtools,
+                    "DOM.requestNode",
+                    [{"objectId": handles[missing[key]]} for key in batch],
                 )
-                read[key] = {name: _winning(matched, name) for name in names}
+                for key, matched in zip(
+                    batch,
+                    runner.send_all(devtools, "CSS.getMatchedStylesForNode", nodes),
+                    strict=True,
+                ):
+                    read[key] = {name: _winning(matched, name) for name in names}
         finally:
             devtools.detach()
         now = _with_sheets(
