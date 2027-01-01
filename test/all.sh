@@ -188,7 +188,7 @@ if (($#)) && ((!${#named[@]})); then
   echo "no named file has a suite to run"
   exit 0
 fi
-# The lander's job retries red files by name after its shard, and a long suite whole outlasts the job: #1077
+# #1077
 red_suites=${RUNNER_TEMP:+$RUNNER_TEMP/vault-red-suites}
 if (($#)) && [[ -s $red_suites ]]; then
   parts=()
