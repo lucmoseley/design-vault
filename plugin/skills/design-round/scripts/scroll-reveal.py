@@ -420,7 +420,16 @@ class Revealed(typing.NamedTuple):
 
     @property
     def reasons(self):
-        return [f"{label}: {why}" for label, why in self.unread]
+        return _reasons(self.unread)
+
+
+def _reasons(unread):
+    return [f"{label}: {why}" for label, why in unread]
+
+
+def tally(unread, found, width):
+    for one in found:
+        unread.setdefault(tuple(one), set()).add(width)
 
 
 def _scroll(page):  # ruling:R929-1
@@ -488,16 +497,40 @@ def held_back(verdict, unread, held="not judged"):  # ruling:R1068-1
     return held if unread and verdict == "pass" else verdict
 
 
-def read_each_scoped(page, read):
+def _read_each_through(walk, page, read):
     late = []
 
-    def scrolled(page):
+    def scrolled(page, *opened):
+        late.extend(u for u in through(page).unread if u not in late)
+        return read(page, *opened)
+
+    readings, unopened = walk(page, scrolled)
+    return readings, unopened, late
+
+
+def _each_held_open(page, read):
+    def held(page, opened):
+        page.evaluate(details.SCOPE_JS, opened)
+        reading = read(page, opened)
+        page.evaluate(details.UNSCOPE_JS)
+        return reading
+
+    return details.read_each_opened(page, held)
+
+
+def read_each_opened(page, read):
+    return _read_each_through(_each_held_open, page, read)
+
+
+def read_each_scoped(page, read):
+    def settled(page):
         conditions.settle(page)
-        late.extend(r for r in through(page).reasons if r not in late)
         return read(page)
 
-    readings, unopened = details.read_each_scoped(page, scrolled)
-    return readings, unopened + late
+    readings, unopened, late = _read_each_through(
+        details.read_each_scoped, page, settled
+    )
+    return readings, unopened + _reasons(late)
 
 
 def listed(unread, names=("subject", "why")):

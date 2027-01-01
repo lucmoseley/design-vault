@@ -11,9 +11,12 @@ const WHOLE = new Set(["test/check-load-vitals.test.py"]);
 
 function unitsOf(suite) {
   const seconds = SECONDS[keyOf(suite)];
-  const parts = suite.startsWith("python3 ") && !WHOLE.has(keyOf(suite)) && seconds > PART_SECONDS ? Math.ceil(seconds / PART_SECONDS) : 1;
-  if (parts === 1) return [[suite, seconds]];
-  return Array.from({ length: parts }, (_, i) => [`${suite} --part=${i + 1}/${parts}`, seconds / parts]);
+  const node = suite.startsWith("node --test ");
+  const cut = (node || suite.startsWith("python3 ")) && !WHOLE.has(keyOf(suite)) && seconds > PART_SECONDS;
+  if (!cut) return [[suite, seconds]];
+  const parts = Math.ceil(seconds / PART_SECONDS);
+  const part = (k) => (node ? suite.replace("node --test", `node --test --test-shard=${k}/${parts}`) : `${suite} --part=${k}/${parts}`);
+  return Array.from({ length: parts }, (_, i) => [part(i + 1), seconds / parts]);
 }
 
 if (require.main === module) {
