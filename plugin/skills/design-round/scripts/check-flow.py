@@ -1298,7 +1298,7 @@ def slow_update_check(open_page, at, values, phone):
     return {"slow-update": records.Answer(faults, got["any"], None)}
 
 
-FirstLoad = collections.namedtuple("FirstLoad", "page read answer")
+FirstLoad = collections.namedtuple("FirstLoad", "page read last answer")
 
 
 def motion_base_load(open_page, at, values, phone):
@@ -1307,11 +1307,13 @@ def motion_base_load(open_page, at, values, phone):
 
     page = opened(extra={"reduced_motion": "reduce"})
 
-    def answer():
-        got = page.evaluate(
+    def last(p):
+        return p.evaluate(
             records.with_label(motion_access.BASE_RULES_JS, page_reading.LABEL_JS),
             page_reading.REWRITE_FRAMES,
         )
+
+    def answer(got):
         absent = [r["selector"] for r in got["rules"] if r["absent"]]
         if absent:
             again = opened()
@@ -1331,7 +1333,7 @@ def motion_base_load(open_page, at, values, phone):
         seen = got["any"] or bool(faults)
         return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}
 
-    return FirstLoad(page, lambda p: None, answer)
+    return FirstLoad(page, lambda p: None, last, answer)
 
 
 class BadSelectorError(Exception):
@@ -1348,7 +1350,10 @@ def loop_end_load(open_page, at, values, phone):
     ):
         raise BadSelectorError(named)
 
-    def answer():
+    def read(p):
+        p.evaluate(motion_access.LOOPS_JS)
+
+    def answer(_):
         loops = page.evaluate(
             records.with_label(motion_access.LOOPS_END_JS, page_reading.LABEL_JS),
             [
@@ -1374,7 +1379,7 @@ def loop_end_load(open_page, at, values, phone):
         faults = motion_access.loop_faults(loops, v)
         return {"loop-end": records.Answer(faults, bool(loops), "; ".join(why) or None)}
 
-    return FirstLoad(page, lambda p: p.evaluate(motion_access.LOOPS_JS), answer)
+    return FirstLoad(page, read, read, answer)
 
 
 def _matched(entered, how):
@@ -1390,10 +1395,16 @@ def entrance_load(open_page, at, values, phone):
     ]
     page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
 
-    def answer():
-        entered = page.evaluate(
+    def read(p):
+        p.evaluate(motion_access.ENTRANCES_JS, asked)
+
+    def last(p):
+        read(p)
+        return p.evaluate(
             records.with_label(motion_access.ENTERED_JS, page_reading.LABEL_JS)
         )
+
+    def answer(entered):
         if not entered:
             return {"entrance": records.Answer([], False, None)}
         faults, why = [], []
@@ -1430,9 +1441,7 @@ def entrance_load(open_page, at, values, phone):
                 )
         return {"entrance": records.Answer(faults, True, "; ".join(why) or None)}
 
-    return FirstLoad(
-        page, lambda p: p.evaluate(motion_access.ENTRANCES_JS, asked), answer
-    )
+    return FirstLoad(page, read, last, answer)
 
 
 RUNS = {
@@ -1461,7 +1470,7 @@ def apart(checks):
 
 
 # #1066
-SWEPT = (entrance_load, loop_end_load, motion_base_load)
+SWEPT = (motion_base_load, entrance_load, loop_end_load)
 
 
 def swept_answers(open_page, at, values, phone, *, checks):
@@ -1470,15 +1479,17 @@ def swept_answers(open_page, at, values, phone, *, checks):
 
     def loads():
         for check, opener in zip(checks, openers, strict=True):
-            page, read, answer = check(opener, at, values, phone)
+            page, read, last, answer = check(opener, at, values, phone)
             answers.append(answer)
-            yield page, read
+            yield page, read, last
 
     got = {}
     try:
-        motion_access.sweep_together(loads(), SETTLE_MS)
-        for answer, opener in reversed(list(zip(answers, openers, strict=True))):
-            got.update(answer())
+        read_back = motion_access.sweep_together(loads(), SETTLE_MS)
+        for answer, last, opener in reversed(
+            list(zip(answers, read_back, openers, strict=True))
+        ):
+            got.update(answer(last))
             opener.close()
     finally:
         for opener in openers:
