@@ -139,6 +139,7 @@ crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
 import base64  # noqa: E402
+import collections  # noqa: E402
 import functools  # noqa: E402
 import importlib  # noqa: E402
 import io  # noqa: E402
@@ -1297,7 +1298,10 @@ def slow_update_check(open_page, at, values, phone):
     return {"slow-update": records.Answer(faults, got["any"], None)}
 
 
-def motion_base_check(open_page, at, values, phone):
+FirstLoad = collections.namedtuple("FirstLoad", "page read answer")
+
+
+def motion_base_load(open_page, at, values, phone):
     def opened(**how):
         return open_page(at.viewport_size, init=[motion_access.LOG_INIT], **how)
 
@@ -1327,14 +1331,14 @@ def motion_base_check(open_page, at, values, phone):
         seen = got["any"] or bool(faults)
         return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}
 
-    return page, lambda p: None, answer
+    return FirstLoad(page, lambda p: None, answer)
 
 
 class BadSelectorError(Exception):
     pass
 
 
-def loop_end_check(open_page, at, values, phone):
+def loop_end_load(open_page, at, values, phone):
     v = values["loop-end"]
     named = at.brief.get("loop")
     page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
@@ -1370,7 +1374,7 @@ def loop_end_check(open_page, at, values, phone):
         faults = motion_access.loop_faults(loops, v)
         return {"loop-end": records.Answer(faults, bool(loops), "; ".join(why) or None)}
 
-    return page, lambda p: p.evaluate(motion_access.LOOPS_JS), answer
+    return FirstLoad(page, lambda p: p.evaluate(motion_access.LOOPS_JS), answer)
 
 
 def _matched(entered, how):
@@ -1378,7 +1382,7 @@ def _matched(entered, how):
     return lambda page: page.evaluate(motion_access.MATCHED_JS, asked)
 
 
-def entrance_check(open_page, at, values, phone):
+def entrance_load(open_page, at, values, phone):
     asked = [
         page_reading.REWRITE_FRAMES,
         motion_access.ENTRANCE_RUNS,
@@ -1426,7 +1430,9 @@ def entrance_check(open_page, at, values, phone):
                 )
         return {"entrance": records.Answer(faults, True, "; ".join(why) or None)}
 
-    return page, lambda p: p.evaluate(motion_access.ENTRANCES_JS, asked), answer
+    return FirstLoad(
+        page, lambda p: p.evaluate(motion_access.ENTRANCES_JS, asked), answer
+    )
 
 
 RUNS = {
@@ -1438,10 +1444,10 @@ RUNS = {
     "drag-release": drag_check,
     "frequent": frequent_check,
     "slow-update": slow_update_check,
-    "motion-base": motion_base_check,
+    "motion-base": motion_base_load,
     "flicker": flash_check,
-    "loop-end": loop_end_check,
-    "entrance": entrance_check,
+    "loop-end": loop_end_load,
+    "entrance": entrance_load,
 }
 
 
@@ -1455,10 +1461,10 @@ def apart(checks):
 
 
 # #1066
-SWEPT = (entrance_check, loop_end_check, motion_base_check)
+SWEPT = (entrance_load, loop_end_load, motion_base_load)
 
 
-def swept_together(checks, open_page, at, values, phone):
+def swept_answers(open_page, at, values, phone, *, checks):
     openers = [Opener(open_page.browser, at) for _ in checks]
     answers = []
 
@@ -1483,7 +1489,7 @@ def swept_together(checks, open_page, at, values, phone):
 def grouped(checks):
     swept = [check for check in SWEPT if check in checks]
     rest = [check for check in checks if check not in SWEPT]
-    return ([functools.partial(swept_together, swept)] if swept else []) + rest
+    return ([functools.partial(swept_answers, checks=swept)] if swept else []) + rest
 
 
 def run_records(at, launch=None):
