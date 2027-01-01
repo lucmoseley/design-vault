@@ -1,5 +1,6 @@
 "use strict";
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const { runInProcess } = require("./core-run-in-process.js");
 const path = require("node:path");
 const { test } = require("node:test");
@@ -112,13 +113,59 @@ test("a vault question that is not law or WCAG gives way to the project's", () =
 test("a project question that departs from a vault question on domain evidence goes to the founder, unless the vault's gives way or the project's rests on evidence too", () => {
   const lines = fixtureClashes();
   assert.equal(clash(lines, "vault.filters", "demo.filters"),
-    "- For the founder (the project's rule departs from domain evidence, and stands only on evidence of its own): N. vault.filters and N. demo.filters both write filters and neither yields to the other.");
+    "- For the founder (the project's rule departs from domain evidence, and stands only on evidence of its own or a recorded answer that keeps it): N. vault.filters and N. demo.filters both write filters and neither yields to the other.");
   assert.ok(!lines.some((l) => l.includes("labels")), lines.join("\n"));
   for (const other of ["vault.filters", "demo.filters"]) {
     assert.match(clash(lines, other, "vault.law-filters"), /^- Settled by precedence \(within one step, law and WCAG beat every other rule\): .*; vault\.law-filters stands\.$/);
   }
   assert.match(clash(lines, "vault.sort", "demo.sort"), /^- Settled by precedence \(within one step, the project beats .*\): .*; demo\.sort stands\.$/);
   assert.match(clash(lines, "vault.sort", "demo.law-sort"), /^- Settled by precedence \(within one step, law and WCAG beat every other rule\): .*; demo\.law-sort stands\.$/);
+});
+
+const keptFixture = (strength, stage = "") => {
+  const project = fs.readFileSync(path.join(FIXTURES, "list-project.md"), "utf8");
+  const text = project.replace(/(### demo\.filters\n[\s\S]*?; strength: )client brief\n/, (_, before) => `${before}${strength}\n${stage}`);
+  assert.notEqual(text, project);
+  return [FIXTURE_GATES[0], gateScratch("gate-kept-").writeText("list-project.md", text)];
+};
+const KEPT = "kept against vault.filters, the client 2027-01-01";
+
+test("a project question kept against a vault question stands against it, in the same step or a later one (#1006)", () => {
+  for (const stage of ["", "- stage: value\n"]) {
+    const { out } = list(["--asset", "web-surface"], keptFixture(KEPT, stage));
+    assert.match(clash(clashLines(out), "vault.filters", "demo.filters"), /^- Settled by precedence \(a recorded answer keeps the project's rule\): .*; demo\.filters stands\.$/, stage);
+  }
+});
+
+test("a kept answer never beats law or WCAG (#1006)", () => {
+  const [vault, project] = keptFixture(KEPT);
+  const text = fs.readFileSync(vault, "utf8").replace("strength: domain evidence, a made-up study", "strength: law, a made-up act");
+  const law = gateScratch("gate-law-").writeText("list-vault.md", text);
+  assert.match(clash(clashLines(list(["--asset", "web-surface"], [law, project]).out), "vault.filters", "demo.filters"), /; vault\.filters stands\.$/);
+});
+
+test("a clash with domain evidence prints that evidence for the founder (#1006)", () => {
+  const { out } = list(["--asset", "web-surface"], FIXTURE_GATES);
+  assert.match(out, /^- For the founder .*vault\.filters and .*demo\.filters .*\n {2}The evidence: a made-up rule; strength: domain evidence, a made-up study$/m);
+});
+
+test("check refuses a kept answer that list could not read as written (#1006)", () => {
+  const check = (strength) => runInProcess(SCRIPT, ["check", ...keptFixture(strength)]);
+  assert.equal(check(KEPT).status, 0, check(KEPT).stdout);
+  for (const strength of [
+    "kept against vault.filters",
+    "kept against vault.filters, the client",
+    "kept against vault.filters, the client 2027-99-99",
+    "kept against vault.filters, asked the founder, no answer by 2027-01-01",
+    "Kept against vault.filters, the client 2027-01-01",
+    "kept against vault.filters, the client 2027-01-01.",
+    "client brief; kept against vault.filters, the client 2027-01-01",
+  ]) {
+    const r = check(strength);
+    assert.equal(r.status, 1, strength);
+    assert.match(r.stdout, /demo\.filters has a `kept against` strength that is not exactly/, strength);
+  }
+  for (const id of ["vault.filter", "demo.labels"]) assert.match(check(`kept against ${id}, the client 2027-01-01`).stdout, /is no vault question in the files given/, id);
 });
 
 test("a law or WCAG vault question stands against the project's, and against another vault question", () => {

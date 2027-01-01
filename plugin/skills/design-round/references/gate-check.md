@@ -75,6 +75,7 @@ Exit 1 means an answers file breaks the form, each fault printed. Fix your own. 
 
 - **pass**: the critic's Yes, or a script or code pass; any minor case prints under it;
 - **fault**: a script or code fail; fix it (§5);
+- **overruled**: a miss on a vault question that a recorded answer keeps the project's rule against ([rules.md](../../design-critique/rules.md), `source`); nothing to fix or settle;
 - **for a settle critic**: the critic's No or Unsure. <!-- ruling:R963-1 -->
 
 While any question or part is for a settle critic, the tally prints its report and exits 3.
@@ -158,7 +159,9 @@ A fault it reads as not confirmed gone is fixed again, with §5's script and cod
 - each founder question, with every critic's answer and evidence, the settle critic's included, from `gate/tally.txt` or `gate/recheck-<n>.txt`;
 - each minor case the tally reports, which the round does not fix;
 - each clash a critic named, the whole-page critic's included, quoting both rules; a clash that touches no question on the list goes under the gate list as a whole;
-- each clash in `gate/list.txt`, settled by precedence or for the founder.
+- each clash in `gate/list.txt`, settled by precedence or for the founder, with the evidence it prints.
+
+**Record his answer to each clash with evidence the turn he gives it**, in the project's gate file, or the next round asks him again. An answer that keeps the project's rule, his or the client's, goes in that question's `source` as [rules.md](../../design-critique/rules.md) gives it; one that drops it changes or deletes the question.
 
 The review strip's first line gives each gate's PASS or FAIL with its fault count, and how many questions are for the founder.
 

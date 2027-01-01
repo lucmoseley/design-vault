@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 const path = require("node:path");
-const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion } = require("./gate-form.js");
+const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion, strengthOf, readKept } = require("./gate-form.js");
 const { KINDS, reaches, readChangesSince } = require("./change-kinds.js");
 const DECLARABLE = [...PARTS, ...DECLARED_ONLY];
 
@@ -30,13 +30,13 @@ const SWEEPS = ["check-layout.py", "check-style.py"];
 const WIDTHS_LINE = /^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?Widths(?::\*\*|\*\*:|:)[ \t]*(.*?)[ \t]*$/m;
 
 function ownLevel(q) {
-  if (/^(law|WCAG)\b/.test(strength(q))) return LAW_LEVEL;
+  if (/^(law|WCAG)\b/.test(strengthOf(q))) return LAW_LEVEL;
   if (q.fields.owner.value !== "vault") return PROJECT_LEVEL;
   return evidenced(q) ? EVIDENCE_LEVEL : null;
 }
 
-const strength = (q) => q.fields.source.value.split("; strength: ")[1];
-const evidenced = (q) => /^domain evidence\b/.test(strength(q));
+const evidenced = (q) => /^domain evidence\b/.test(strengthOf(q));
+const isKeptAgainst = (q, other) => ownLevel(q) === PROJECT_LEVEL && other.fields.owner.value === "vault" && ownLevel(other) !== LAW_LEVEL && readKept(q)?.against === other.id;
 
 function yieldsTo(a, b) {
   const bLevel = ownLevel(b);
@@ -63,14 +63,16 @@ function clashes(questions, targets) {
       const owner = a.fields.owner.value;
       const [la, lb] = [ownLevel(a) ?? Infinity, ownLevel(b) ?? Infinity];
       const [early, earlyYields, lateYields] = stageRank(a) < stageRank(b) ? [a, ab, ba] : [b, ba, ab];
+      const keeper = isKeptAgainst(a, b) ? a : isKeptAgainst(b, a) ? b : null;
       let reason;
-      if (owner !== "vault" && owner === b.fields.owner.value) reason = "same-owner";
+      if (keeper) reason = "kept";
+      else if (owner !== "vault" && owner === b.fields.owner.value) reason = "same-owner";
       else if (stageRank(a) !== stageRank(b) && hasStage(a) && hasStage(b) && (earlyYields === false || lateYields === true)) reason = "stage";
       else if (yielding === "unread") reason = "unread";
       else if (owner === "vault" && b.fields.owner.value === "vault" && Math.min(la, lb) > LAW_LEVEL) reason = "vault-levels";
       else if (la === lb) reason = "same-level";
       else if (Math.min(la, lb) === PROJECT_LEVEL && Math.max(la, lb) === EVIDENCE_LEVEL && !evidenced(la < lb ? a : b)) reason = "evidence";
-      const winner = reason === "stage" ? early : reason ? null : la < lb ? a : b;
+      const winner = keeper ?? (reason === "stage" ? early : reason ? null : la < lb ? a : b);
       found.push({ a, b, yielding, reason: reason ?? (ownLevel(winner) === LAW_LEVEL ? "law" : "project"), winner });
     }
   });
@@ -94,7 +96,9 @@ function listGates(files, asset, facts, staged = false) {
   const answered = kept.filter((q) => !look.includes(q));
   const numbered = [...look, ...answered];
   numbered.forEach((q, i) => (q.n = i + 1));
-  return { look, answered, clashes: clashes(numbered, targets) };
+  const found = clashes(numbered, targets);
+  const overruled = new Set(found.filter((c) => c.reason === "kept").map((c) => (c.winner === c.a ? c.b : c.a).id));
+  return { look, answered, clashes: found, overruled };
 }
 
 const hasStage = (q) => STAGES.includes(q.fields.stage?.value);
@@ -333,6 +337,7 @@ function tallyGates(list, answers, critics, maps, settled, pass) {
         ? affordanceRow(q, candidate, critics, maps[candidate], settled)
         : verdictOf(q, answers[candidate][q.id], () => critics.map(({ name, answers: given }) => ({ name, ...given[candidate][q.id] })), settled.get(settleKey(candidate, q.id)), gateVerdict),
     );
+    for (const row of rows) if (list.overruled.has(row.q.id) && row.verdict !== "pass") row.verdict = "overruled";
     return { candidate, rows };
   });
 }
@@ -376,10 +381,11 @@ function settleKeys(results, recheck) {
       continue;
     }
     for (const r of rows) {
+      const due = r.verdict !== "overruled";
       if (r.parts) {
-        for (const { p, cell } of r.parts) if (cell === "settle") add(settleKey(candidate, r.q.id, p.id), `${r.q.id}'s part ${p.id} for ${candidate}`, true);
-        if (r.offKey) add(settleKey(candidate, r.q.id, UNLISTED), `${r.q.id}'s parts off the key for ${candidate}`, true);
-      } else if (r.looked) add(settleKey(candidate, r.q.id), `${r.q.id} for ${candidate}`, r.panel === "settle");
+        for (const { p, cell } of r.parts) if (cell === "settle") add(settleKey(candidate, r.q.id, p.id), `${r.q.id}'s part ${p.id} for ${candidate}`, due);
+        if (r.offKey) add(settleKey(candidate, r.q.id, UNLISTED), `${r.q.id}'s parts off the key for ${candidate}`, due);
+      } else if (r.looked) add(settleKey(candidate, r.q.id), `${r.q.id} for ${candidate}`, due && r.panel === "settle");
     }
   }
   return { owed, open: recheck ? owed : open };
@@ -453,7 +459,7 @@ function recheckFaults(list, answers, before, fixed, critics, settled, maps) {
     const lookedAt = (id) => critics.map(({ name, answers: given }) => ({ name, ...given[candidate][id] }));
     const othersLooked = lookedAt(OTHERS);
     const others = { ...lookVerdict(othersLooked, settled.get(settleKey(candidate, OTHERS)), panelVerdict), looked: othersLooked };
-    const broken = list.answered.filter((q) => before[candidate]?.[q.id]?.answer === "pass" && answers[candidate][q.id].answer === "fail");
+    const broken = list.answered.filter((q) => !list.overruled.has(q.id) && before[candidate]?.[q.id]?.answer === "pass" && answers[candidate][q.id].answer === "fail");
     const newDead = byId.has(PARTS_QUESTION) && ids.some((id) => id !== PARTS_QUESTION) ? { q: byId.get(PARTS_QUESTION), parts: newlyDead(maps.before[candidate], maps.now[candidate]) } : null;
     const faults = ids.map((id) => {
       let fault = verdictOf(byId.get(id), answers[candidate][id], () => lookedAt(id), settled.get(settleKey(candidate, id)), panelVerdict);
@@ -626,13 +632,13 @@ function readAssetArgs({ asset, fact: facts = [] }) {
   return { asset, facts: [...new Set(facts)] };
 }
 
-const SETTLED = { stage: "the dependency order decides first, and a later step never changes an earlier one", law: "within one step, law and WCAG beat every other rule", project: "within one step, the project beats every vault question but law and WCAG, and domain evidence only on evidence of its own" };
+const SETTLED = { kept: "a recorded answer keeps the project's rule", stage: "the dependency order decides first, and an earlier step wins by default", law: "within one step, law and WCAG beat every other rule", project: "within one step, the project beats every vault question but law and WCAG, and domain evidence only on evidence of its own" };
 const FOR_FOUNDER = {
   "same-owner": "both are {owner}'s own",
   "same-level": "both at one precedence level",
   unread: "it turns on a vault level the rule records do not record",
   "vault-levels": "both are vault questions below law, which the rule records do not rank",
-  evidence: "the project's rule departs from domain evidence, and stands only on evidence of its own",
+  evidence: "the project's rule departs from domain evidence, and stands only on evidence of its own or a recorded answer that keeps it",
 };
 const YIELDING = { neither: "neither yields to the other", each: "each yields to the other", unread: "whether one yields to the other is not read" };
 
@@ -669,6 +675,7 @@ function printList({ look, answered, clashes: found }, { asset, facts }, lookOnl
     if (winner) console.log(`- Settled by precedence (${SETTLED[reason]}): ${pair}; ${winner.id} stands.`);
     else {
       console.log(`- For the founder (${FOR_FOUNDER[reason].replace("{owner}", a.fields.owner.value)}): ${pair}.`);
+      if (reason === "evidence") console.log(`  The evidence: ${(evidenced(a) ? a : b).fields.source.value}`);
     }
   }
 }
@@ -746,7 +753,8 @@ const CELLS = {
   founder: ({ counts }) => `for the founder, ${counts}`,
 };
 
-const said = (verdict) => (verdict === "settle" ? "for a settle critic" : verdict);
+const SAID = { settle: "for a settle critic", overruled: "overruled, by a recorded answer that keeps the project's rule" };
+const said = (verdict) => SAID[verdict] ?? verdict;
 const settledTail = (settled) => (settled ? `; settled by ${settled.name}: ${capitalise(settled.answer)}` : "");
 
 function printByPart(q, verdict, parts, unlisted, offKey) {
@@ -775,7 +783,7 @@ function printTally(results, critics, clashesNamed) {
   console.log(`Tally of ${results.length} candidate(s) on ${questions} question(s)${owed ? `, ${owed} of them script owed` : ""}, from ${critics.map((c) => c.name).join(", ")}.`);
   for (const { candidate, rows } of results) {
     const count = (verdict) => rows.filter((r) => r.verdict === verdict).length;
-    console.log(`\n${candidate}: ${count("fault")} fault(s), ${count("settle")} to settle, ${count("founder")} for the founder, ${count("pass")} pass.${openPartsTail(rows)}`);
+    console.log(`\n${candidate}: ${count("fault")} fault(s), ${count("settle")} to settle, ${count("founder")} for the founder, ${count("pass")} pass${count("overruled") ? `, ${count("overruled")} overruled` : ""}.${openPartsTail(rows)}`);
     for (const row of rows) {
       const { q, verdict, measured, looked, parts, unlisted, offKey } = row;
       const answerer = q.fields["answered-by"].value;
@@ -784,7 +792,7 @@ function printTally(results, critics, clashesNamed) {
         continue;
       }
       if (!looked) {
-        console.log(`  ${q.n}. ${q.id} (${answerer}): ${verdict}`);
+        console.log(`  ${q.n}. ${q.id} (${answerer}): ${said(verdict)}`);
         if (verdict !== "pass") console.log(`     ${measured.evidence}`);
         continue;
       }
