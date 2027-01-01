@@ -622,7 +622,9 @@ class Flicker(unittest.TestCase):
                         set(range(len(dots))),
                     )
 
-    def test_a_picture_is_read_once_per_change_and_keeps_its_time_1096(self):
+    def test_a_picture_is_read_once_per_change_and_keeps_its_time_1096_paired_with_test_a_small_change_is_no_transition(
+        self,
+    ):
         def png(grey):
             out = io.BytesIO()
             Image.new("RGB", (8, 8), (grey,) * 3).save(out, "PNG")
@@ -1871,7 +1873,9 @@ class Filmed(unittest.TestCase):
             got = self.filmed(browser, EVERY_FRAME)
         self.assertIn("up to 60 transitions", got["flicker"].faults[0]["detail"])
 
-    def test_an_animated_gif_is_filmed_at_its_own_rate_1096(self):
+    def test_an_animated_gif_is_filmed_at_its_own_rate_1096_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
         with stepping_browser() as browser:
             got = self.filmed(browser, two_frame_gif())
         self.assertRegex(got["flicker"].faults[0]["detail"], "up to 2[01] transitions")
