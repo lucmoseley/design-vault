@@ -1155,8 +1155,9 @@ class TextTracks(Spacing):
         bullets = f"<section>{self.ITEMS}</section>"
         first = bullets if both else prose
         body = f'<div class="cols" dir="{way}">{first}{bullets}</div>'
-        # A disc's box starts 3 px into a 20 px indent at this font size.
-        grid = self.FULL.format(29 if both else 32).replace("gap:32px", f"gap:{gap - 3}px")
+        grid = self.FULL.format(29 if both else 32).replace(
+            "gap:32px", f"gap:{gap - 3}px"
+        )
         return body, grid + f"ul{{padding-{start}:20px;list-style:disc}}" + css
 
     def test_a_list_marker_ends_the_gap_and_the_margin_1079(self):
@@ -1183,7 +1184,9 @@ class TextTracks(Spacing):
         self.verdict("pass", body + "<canvas><ul><li>x</li></ul></canvas>", css)
 
     def test_a_picture_marker_and_a_column_that_is_an_item_are_read_1079(self):
-        image = "ul{list-style-image:linear-gradient(red,red)}li::marker{color:transparent}"
+        image = (
+            "ul{list-style-image:linear-gradient(red,red)}li::marker{color:transparent}"
+        )
         self.verdict("pass", *self.bulleted(29, css=image))
         (fault,) = self.verdict("fail", *self.bulleted(32, css=image))
         self.assertIn("35 px apart, over the 32 px", fault[2])
@@ -1192,7 +1195,9 @@ class TextTracks(Spacing):
         css += "padding:0 32px;list-style:disc}"
         self.verdict("pass", f'<ul class="cols">{items}</ul>', css)
         (fault,) = self.verdict(
-            "fail", f'<ul class="cols">{items}</ul>', css.replace("gap:32px", "gap:60px")
+            "fail",
+            f'<ul class="cols">{items}</ul>',
+            css.replace("gap:32px", "gap:60px"),
         )
         self.assertIn("43 px apart, over the 15 px", fault[2])
 

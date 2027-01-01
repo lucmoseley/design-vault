@@ -13,8 +13,6 @@ SPLIT = 2
 
 START_MARKERS_JS = "() => { window.__vaultMarkers = new Map(); }"
 
-# Called on a list item with its ::marker's border box, in viewport pixels. The
-# box is kept as offsets from the item, so a scroll before the read moves both.
 NOTE_MARKER_JS = r"""
 function (left, right, top, bottom) {
   const s = getComputedStyle(this, '::marker'), own = getComputedStyle(this);
@@ -29,8 +27,6 @@ function (left, right, top, bottom) {
 
 
 def note_markers(page):
-    """Leave each visible native list marker's box on the page for READ_JS: no
-    script in the page can measure a ::marker, so DevTools reads it."""
     from playwright.sync_api import Error as PlaywrightError
 
     page.evaluate(START_MARKERS_JS)
@@ -44,7 +40,6 @@ def note_markers(page):
                 if pseudo["pseudoType"] != "marker":
                     continue
                 key = {"backendNodeId": pseudo["backendNodeId"]}
-                # A marker in a subtree that is not rendered has no box to ask for.
                 try:
                     quad = devtools.send("DOM.getBoxModel", key)["model"]["border"]
                 except PlaywrightError:
@@ -65,6 +60,7 @@ def note_markers(page):
                 )
     finally:
         devtools.detach()
+
 
 READ_JS = r"""
   const num = (value) => parseFloat(value) || 0;
