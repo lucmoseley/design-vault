@@ -1105,9 +1105,7 @@ def _read_states(page, states):
         off = shoot(page, marks)
         page.evaluate(prelude.labelled_js(STATE_JS), True)
         for s in shown:
-            ratio = (
-                state_figure(on, off, s["rect"]) if on.shape == off.shape else None
-            )
+            ratio = state_figure(on, off, s["rect"]) if on.shape == off.shape else None
             if ratio is None:
                 why = "drew no change when its state was flipped, so its state mark was not found"
                 _keep(kept, s["index"], Unmeasured(s["subject"], None, why))
