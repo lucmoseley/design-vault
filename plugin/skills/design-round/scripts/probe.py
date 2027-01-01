@@ -2068,7 +2068,9 @@ RESOLVE_JS = r"""
 CASCADES_KEPT = (
     32  # guess above the 4 keys block 1 met over 640-700 px on the Suspects page, #833
 )
-MATCHED_AT_ONCE = 8  # measured: 0 of 40 reads of a churning page failed, 30 at 64, #1051
+MATCHED_AT_ONCE = (
+    8  # measured: 0 of 40 reads of a churning page failed, 30 at 64, #1051
+)
 _cascades = collections.OrderedDict()
 _accepted = set()  # #847
 _unread = set()
