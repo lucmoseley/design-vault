@@ -1,7 +1,3 @@
-"""The frame order of Chromium's own test helper:
-https://chromium.googlesource.com/chromium/src/+/main/headless/test/data/protocol/helpers/virtual-time-controller.js
-"""
-
 import asyncio
 import math
 import os
@@ -25,7 +21,7 @@ ARGS = (
 )
 FRAME_MS = 1000 / pace.FPS
 FETCH_WAIT_S = 5  # guess, #1095
-PROBE_S = runner.UNANSWERED_S - 2 * FETCH_WAIT_S - 2
+PROBE_S = runner.UNANSWERED_S - 2 * FETCH_WAIT_S - 2  # guess, #1095
 STUCK = (
     "a frame never ended: a script that waits for performance.now() or Date.now() "
     "to move never returns, as the page's clock moves only between frames"
@@ -42,7 +38,7 @@ class Stepped:
         self.policy = "pauseIfNetworkFetchesPending"
 
     def load(self, url, timeout):
-        self.page.goto(url, wait_until="commit", timeout=runner.LOAD_TIMEOUT_MS)
+        self.page.goto(url, wait_until="commit", timeout=timeout)
         self.until(
             lambda: self.page.evaluate("() => document.readyState === 'complete'"),
             timeout,
@@ -58,13 +54,15 @@ class Stepped:
             played += FRAME_MS
 
     def play(self, ms):
-        for _ in range(math.ceil(ms / FRAME_MS - 1e-9)):
+        for _ in range(math.ceil(ms / FRAME_MS - pace.FRAME_SLACK)):
             self.frame()
 
     def frame(self):
         self.frames += 1
         self.cdp._sync(self._frame())
 
+    # The order of Chromium's own test helper, headless/test/data/protocol/helpers/virtual-time-controller.js:
+    # https://chromium.googlesource.com/chromium/src/+/main/headless/test/data/protocol/helpers/virtual-time-controller.js
     async def _frame(self):
         session = self.cdp._impl_obj
         spent = asyncio.get_running_loop().create_future()
@@ -83,8 +81,12 @@ class Stepped:
             )
 
         async def drawn():
+            loop = asyncio.get_running_loop()
+            began = loop.time()
             await grant()
             await spent
+            if self.policy == "advance":
+                await asyncio.sleep(began + FRAME_MS / 1000 - loop.time())
             await send(
                 "HeadlessExperimental.beginFrame",
                 {

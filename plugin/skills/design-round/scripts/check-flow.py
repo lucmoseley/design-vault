@@ -14,7 +14,8 @@ USAGE
 
 It opens the page in the machine-wide Python Playwright and plays it frame by
 frame on Chromium's virtual time, so its clock moves only when the check draws a
-frame and a busy machine cannot change the answer. It lets the page play
+frame and a busy machine cannot change the answer, unless a request stays open
+past 5 s, when frames follow real time. It lets the page play
 until every animation has finished, every script timer (setTimeout) has fired
 and nothing new has started for --quiet ms since its first frame, then scrolls
 the page through once. Then it pauses every Web Animations API animation the
@@ -233,7 +234,7 @@ PREPARE_JS = (
   for (const [a, rec] of f.seen) {
     const start = a.startTime !== null ? a.startTime : rec.start;
     if (start === null || !a.effect) continue;
-    anims.push({ a, start, held: rec.held, rate: a.playbackRate });
+    anims.push({ a, start, rate: a.playbackRate });
   }
   // #72
   const morphs = f.morphing.map((el) => ({ el, writes: f.morphs.get(el).filter((w) => w.frameAt !== null) }));
@@ -277,7 +278,6 @@ PREPARE_JS = (
       }
     }
     x.off = off;
-    x.heldOff = x.held === null ? Infinity : x.held - t0;
   }
   const length = infinite ? null : end - first;
   const SKIP = new Set(['offset', 'computedOffset', 'easing', 'composite']);
@@ -354,7 +354,7 @@ SAMPLE_JS = (
   const { anims, elements } = window.__flow.sampling;
   for (const t of times) {
     // #326
-    for (const x of anims) x.a.currentTime = (t >= x.heldOff ? Math.max(0, t - x.off) : t - x.off) * x.rate;
+    for (const x of anims) x.a.currentTime = (t - x.off) * x.rate;
     for (const e of elements) {
       const push = (n, v) => (e.channels[n] = e.channels[n] || []).push(v);
       if (!e.pseudo) {
