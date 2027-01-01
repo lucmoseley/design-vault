@@ -160,12 +160,14 @@ test("check refuses a kept answer that list could not read as written (#1006)", 
     "Kept against vault.filters, the client 2027-01-01",
     "kept against vault.filters, the client 2027-01-01.",
     "client brief; kept against vault.filters, the client 2027-01-01",
+    "client brief; strength: kept against vault.filters, the client 2027-01-01",
   ]) {
     const r = check(strength);
     assert.equal(r.status, 1, strength);
     assert.match(r.stdout, /demo\.filters has a `kept against` strength that is not exactly/, strength);
   }
   for (const id of ["vault.filter", "demo.labels"]) assert.match(check(`kept against ${id}, the client 2027-01-01`).stdout, /is no vault question in the files given/, id);
+  assert.match(check("kept against vault.spacing, the client 2027-01-01").stdout, /vault\.spacing, which writes spacing, not filters, so the two never clash/);
 });
 
 test("a law or WCAG vault question stands against the project's, and against another vault question", () => {

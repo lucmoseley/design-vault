@@ -161,7 +161,7 @@ A fault it reads as not confirmed gone is fixed again, with §5's script and cod
 - each clash a critic named, the whole-page critic's included, quoting both rules; a clash that touches no question on the list goes under the gate list as a whole;
 - each clash in `gate/list.txt`, settled by precedence or for the founder, with the evidence it prints.
 
-**Record his answer to each clash with evidence the turn he gives it**, in the project's gate file, or the next round asks him again. An answer that keeps the project's rule, his or the client's, goes in that question's `source` as [rules.md](../../design-critique/rules.md) gives it; one that drops it changes or deletes the question.
+**Record his answer to each clash `gate/list.txt` put to him with its evidence, the turn he gives it**, in the project's gate file, or the next round asks him again. An answer that keeps the project's rule, his or the client's, goes in that question's `source` as [rules.md](../../design-critique/rules.md) gives it; one that drops it changes or deletes the question.
 
 The review strip's first line gives each gate's PASS or FAIL with its fault count, and how many questions are for the founder.
 

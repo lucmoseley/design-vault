@@ -23,7 +23,7 @@ Post the round record on the ticket: its round-record line and [its three parts]
 
 Every request carries all five headings, in plain English, each with "none" where it is empty:
 
-1. **Rules that clash** — every clash a critic or `gate/list.txt` named: both rules quoted, and what the page does now.
+1. **Rules that clash** — every clash a critic or `gate/list.txt` named: both rules quoted, the evidence `gate/list.txt` prints for it, and what the page does now.
 2. **What we guessed** — every brief line marked inferred.
 3. **Found and not fixed** — every critic finding, gate fault and minor case left, written as the `**Declined:**` block: that line naming the artefact's paths, then one `- D<ticket>-<n> <finding>: <reason>` line each, the id being its register row's ([design-round §4](../SKILL.md#4-judging)). Each line carries its severity in words, why it was left, and the research its rule record's `source:` cites, or "the critic's own judgement". Never say what a professional would think (R907-4).
 4. **Questions for you** — every gate question left for the founder, with each critic's answer, the settle critic's included.
@@ -42,7 +42,7 @@ His answer is his mark and note on the review page, his words in a session, or h
 
 ## Record the answer
 
-1. Edit the round record in place: the Look line takes `yes` and the commit it covers, `no`, or `yes, with changes`, then his words and where he gave them. Write the delta below it, and add the weakest parts. Record what he said, or a yes accepted, on each clash with evidence as [gate-check §6](gate-check.md) says.
+1. Edit the round record in place: the Look line takes `yes` and the commit it covers, `no`, or `yes, with changes`, then his words and where he gave them. Write the delta below it, and add the weakest parts. Record what he said, or a yes accepted, on each clash the request gave evidence for, as [gate-check §6](gate-check.md) says.
 2. Append the pass's row to [the round log](../SKILL.md#the-round-log), check it and commit it as §3 step 5 says:
 
    ```json

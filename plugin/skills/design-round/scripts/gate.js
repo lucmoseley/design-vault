@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 const path = require("node:path");
-const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion, strengthOf, readKept } = require("./gate-form.js");
+const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion, strengthOf, readKept, isDay } = require("./gate-form.js");
 const { KINDS, reaches, readChangesSince } = require("./change-kinds.js");
 const DECLARABLE = [...PARTS, ...DECLARED_ONLY];
 
@@ -337,7 +337,7 @@ function tallyGates(list, answers, critics, maps, settled, pass) {
         ? affordanceRow(q, candidate, critics, maps[candidate], settled)
         : verdictOf(q, answers[candidate][q.id], () => critics.map(({ name, answers: given }) => ({ name, ...given[candidate][q.id] })), settled.get(settleKey(candidate, q.id)), gateVerdict),
     );
-    for (const row of rows) if (list.overruled.has(row.q.id) && row.verdict !== "pass") row.verdict = "overruled";
+    for (const row of rows) if (list.overruled.has(row.q.id) && row.verdict !== "pass" && !row.parts?.some((r) => r.cell === "dead")) row.verdict = "overruled";
     return { candidate, rows };
   });
 }
@@ -532,11 +532,6 @@ function readerFault({ reader = "gate", stage, look, answered, pass, parts, sinc
   if (date !== undefined && !isDay(date)) return `--date wants a day as YYYY-MM-DD, not ${date}`;
   if (phone && rules === undefined && devices === undefined) return "--phone keeps the phone floor of a stated device range: give --rules <rules file> or --devices <low>-<high>";
   return null;
-}
-
-function isDay(text) {
-  const at = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T12:00:00Z`) : new Date(NaN);
-  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(text);
 }
 
 function parseSpan(text, pattern) {
