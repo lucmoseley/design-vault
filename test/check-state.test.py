@@ -1085,16 +1085,19 @@ FAULTS = {
 }
 LATE_MS = 60  # guess, #1069
 POLL_MS = 20  # guess, #1070
-REVERT_MS = 1200  # guess, #1070
 LEAVE_AFTER_MS = 1000  # guess, #1070
 FAST_PANEL_MS = 900  # measured: a 900 ms timer shuts it before the 1046 ms read, #1071
-UNQUIET_MS = 400  # guess, #1073
-LINGER_MS = 600  # guess, #1073
 LATER = {
     "next frame": "b.onpointerdown=()=>requestAnimationFrame(step)",
     "60 ms later": "b.onpointerdown=()=>setTimeout(step,%d)" % LATE_MS,
 }
 ON_CLICK = "b.onclick=step"
+# Runs `f` each time the checker starts watching the page for its own changes, so a
+# change lands inside that watch however slow the machine is. A hold cannot stop it.
+ON_WATCH = (
+    "const onWatch=f=>Object.defineProperty(window,'__dpWatched',"
+    "{get:()=>true,set:()=>{setTimeout(f)}});"
+)
 PANEL = """<!doctype html><title>Panel</title>
 <button type=button id=b>Guides</button><div id=p hidden>Every guide</div>
 <script>const step=()=>{p.hidden=!p.hidden};%s;b.onclick=step</script>"""
@@ -1218,9 +1221,9 @@ class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
         self.assertEqual((f["misses"], bool(f["unjudged"])), ([], True), f)
 
     def test_a_press_that_saves_once_and_reverts_fails(self):
-        fault = (
-            "b.onpointerdown=()=>{q.textContent='Saved';"
-            "setTimeout(()=>{q.textContent='Quote '+k},%d)}" % REVERT_MS
+        fault = ON_WATCH + (
+            "let back;b.onpointerdown=()=>{q.textContent='Saved';"
+            "onWatch(()=>{back||=q.textContent='Quote '+k})}"
         )
         f = self.found(QUOTE % (DRIVERS["interval"], fault), "vault.act-on-release")
         self.assertEqual(f["answer"], "fail", f)
@@ -1343,13 +1346,15 @@ class AToastBesideASwappingQuote(OwnChangesRun):
         self.clean_source(BESIDE_A_QUOTE % LINKED, "vault.status-no-focus")
 
     def test_a_swap_no_hold_stops_is_left_not_judged(self):
-        source = (BESIDE_A_QUOTE % LINKED).replace(
-            "setInterval(()=>{", "const step=()=>{"
+        source = (
+            (BESIDE_A_QUOTE % LINKED)
+            .replace("setInterval(()=>{", "const step=()=>{")
+            .replace(
+                "},%d)</script>" % SWAP_MS,
+                "};%sonWatch(step);b.addEventListener('click',step)</script>"
+                % ON_WATCH,
+            )
         )
-        source = source.replace(
-            "},%d)</script>" % SWAP_MS,
-            "};%s.onmessage=step</script>" % (WORKER_EVERY % UNQUIET_MS),
-        ).replace("'Saved'}", "'Saved';setTimeout(()=>{},%d)}" % LINGER_MS)
         with written(source) as page:
             for record in LIVE_RECORDS:
                 with self.subTest(record):
