@@ -733,9 +733,7 @@ READ_JS = (
   }
   const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TITLE"]);
   const NUMBERS = 'td, th, output, [aria-live]:not([aria-live="off"]), [role="status"], [role="timer"], [role="log"], [role="marquee"]';
-  const placed = placedTest();
-  const drawnText = drawnTextTest((el) => el.checkVisibility({ visibilityProperty: true }) && placed(el));
-  const letters = (el) => (drawnText(el).match(/\p{L}/gu) ?? []).length;
+  const letters = lettersTest();
   const texts = [];
   for (const el of [document.body, ...document.body.querySelectorAll("*")]) {
     if (SKIP.has(el.tagName)) continue;
