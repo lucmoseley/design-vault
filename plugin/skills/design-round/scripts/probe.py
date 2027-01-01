@@ -2476,7 +2476,7 @@ def _authored(page, names, got):
                 if p["name"].isdigit()
             }
             read = {}
-            # send_all skips Playwright's copy of each reply, ~1.8 million values in one style check (#1051)
+            # `playwright` copies every value of a CDPSession.send reply; send_all does not
             for batch in itertools.batched(missing, MATCHED_AT_ONCE):
                 nodes = runner.send_all(
                     devtools,
