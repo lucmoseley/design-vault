@@ -60,9 +60,10 @@ Not seen: a handler that identifies its element another way (`tagName`, `id`,
 wrapper that itself shows a pointer cursor; what a handler tests after a match
 on a pointer row, such as a star inside the row. The DOM alone is put back: a
 handler that runs on and keeps its own state, such as a flag that makes it
-return early, can lose the rows probed after it. Read as acting: an element a
-handler matches only to ignore, where it holds no other part. A handler that
-matches nothing runs to its end in that load.
+return early or a hold on an element it drew, which is gone once the DOM is put
+back, can lose the rows probed after it. Read as acting: an element a handler
+matches only to ignore, where it holds no other part. A handler that matches
+nothing runs to its end in that load.
 
 Each closed <details> whose <summary> a person could click is then opened, as
 check-access.py opens it, and what it holds is listed too: a part there names
@@ -191,8 +192,9 @@ POINTER_JS_HERE
   const wrappers = new Set();
   const kept = new WeakMap();
   const matched = [];
-  let target = null;
-  let again = false;
+  const forgetMatched = () => { matched.length = 0; };
+  let holders = null;
+  let secondPass = false;
   const changes = new MutationObserver(() => {});
   const undo = () => { // ruling:R1053-1
     for (const r of changes.takeRecords().reverse()) {
@@ -208,9 +210,9 @@ POINTER_JS_HERE
   };
   const record = (el, selector) => {
     const by = window.event?.currentTarget;
-    if (!target || !by || !el.isConnected || !kept.has(el) || el === document.body || el === document.documentElement) return;
+    if (!holders || !by || !el.isConnected || !kept.has(el) || el === document.body || el === document.documentElement) return;
     const key = kept.get(el).join(' ');
-    if (!contains.call(el, target)) {
+    if (!holders.has(el)) {
       if (matched.every((m) => contains.call(m, el))) elsewhere.add(key); // ruling:R1053-1
       return;
     }
@@ -219,7 +221,7 @@ POINTER_JS_HERE
     matched.push(el);
     const wrapper = el.firstElementChild !== null && !showsPointer(el);
     if (wrapper) wrappers.add(key);
-    if (!(again && wrapper)) { matched.length = 0; throw STOP; } // ruling:R1032-1
+    if (!(secondPass && wrapper)) { forgetMatched(); throw STOP; } // ruling:R1032-1
   };
   const watch = (name, test) => {
     const real = Element.prototype[name];
@@ -273,24 +275,25 @@ POINTER_JS_HERE
       for (const el of list) {
         for (const type of ACT_EVENTS_JSON) {
           const event = new (kindOf(type))(type, { bubbles: true, cancelable: true, composed: true });
-          matched.length = 0;
-          target = el;
+          forgetMatched();
+          holders = new Set();
+          for (let e = el; e; e = e.parentNode) holders.add(e);
           el.dispatchEvent(event);
-          target = null;
-          undo();
+          holders = null;
+          undo(); // ruling:R1053-1
         }
       }
     };
     probe(probed);
     const firstWrappers = [...wrappers];
     const within = (el) => firstWrappers.some((w) => (kept.get(el).join(' ') + ' ').startsWith(w + ' '));
-    again = true;
+    secondPass = true;
     probe(probed.filter(within));
     const nested = (key, selector) => selector !== null && [...found].some(([outer, same]) => same === selector && key.startsWith(outer + ' '));
     return [...found].filter(([key, selector]) => !elsewhere.has(key) && !nested(key, selector)).map(([key]) => key.split(' ').map(Number));
   };
 })();
-""".replace("PATH_JS_HERE", PATH_JS)
+""".replace("PATH_JS_HERE", page_reading.CHILD_PATH_JS)
     .replace("POINTER_JS_HERE", POINTER_JS)
     .replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 )
