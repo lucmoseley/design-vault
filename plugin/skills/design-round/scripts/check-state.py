@@ -692,6 +692,10 @@ def _same_panel(_key, lost, changes):
     return _under(changes, lost.path)
 
 
+def _same_part(key, _what, changes):
+    return _under(changes, key[0])
+
+
 Lost = collections.namedtuple("Lost", "was now path")
 
 
@@ -960,6 +964,14 @@ def trial(run, page, **steps):
             yield i, *done
 
 
+def pressed_again(run, i, judge):
+    def again(fresh, _own):
+        done = tried(run, fresh, i, after=judge)
+        return done[2][0] if done else {}
+
+    return again
+
+
 def _reveal_faults(page, el, skip=frozenset()):
     shown = reveals(page, el, skip)
     if not shown:
@@ -976,10 +988,7 @@ def _reveal_faults(page, el, skip=frozenset()):
         page.keyboard.press("Shift")
         target.focus()
         pointer.settle(page)
-        missing = page.evaluate(
-            "(els) => els.filter((e) => !__st.drawn(e)).map(__st.describe)",
-            [e for e, path in shown],
-        )
+        missing = undrawn(page, [e for e, _ in shown])
         if missing:
             faults["focus"] = (
                 f"focus does not show {', '.join(missing)}, which hover shows"
@@ -1508,40 +1517,60 @@ def _inverse(page, el, lum):
     return None
 
 
+def _wrong_colours(page, els, lum, kind):
+    faults = {}
+    for el in els:
+        wrong = _inverse(page, el, lum)
+        if wrong:
+            at = info(page, el)
+            faults[(at["path"], wrong)] = (at, f"a {kind} {wrong}")
+    return faults, len(els)
+
+
+def _tip_faults(page, el, lum):
+    shown = [e for e, _ in reveals(page, el)]
+    tips = elements(
+        page,
+        "(els) => els.flatMap((e) => [e, ...e.querySelectorAll('[role=tooltip]')]).filter((e) => e.getAttribute('role') === 'tooltip')",
+        shown,
+    )
+    return _wrong_colours(page, tips, lum, "tooltip")
+
+
+def _toast_colours(page, _button, shown, *, sel, lum):
+    toasts = elements(
+        page,
+        "([els, sel]) => els.filter((e) => __st.text(e) && ((sel && e.matches(sel)) || __st.liveOf(e)))",
+        [shown, sel],
+    )
+    return _wrong_colours(page, toasts, lum, "toast")
+
+
 def check_inverse(run, line, ans):
     lum = line.value["lum"]
+
+    def judged(at, faults, met, again):
+        kept = run.comes_again(faults, again, _same_part)
+        for where, what in kept.values():
+            ans.miss(line, where, what)
+        if run.unsure:
+            ans.unjudged(line, at, OWN)
+        for _ in range(met):
+            ans.met(line)
+
     with run.page(hover_sheets=True) as page:
         for el in elements(page, HOVER_TARGETS):
             try:
-                shown = [e for e, _ in reveals(page, el)]
+                at = info(page, el)
+                faults, met = _tip_faults(page, el, lum)
+                again = at_path(at["path"], lambda p, t, _: _tip_faults(p, t, lum)[0])
+                judged(at, faults, met, again)
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
-                continue
-            tips = elements(
-                page,
-                "(els) => els.flatMap((e) => [e, ...e.querySelectorAll('[role=tooltip]')]).filter((e) => e.getAttribute('role') === 'tooltip')",
-                shown,
-            )
-            for tip in tips:
-                wrong = _inverse(page, tip, lum)
-                if wrong:
-                    ans.miss(line, info(page, tip), f"a tooltip {wrong}")
-                ans.met(line)
-        toast = run.parts.get("toast")
-        for _, _, _at, shown in trial(run, page):
-            toasts = elements(
-                page,
-                "([els, sel]) => els.filter((e) => (sel && e.matches(sel)) || __st.liveOf(e))",
-                [shown, toast],
-            )
-            for t in toasts:
-                if not page.evaluate("(e) => __st.text(e)", t):
-                    continue
-                wrong = _inverse(page, t, lum)
-                if wrong:
-                    ans.miss(line, info(page, t), f"a toast {wrong}")
-                ans.met(line)
+        toast = functools.partial(_toast_colours, sel=run.parts.get("toast"), lum=lum)
+        for i, _, at, (faults, met) in trial(run, page, after=toast):
+            judged(at, faults, met, pressed_again(run, i, toast))
 
 
 DEFAULT_JS = r"""(dialog) => {
@@ -3531,54 +3560,64 @@ def check_live_region(run, line, ans):
         ans.miss(line, at, what)
 
 
+def _toast_faults(page, button, shown, *, sel, ms):
+    at = info(page, button)
+    toasts = elements(
+        page,
+        "([els, sel]) => els.filter((e) => __st.text(e) && ((sel && e.matches(sel)) || __st.liveOf(e)))",
+        [shown, sel],
+    )
+    faults, met = {}, 0
+    for t in toasts:
+        where = info(page, t)
+
+        def fault(kind, what, where=where):
+            faults[(where["path"], kind)] = (where, what)
+
+        if not page.evaluate(
+            "([b, t]) => document.activeElement === b || b.contains(document.activeElement)",
+            [button, t],
+        ):
+            moved = page.evaluate("() => __st.describe(document.activeElement)")
+            fault("focus", f"it moves focus from {at['where']} to {moved}")
+        if not page.evaluate("(t) => !!__st.liveOf(t)", t):
+            fault("live", "it sits in no live region")
+        action = page.evaluate_handle(
+            "([t, shut]) => [...t.querySelectorAll('button, a[href]')].find((b) =>"
+            " !shut.includes(__st.nameOf(b).toLowerCase())) || null",
+            [t, list(SHUT_WORDS)],
+        ).as_element()
+        met += 1
+        if action is not None:
+            page.wait_for_timeout(ms)
+            left = left_since_mark(page)
+            if left or not drawn(page, t):
+                fault(
+                    "goes",
+                    f"it holds an action, yet goes within {ms:.0f} ms, before it is dismissed",
+                )
+            if left:
+                break
+            if not page.evaluate(
+                "([t, a]) => __st.controls(['button', 'link']).some((c) => !t.contains(c) && __st.nameOf(c) === __st.nameOf(a))",
+                [t, action],
+            ):
+                fault("elsewhere", "its action is offered nowhere else on the page")
+    return faults, met
+
+
 def check_toast(run, line, ans):
-    ms = line.value["ms"]
-    sel = run.parts.get(line.value["part"])
+    judge = functools.partial(
+        _toast_faults, sel=run.parts.get(line.value["part"]), ms=line.value["ms"]
+    )
     with run.page() as page:
-        for _, button, at, shown in trial(run, page):
-            toasts = elements(
-                page,
-                "([els, sel]) => els.filter((e) => __st.text(e) && ((sel && e.matches(sel)) || __st.liveOf(e)))",
-                [shown, sel],
-            )
-            for t in toasts:
-                where = info(page, t)
-                if not page.evaluate(
-                    "([b, t]) => document.activeElement === b || b.contains(document.activeElement)",
-                    [button, t],
-                ):
-                    moved = page.evaluate("() => __st.describe(document.activeElement)")
-                    ans.miss(
-                        line, where, f"it moves focus from {at['where']} to {moved}"
-                    )
-                if not page.evaluate("(t) => !!__st.liveOf(t)", t):
-                    ans.miss(line, where, "it sits in no live region")
-                action = page.evaluate_handle(
-                    "([t, shut]) => [...t.querySelectorAll('button, a[href]')].find((b) =>"
-                    " !shut.includes(__st.nameOf(b).toLowerCase())) || null",
-                    [t, list(SHUT_WORDS)],
-                ).as_element()
-                if action is not None:
-                    page.wait_for_timeout(ms)
-                    left = left_since_mark(page)
-                    if left or not drawn(page, t):
-                        ans.miss(
-                            line,
-                            where,
-                            f"it holds an action, yet goes within {ms:.0f} ms, before it is dismissed",
-                        )
-                    if left:
-                        ans.met(line)
-                        break
-                    if not page.evaluate(
-                        "([t, a]) => __st.controls(['button', 'link']).some((c) => !t.contains(c) && __st.nameOf(c) === __st.nameOf(a))",
-                        [t, action],
-                    ):
-                        ans.miss(
-                            line,
-                            where,
-                            "its action is offered nowhere else on the page",
-                        )
+        for i, _, at, (faults, met) in trial(run, page, after=judge):
+            kept = run.comes_again(faults, pressed_again(run, i, judge), _same_part)
+            for where, what in kept.values():
+                ans.miss(line, where, what)
+            if run.unsure:
+                ans.unjudged(line, at, OWN)
+            for _ in range(met):
                 ans.met(line)
 
 
