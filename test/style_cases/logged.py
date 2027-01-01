@@ -133,7 +133,8 @@ CASES = {
         ),
         case(
             "pass",
-            BAND + '<details><summary style="background: #1a1a1a; color: #eee">Rooms</summary>'
+            BAND
+            + '<details><summary style="background: #1a1a1a; color: #eee">Rooms</summary>'
             '</details><div role="tab" style="background: #1a1a1a; color: #eee">Food</div>',
             "body { background: #fff }",
             title="passes a dark summary and tab on a white page #1086",
