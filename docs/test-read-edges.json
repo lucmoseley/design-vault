@@ -833,6 +833,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-boxfuls.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast-scrolled-down-text.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
