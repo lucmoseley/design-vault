@@ -1415,12 +1415,12 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
     return longest;
   };
   const loadedFaces = () => [...document.fonts].filter((f) => f.status === 'loaded');
-  const family = (cs) => cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
+  const unquoted = (name) => name.trim().replace(/^["']|["']$/g, '');
+  const family = (cs) => unquoted(cs.fontFamily.split(',')[0]);
   const covers = (range, want) => {
     const [lo, hi = lo] = String(range).replace(/\bnormal\b/g, '400').replace(/\bbold\b/g, '700').split(/\s+/).map(parseFloat);
     return want >= lo && want <= hi;
   };
-  const unquoted = (name) => name.trim().replace(/^["']|["']$/g, '');
   let adjusted = null;
   const adjustedFaces = () => {
     if (adjusted) return adjusted;
@@ -1701,15 +1701,15 @@ const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShar
         const c = footerGround(target, parts[read.name]);
         return c ? { value: shown(c), rgba: c } : { value: null, why: 'no footer holds or comes before it' };
       }
-      case 'webfont': return { value: loadedFaces().some((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs)) ? 1 : 0 };
+      case 'webfont': return { value: loadedFaces().some((f) => unquoted(f.family) === family(tcs)) ? 1 : 0 };
       case 'family': return { value: family(tcs).toLowerCase() };
-      case 'swap-face': return { value: [...document.fonts].some((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs) && /^(swap|fallback)$/.test(f.display)) ? 1 : 0 };
+      case 'swap-face': return { value: [...document.fonts].some((f) => unquoted(f.family) === family(tcs) && /^(swap|fallback)$/.test(f.display)) ? 1 : 0 };
       case 'fallback-matched': return fallbackMatched(tcs);
       case 'state-step': return stateStep(target, tcs);
       case 'space-ratio': return spaceRatio(target, tcs);
       case 'synthesised': {
         if (tcs.fontSynthesisWeight === 'none' && tcs.fontSynthesisStyle === 'none') return { value: 0 };
-        const faces = loadedFaces().filter((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs));
+        const faces = loadedFaces().filter((f) => unquoted(f.family) === family(tcs));
         if (!faces.length) return { value: 0 };
         const italic = tcs.fontStyle !== 'normal';
         const met = faces.some((f) => covers(f.weight, parseFloat(tcs.fontWeight)) && (f.style !== 'normal') === italic);
