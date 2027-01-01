@@ -49,6 +49,8 @@ PARTS = {
 PAGE_FAULTS = {"vault.time-limit"}
 # guess, #312
 CLI_TIMEOUT_S = 2400
+# guess, #1109: five times the 60 s the self-swapping page took
+HANG_TIMEOUT_S = 300
 # measured, #737: the longest third took 115 s, inside the 169 s the file took
 SHARES = 3
 
@@ -278,13 +280,13 @@ class TheCommandLine(unittest.TestCase):
             _, at = state.parse_args([str(CLEAN), "--out", out])
         self.assertEqual(at.lines, TABLE)
 
-    def run_line(self, page, line, *extra):
+    def run_line(self, page, line, *extra, timeout=CLI_TIMEOUT_S):
         with tempfile.TemporaryDirectory() as out:
             table = pathlib.Path(out, "one.table")
             table.write_text(line + "\n")
             done = child.run(
                 command(page, out, "--table", table, *extra),
-                timeout=CLI_TIMEOUT_S,
+                timeout=timeout,
             )
             return done.returncode, done.stdout, done.stderr
 
@@ -442,7 +444,7 @@ class Answers(localhost.QuietFiles):
     def do_GET(self):
         if self.path == "/slow":
             time.sleep(LEAVE_TIMEOUT_MS / 1000 + 1)
-        if self.path == "/late.js":
+        if self.path in ("/late", "/late.js"):
             time.sleep(1)
         if self.path == "/export":
             self.send_response(302)
@@ -523,6 +525,7 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
         for query, said in (
             ("silent", "its load was not seen"),
             ("muted", "it leaves for another page, at a time not seen"),
+            ("muted-late", "it leaves for another page, at a time not seen"),
         ):
             with self.subTest(query):
                 self.assertEqual(
@@ -536,6 +539,17 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
             "vault.time-limit: fail\n"
             "  - [time-limit] the page: no button in the time-limit warning restarts the limit",
         )
+
+    def test_a_warning_s_button_past_an_unloaded_lazy_frame_is_pressed_1109(self):
+        code, printed, err = self.run_line(
+            f"{answers_site()}/address.html?lazy&restarts",
+            TIME_LINE,
+            "--timeout",
+            LEAVE_TIMEOUT_MS,
+            timeout=HANG_TIMEOUT_S,
+        )
+        self.assertEqual(code, 0, printed + err)
+        self.assertIn("vault.time-limit: pass", printed)
 
     def test_every_timed_change_of_address_is_said_up_to_five(self):
         printed = self.judged("early&push")
@@ -1094,8 +1108,8 @@ LATER = {
 ON_CLICK = "b.onclick=step"
 # #1088
 ON_WATCH = (
-    "const onWatch=f=>Object.defineProperty(window,'__dpWatched',"
-    "{get:()=>true,set:()=>{setTimeout(f)}});"
+    "const onWatch=f=>Object.defineProperty(window,'%s',"
+    "{get:()=>true,set:()=>{setTimeout(f)}});" % state.WATCHED
 )
 PANEL = """<!doctype html><title>Panel</title>
 <button type=button id=b>Guides</button><div id=p hidden>Every guide</div>
@@ -1222,10 +1236,20 @@ class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
     def test_a_press_that_saves_once_and_reverts_fails(self):
         fault = ON_WATCH + (
             "let back;b.onpointerdown=()=>{q.textContent='Saved';"
-            "onWatch(()=>{back||=q.textContent='Quote '+k})}"
+            "onWatch(()=>{back||=(console.log('reverted'),q.textContent='Quote '+k)})}"
         )
-        f = self.found(QUOTE % (DRIVERS["interval"], fault), "vault.act-on-release")
+        opened, said = state.conditions.open_page, []
+
+        @contextlib.contextmanager
+        def heard(*args, **kwargs):
+            with opened(*args, **kwargs) as page:
+                page.on("console", lambda message: said.append(message.text))
+                yield page
+
+        with mock.patch.object(state.conditions, "open_page", heard):
+            f = self.found(QUOTE % (DRIVERS["interval"], fault), "vault.act-on-release")
         self.assertEqual(f["answer"], "fail", f)
+        self.assertIn("reverted", said)
 
     def test_a_page_that_leaves_while_watched_is_still_judged(self):
         fault = (
@@ -1334,6 +1358,26 @@ LIGHT_TIP = (
 )
 
 
+class APageWithAnUnloadedLazyFrame(unittest.TestCase):  # #1109
+    run_line = TheCommandLine.run_line
+
+    def test_a_self_swapping_page_is_still_judged(self):
+        far = "<iframe loading=lazy src=far.html style=position:absolute;top:30000px></iframe>"
+        with tempfile.TemporaryDirectory() as folder:
+            pathlib.Path(folder, "far.html").write_text("<p>Far</p>")
+            pathlib.Path(folder, "page.html").write_text(
+                QUOTE % (DRIVERS["interval"], FAULTS["vault.act-on-release"]) + far
+            )
+            with localhost.served(directory=folder) as site:
+                code, printed, err = self.run_line(
+                    f"{site}/page.html",
+                    table_for({"vault.act-on-release"}).strip(),
+                    timeout=HANG_TIMEOUT_S,
+                )
+        self.assertEqual(code, 1, printed + err)
+        self.assertIn("vault.act-on-release: fail", printed)
+
+
 class AToastBesideASwappingQuote(OwnChangesRun):
     def test_the_swap_is_no_toast_of_the_pages_own_lightness(self):
         self.clean_source(BESIDE_A_QUOTE % QUOTED, "vault.inverse-surface")
@@ -1350,7 +1394,9 @@ class AToastBesideASwappingQuote(OwnChangesRun):
             .replace("setInterval(()=>{", "const step=()=>{")
             .replace(
                 "},%d)</script>" % SWAP_MS,
-                "};%sonWatch(step);b.addEventListener('click',step)</script>"
+                "};%sconst w=new Worker(URL.createObjectURL(new Blob("
+                "['onmessage=()=>postMessage(1)'])));w.onmessage=step;"
+                "onWatch(()=>w.postMessage(1));b.addEventListener('click',step)</script>"
                 % ON_WATCH,
             )
         )

@@ -214,10 +214,15 @@ HOLD_JS = """() => {
 }"""
 
 
+def scriptable_frames(page):
+    # an unloaded lazy frame has no script context, and evaluate waits on it for ever, #1109
+    return [frame for frame in page.frames if frame.url]
+
+
 def hold(page):
     from playwright.sync_api import Error as PlaywrightError
 
-    for frame in page.frames:
+    for frame in scriptable_frames(page):
         try:
             frame.evaluate(HOLD_JS)
         except PlaywrightError:

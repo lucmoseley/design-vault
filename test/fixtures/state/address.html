@@ -63,6 +63,11 @@
             window.__stTime = undefined;
             leave();
           }, HALF_HOUR),
+        "muted-late": () =>
+          setTimeout(() => {
+            window.__stTime = undefined;
+            location.href = "/late";
+          }, HALF_HOUR),
         early: () => setTimeout(() => history.replaceState(null, "", "#home"), 1000),
         back() {
           history.replaceState(null, "", "#signed-out");
@@ -78,6 +83,21 @@
               "<div role=alertdialog>Signing you out <button>Stay</button></div>"; }, ${HALF_HOUR - 60000})<\/script>`,
           ),
         attachment: () => setTimeout(() => (location.href = "/attachment"), HALF_HOUR / 3),
+        lazy() {
+          const far = document.createElement("iframe");
+          far.loading = "lazy";
+          far.style.cssText = "position:absolute;top:30000px";
+          far.src = "address.html";
+          document.body.append(far);
+        },
+        restarts() {
+          const limit = setTimeout(leave, HALF_HOUR);
+          window.restart = () => clearTimeout(limit);
+          frame(
+            `<p></p><script>setTimeout(() => { document.querySelector("p").outerHTML =
+              "<div role=alertdialog>Signing you out <button onclick=parent.restart()>Stay</button></div>"; }, ${HALF_HOUR - 60000})<\/script>`,
+          );
+        },
         intercept() {
           navigation.addEventListener("navigate", (e) => e.intercept({ handler: async () => signOut() }), { once: true });
           setTimeout(() => (location.href = "?signed-out"), HALF_HOUR);
