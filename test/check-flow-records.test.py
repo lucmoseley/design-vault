@@ -1828,7 +1828,9 @@ class Filmed(unittest.TestCase):
             got = self.filmed(
                 browser, screens(3) + strobing("top:0") + hanging_from_screen(2)
             )
-        self.assertIn("fail-open: only the pictures taken before a hung frame", err.getvalue())
+        self.assertIn(
+            "fail-open: only the pictures taken before a hung frame", err.getvalue()
+        )
         self.assertEqual(self.answered(got)["vault.flash-limit"], "fail")
         self.assertIn("screen 2 hung during its film", got["flash"].unmet)
         self.assertIn("screen 2 hung during its film", got["flicker"].unmet)
