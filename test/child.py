@@ -29,8 +29,8 @@ SITE = os.path.join(HERE, "child-site")
 DUMP_S, GRACE_S = 2, 10
 # guess, #431
 WATCH_S = 0.1
-# measured, #1051: over all 10 lander shards, mean suite step 228 s on 4 workers, 200 and 208 s on 8, 216 s on 12
-CHROMIUM_WORKERS = 8 if os.environ.get("GITHUB_ACTIONS") else 4
+# guess, #656
+CHROMIUM_WORKERS = 4
 # guess, #431
 SLACK_S = 1
 # guess, #431
