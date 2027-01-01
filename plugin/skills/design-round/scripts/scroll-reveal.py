@@ -477,12 +477,10 @@ def open_watched(browser, url, *, init_scripts=(), **options):
 
 
 @contextlib.contextmanager
-def open_revealed(
-    browser, url, *, wait=None, timeout=None, **options
-):  # ruling:R1068-1
-    with open_watched(browser, url, timeout=timeout, **options) as page:
+def open_revealed(browser, url, *, wait=None, **options):  # ruling:R1068-1
+    with open_watched(browser, url, **options) as page:
         if wait:
-            page.wait_for_selector(wait, timeout=timeout)
+            page.wait_for_selector(wait)
         yield page, through(page, conditions.settle_drawn(page))
 
 
