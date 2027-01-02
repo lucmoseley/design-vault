@@ -1361,7 +1361,7 @@ class ScrolledDownContrast(Browsed):  # #1084
 
 
 class ScrolledBodyContrast(Browsed):  # #1100
-    def faulted(self, name, *questions):
+    def read_and_scrolled_back(self, name, *questions):
         page, out, _, _ = judged_page(self.browser, name, [])
         scrolled = page.evaluate("() => document.body.scrollTop")
         page.close()
@@ -1378,7 +1378,7 @@ class ScrolledBodyContrast(Browsed):  # #1100
         self,
     ):
         self.assertEqual(
-            self.faulted(
+            self.read_and_scrolled_back(
                 "contrast-tier01-scrolled-body.html",
                 "vault.contrast",
                 "vault.control-edges",
@@ -1390,11 +1390,51 @@ class ScrolledBodyContrast(Browsed):  # #1100
         )
 
     def test_text_past_a_body_that_does_not_clip_it_is_faulted(self):
-        for name in ("contrast-viewport-body.html", "contrast-one-axis-body.html"):
+        for name in (
+            "contrast-viewport-body.html",
+            "contrast-one-axis-body.html",
+            "contrast-one-axis-side-body.html",
+            "contrast-scroll-state-body.html",
+        ):
             with self.subTest(name):
                 self.assertEqual(
-                    self.faulted(name, "vault.contrast"), [["p#past-body"]]
+                    self.read_and_scrolled_back(name, "vault.contrast"),
+                    [["p#past-body"]],
                 )
+
+    def test_text_below_the_fold_of_a_body_that_keeps_its_own_overflow_is_faulted(
+        self,
+    ):
+        for name in (
+            "contrast-contained-body.html",
+            "contrast-content-visibility-body.html",
+            "contrast-clipped-across-body.html",
+        ):
+            with self.subTest(name):
+                self.assertEqual(
+                    self.read_and_scrolled_back(name, "vault.contrast"),
+                    [["p#past-body"]],
+                )
+
+    def test_faint_text_in_screen_high_sections_of_a_scrolling_body_is_faulted(self):
+        for name in ("contrast-vh-body.html", "contrast-sideways-body.html"):
+            with self.subTest(name):
+                self.assertEqual(
+                    self.read_and_scrolled_back(name, "vault.contrast"), [["p#second"]]
+                )
+
+    def test_only_a_part_off_its_slide_is_out_of_view_in_a_carousel(self):
+        prelude = siblings.load(SCRIPTS, "access-page.py")
+        for name in ("keyboard-carousel-body.html", "keyboard-carousel-wrapped.html"):
+            with self.subTest(name):
+                page = self.browser.new_page()
+                page.goto(fixture_page(name))
+                page.evaluate(prelude.labelled_js(keys.MARK_JS), ["#car"])
+                unseen = page.evaluate(
+                    "() => [...window.__keys.carousels[0].unseen].map((e) => e.hash)"
+                )
+                page.close()
+                self.assertEqual(unseen, ["#b"])
 
 
 class Boxfuls(Browsed):  # #1090

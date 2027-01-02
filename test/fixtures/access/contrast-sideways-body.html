@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screen-wide sections in a body that scrolls sideways</title>
+<style>
+  html { overflow: hidden; }
+  body { margin: 0; height: 100vh; overflow: auto; display: flex; background: #ffffff; color: #222222; font: 16px sans-serif; }
+  section { flex: none; width: 100vw; height: 100vh; }
+  .faint { color: #dddddd; }
+</style>
+</head>
+<body>
+<section><p>Top words</p></section>
+<section><p class="faint" id="second">Faint on the second screen</p></section>
+</body>
+</html>
