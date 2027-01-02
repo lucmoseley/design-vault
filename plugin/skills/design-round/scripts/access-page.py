@@ -206,7 +206,11 @@ const restingStops = () => {
   return [...document.querySelectorAll(TARGET)]
     .filter((el) => el.tabIndex >= 0 && el.getClientRects().length && shown(el) && !disabled(el) && atRest(el));
 };
-const clipTo = (r, e) => meet(r, box(e.getBoundingClientRect()));
+const clipTo = (r, e) => {
+  const cs = css(e), q = box(e.getBoundingClientRect()), shape = cs.clipPath !== 'none' || cs.clip !== 'auto';
+  const across = shape || cs.overflowX !== 'visible', down = shape || cs.overflowY !== 'visible';
+  return meet(r, [across ? q[0] : -Infinity, down ? q[1] : -Infinity, across ? q[2] : Infinity, down ? q[3] : Infinity]);
+};
 const holderOf = (e) => {
   const { position } = css(e);
   if (position === 'fixed') return null;
@@ -215,22 +219,22 @@ const holderOf = (e) => {
   return p;
 };
 // #1100
-const toViewport = (e) => e === document.documentElement || (e === document.body
+const passesToViewport = (e) => e === document.documentElement || (e === document.body
   && css(document.documentElement).overflowX === 'visible' && css(document.documentElement).overflowY === 'visible');
+const boxesFrom = (first) => {
+  const out = [];
+  for (let e = first; e && !passesToViewport(e); e = holderOf(e)) out.push(e);
+  return out;
+};
 const visiblePart = (el, r, within = clipTo) => {
-  for (let e = el; e && !toViewport(e); e = holderOf(e))
+  for (const e of boxesFrom(el))
     if (clips(css(e))) r = within(r, e);
   return r;
 };
 const scrollsX = (e) => e.scrollWidth > e.clientWidth && /auto|scroll/.test(css(e).overflowX);
 const scrollsY = (e) => e.scrollHeight > e.clientHeight && /auto|scroll/.test(css(e).overflowY);
 const scrolls = (e) => scrollsX(e) || scrollsY(e);
-const scrollersOf = (el) => {
-  const out = [];
-  for (let e = el instanceof Element ? holderOf(el) : el.parentElement; e && !toViewport(e); e = holderOf(e))
-    if (scrolls(e)) out.push(e);
-  return out;
-};
+const scrollersOf = (el) => boxesFrom(el instanceof Element ? holderOf(el) : el.parentElement).filter(scrolls);
 // #1063
 const runsLeft = (cs) => (cs.direction === 'rtl') !== (/flex/.test(cs.display) && cs.flexDirection === 'row-reverse');
 const runsUp = (cs) => /flex/.test(cs.display) && cs.flexDirection === 'column-reverse';
