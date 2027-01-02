@@ -224,4 +224,5 @@
 {"id":"R1096-1","issue":1096,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1096#issuecomment-8291704836","governs":["plugin/skills/design-round/scripts/check-flow.py"],"supersedes":["R1031-3"]}
 {"id":"R1101-1","issue":1101,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1101#issuecomment-8291169282","governs":["plugin/skills/design-round/scripts/probe.py"]}
 {"id":"R1089-1","issue":1089,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1089#issuecomment-8291803681","governs":[]}
+{"id":"R1107-1","issue":1107,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1107#issuecomment-8293588401","governs":[]}
 {"id":"R1105-1","issue":1105,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1105#issuecomment-8293412214","governs":[]}

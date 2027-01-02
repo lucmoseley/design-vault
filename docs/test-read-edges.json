@@ -653,6 +653,22 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/check-state-controls.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/check-state-leaving.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/check-state-own-changes.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/check-state-part-changes.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/check-state.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -662,6 +678,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/check-text.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/check_state.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
