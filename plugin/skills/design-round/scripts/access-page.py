@@ -227,7 +227,6 @@ const inText = (el) => {
   const around = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
   for (let n = around.nextNode(); n; n = around.nextNode()) {
     const holder = n.parentElement.closest(TARGET);
-    // A tree item or a text box holds running text, a link in it included.
     const running = !holder || (holder !== el && holder.contains(el) && holder.matches('[role=treeitem], [role=textbox]'));
     if (/\S/.test(n.data) && running && blockOf(n.parentElement) === block) return true;
   }

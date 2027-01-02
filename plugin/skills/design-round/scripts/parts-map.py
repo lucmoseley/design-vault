@@ -345,7 +345,6 @@ TREE_JS_HERE
   const listened = (el) => el !== document.body && (el.__partsMapClick || frameworkClick(el) || EVENTS.some((k) => typeof el['on' + k] === 'function'));
   const delegated = new Set(delegatedPaths.map(atPath));
   const clicked = (el) => listened(el) || delegated.has(el);
-  // A tree item's whole row, clicked in its place, is the item's own target.
   const isItemRow = (el) => !isAction(el) && el.parentElement.matches('[role=treeitem]') && !clicked(el.parentElement) &&
     [...el.parentElement.children].every((c) => c === el || c.matches('[role=group]'));
   const marked = all.filter((el) => (isAction(el) || (clicked(el) && !isItemRow(el))) && !disabled(el) && shown(el)); // ruling:R925-1
