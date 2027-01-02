@@ -138,8 +138,6 @@ WALKED_JS = (
   const order = [...w.forward].filter((e) => e.ownerDocument === document);
   const out = { skip: { faults: [], unmeasured: [] }, visual: [], scroller: [], roving: [], carousel: [], colours: [] };
   const inside = (outer, e) => outer === e || outer.contains(e);
-  const W = document.documentElement.scrollWidth, H = document.documentElement.scrollHeight;
-  const onPage = (r) => !empty(box(r)) && r.right + scrollX > 0 && r.bottom + scrollY > 0 && r.left + scrollX < W && r.top + scrollY < H;
 
   const main = document.querySelector('main, [role=main]');
   const banner = (e) => !!e.closest('[role=dialog], [role=alertdialog], [aria-modal=true]') ||
@@ -164,7 +162,7 @@ WALKED_JS = (
   for (const p of document.body.querySelectorAll('*')) {
     const cs = css(p);
     if (!shown(p) || cs.display === 'contents') continue;
-    const kids = [...p.children].filter((c) => shown(c) && !['fixed', 'sticky'].includes(css(c).position) && onPage(c.getBoundingClientRect()));
+    const kids = [...p.children].filter((c) => shown(c) && !['fixed', 'sticky'].includes(css(c).position) && drawnOnPage(c));
     if (kids.length < 2) continue;
     const flex = /flex/.test(cs.display), grid = /grid/.test(cs.display);
     const placed = (c) => { const s = css(c); return [s.gridRowStart, s.gridColumnStart].some((v) => v !== 'auto' && !v.startsWith('span')); };

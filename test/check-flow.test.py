@@ -1037,7 +1037,8 @@ class PageQuiet(unittest.TestCase):
 
 SHARED = None
 RUN_S = 120  # guess, #181
-BOUND_S = 2  # guess, #1097
+BOUND_S = 0.2  # guess, #1115
+NO_UNWIND_S = 0.1  # guess, #1115
 
 
 def shared_launch(args=flow.stepped.ARGS):
@@ -1359,13 +1360,6 @@ class Pages(unittest.TestCase):
         self.assertIsNotNone(data, proc.stdout + proc.stderr)
         self.assertEqual([e["label"] for e in data["elements"]], ["div#waapi"])
 
-    def test_eased_moves_placed_at_their_real_starts_pass_135(self):
-        proc, data, _ = run("smooth.html")
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertEqual(data["pauses"], [])
-        self.assertEqual(data["jolts"], [])
-        self.assertGreaterEqual(data["length_ms"], 1000 - 3 * STEP)
-
     def test_a_wait_before_the_first_move_is_not_in_the_length_169(self):
         page = """<!doctype html><h1 id="title">Wait</h1><script>
 title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 400, easing: "ease-in-out", fill: "both" });
@@ -1658,28 +1652,26 @@ class GivenBrowser(unittest.TestCase):
             runner, "launched", side_effect=AssertionError("launched its own browser")
         )
 
-    def test_a_measure_on_a_given_browser_leaves_it_open_with_no_context_749(self):
-        for page, code in (("canvas.html", 6), ("smooth.html", 0)):
-            with self.own_launch_refused():
-                proc, _, _ = run(page)
-            self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
-            self.assertTrue(shared_launch().browser.is_connected(), page)
-            self.assertEqual(shared_launch().browser.contexts, [], page)
+    def measured_on_it(self, page, code):
+        with self.own_launch_refused():
+            proc, data, _ = run(page)
+        self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+        self.assertTrue(shared_launch().browser.is_connected())
+        self.assertEqual(shared_launch().browser.contexts, [])
+        return data
 
-    def test_a_records_run_on_a_given_browser_leaves_it_with_no_context_749(self):
-        shared_launch(())
-        launched = runner.launched
+    def test_a_refused_measure_on_a_given_browser_leaves_it_open_with_no_context_749(
+        self,
+    ):
+        self.measured_on_it("canvas.html", 6)
 
-        def only_the_film(args=(), date=None):
-            if tuple(args) != flow.stepped.ARGS:
-                raise AssertionError("launched its own browser")
-            return launched(args, date)
-
-        refused = unittest.mock.patch.object(runner, "launched", only_the_film)
-        with tempfile.TemporaryDirectory() as out, refused:
-            proc = in_process(["http://127.0.0.1:9/", "--out", out, "--records"])
-        self.assertEqual(proc.returncode, 5, proc.stdout + proc.stderr)
-        self.assertEqual(shared_launch(()).browser.contexts, [])
+    def test_eased_moves_placed_at_their_real_starts_pass_on_a_given_browser_135_749(
+        self,
+    ):
+        data = self.measured_on_it("smooth.html", 0)
+        self.assertEqual(data["pauses"], [])
+        self.assertEqual(data["jolts"], [])
+        self.assertGreaterEqual(data["length_ms"], 1000 - 3 * STEP)
 
     def test_a_measure_on_a_browser_not_launched_for_stepping_is_refused(self):
         at = types.SimpleNamespace()
@@ -1704,48 +1696,55 @@ class GivenBrowser(unittest.TestCase):
     def test_a_run_past_its_bound_is_failed_and_the_next_gets_a_fresh_browser_749(
         self,
     ):
-        def never(shared):
-            with (
-                runner.chromium(launch=shared) as browser,
-                browser.new_context() as context,
-            ):
-                context.new_page().evaluate("new Promise(() => {})")
+        def evaluate_forever(shared, page):
+            with runner.chromium(launch=shared):
+                page.evaluate("new Promise(() => {})")
 
-        def answered(shared):
-            try:
-                never(shared)
-            except runner.RefusedError:
-                return 5
+        def never(page):
+            return lambda shared: evaluate_forever(shared, page)
 
-        def between_calls(shared):
-            time.sleep(BOUND_S)
+        def answered(page):
+            def work(shared):
+                try:
+                    evaluate_forever(shared, page)
+                except runner.RefusedError:
+                    return 5
 
-        for work in (never, answered, between_calls):
+            return work
+
+        def between_calls(page):
+            def work(shared):
+                ends = time.monotonic() + RUN_S
+                while not shared.hung and time.monotonic() < ends:
+                    time.sleep(0.01)
+
+            return work
+
+        for way in (never, answered, between_calls):
             stuck = shared_launch()
-            with self.assertRaisesRegex(AssertionError, "ran past 1 s"):
-                bounded(work, seconds=1)
-            self.assertIsNot(shared_launch(), stuck, work.__name__)
-            self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
+            page = stuck.browser.new_context().new_page()
+            with self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"):
+                bounded(way(page), BOUND_S)
+            self.assertIsNot(shared_launch(), stuck, way.__name__)
+            self.assertTrue(shared_launch().browser.is_connected(), way.__name__)
 
-    def fails_inside_new_page(self, work):
+    def fails_inside_new_page(self, opened):
         paused = ("--renderer-startup-dialog",)
+        opener = opened(shared_launch(paused).browser)
+
+        def work(shared):
+            with runner.chromium(launch=shared):
+                opener.new_page()
+
         with self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"):
-            bounded(work, BOUND_S, paused, unwound_s=child.TEST_UNWOUND_S)
+            bounded(work, BOUND_S, paused, unwound_s=NO_UNWIND_S)
         self.assertTrue(shared_launch().browser.is_connected())
 
     def test_a_run_past_its_bound_inside_a_contexts_new_page_is_failed_1097(self):
-        def in_a_context(shared):
-            with runner.chromium(launch=shared) as browser:
-                browser.new_context().new_page()
-
-        self.fails_inside_new_page(in_a_context)
+        self.fails_inside_new_page(lambda browser: browser.new_context())
 
     def test_a_run_past_its_bound_inside_the_browsers_new_page_is_failed_1097(self):
-        def on_the_browser(shared):
-            with runner.chromium(launch=shared) as browser:
-                browser.new_page()
-
-        self.fails_inside_new_page(on_the_browser)
+        self.fails_inside_new_page(lambda browser: browser)
 
     def test_a_crash_a_run_prints_is_raised_for_the_rerun_to_see_749(self):
         def crashed(argv, launch):
@@ -1790,14 +1789,26 @@ class EarlierRun(unittest.TestCase):
             why="cannot measure",
         )
 
-    def test_a_records_run_on_a_refused_page_leaves_no_earlier_motion_json_669(self):
-        self.plant_then_fail(
-            "http://127.0.0.1:9/",
-            "--records",
-            outputs=["motion.json"],
-            code=5,
-            why="the browser could not load http://127.0.0.1:9/",
-        )
+    def test_a_records_run_on_a_given_browser_refused_its_page_leaves_no_context_or_earlier_motion_json_669_749(
+        self,
+    ):
+        shared_launch(())
+        launched = runner.launched
+
+        def only_the_film(args=(), date=None):
+            if tuple(args) != flow.stepped.ARGS:
+                raise AssertionError("launched its own browser")
+            return launched(args, date)
+
+        with unittest.mock.patch.object(runner, "launched", only_the_film):
+            self.plant_then_fail(
+                "http://127.0.0.1:9/",
+                "--records",
+                outputs=["motion.json"],
+                code=5,
+                why="the browser could not load http://127.0.0.1:9/",
+            )
+        self.assertEqual(shared_launch(()).browser.contexts, [])
 
 
 @contextlib.contextmanager

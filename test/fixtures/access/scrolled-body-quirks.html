@@ -1,0 +1,23 @@
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controls below the fold of a scrolling body, with no doctype</title>
+<style>
+  html, body { height: 100%; overflow-x: hidden; }
+  body { margin: 0; background: #ffffff; color: #222222; font: 16px sans-serif; }
+  .down { margin-top: 2000px; }
+  .back { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 16px; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; transform: translateY(100%); }
+  a { color: #222222; display: inline-block; padding: 8px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Booking</h1>
+<a href="#top">Top of the page</a>
+<div class="down" onclick="this.textContent = 'Booked'">Book a room</div>
+<div class="back"><a id="first" href="#first">First</a><a id="second" href="#second">Second</a></div>
+</main>
+<div class="sheet"><div onclick="this.hidden = true" style="width: 40px; height: 40px"></div></div>
+</body>
+</html>

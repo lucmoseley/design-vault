@@ -106,6 +106,7 @@ RUNS = (
     "veil-met",
     "target-holds",
     "shadow-focus",
+    "scrolled-body-quirks",
 )
 MENUS = pathlib.Path(HERE, "fixtures", "drivers", "overlay-redrawn.html").resolve()
 PAGES = {
@@ -1454,6 +1455,23 @@ class ScrolledBodyContrast(Browsed):  # #1100
                 self.assertEqual(unseen, ["#b"])
 
 
+class ScrolledBodyExtent(Browsed):  # #1113
+    def test_a_link_shown_on_focus_and_words_under_a_bar_are_read_below_a_scrolling_fold(
+        self,
+    ):
+        page, out, _, _ = judged_page(self.browser, "scrolled-body-resting.html", [])
+        scrolled = page.evaluate("() => document.body.scrollTop")
+        page.close()
+        contrast = out["vault.contrast"]
+        self.assertEqual(
+            [f["subject"].split(" > ")[-1] for f in contrast.faults], ["a#away"]
+        )
+        self.assertEqual(
+            [u.split(" ")[0].split(">")[-1] for u in contrast.unmeasured], ["p#stuck"]
+        )
+        self.assertEqual(scrolled, 0)
+
+
 class Boxfuls(Browsed):  # #1090
     @classmethod
     def setUpClass(cls):
@@ -2061,6 +2079,23 @@ class Questions(unittest.TestCase):
                 "p:nth-of-type(3) > a.clear",
                 "p.grey:nth-of-type(4) > a.nofocus:nth-of-type(2)",
             ],
+        )
+
+    def test_a_quirks_page_with_a_scrolling_body_is_judged_below_its_fold_1113(self):
+        found = self.only_fault("scrolled-body-quirks", "vault.keyboard")
+        self.assertEqual(
+            found,
+            [
+                (
+                    "main > div.down:nth-of-type(1)",
+                    "acts on a click, and the Tab key never reaches it",
+                )
+            ],
+        )
+        answers = DONE["scrolled-body-quirks"][3]["answers"]
+        self.assertEqual(
+            [f["subject"] for f in answers["vault.visual-order"]["faults"]],
+            ["a#second"],
         )
 
     def test_a_div_button_a_span_and_a_react_div_acting_on_a_click_and_a_link_out_of_the_tab_order_fail_164(
