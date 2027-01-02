@@ -26,7 +26,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/access-pointer.py` | library: check-access.py's --pointer question, read from pages it opens under each pointer in the browser it is handed (#317) |
 | `plugin/skills/design-round/scripts/access-schemes.py` | library: check-access.py's --schemes questions: the dark palette, the answer to more contrast, and what still shows under forced colours (#938) |
 | `plugin/skills/design-round/scripts/access-page.py` | library: the page-side prelude the access checks send before their own page code — the constants declared to the page and the helpers in CUE_JS, and the hold that stills every endless loop at each phase (#641, #772) |
-| `plugin/skills/design-round/scripts/access-boxes.py` | library: the boxes of generated `::before` and `::after` text, read from Chromium's DevTools for check-access.py's contrast question (#189) |
+| `plugin/skills/design-round/scripts/access-boxes.py` | library: the boxes of generated `::before` and `::after` content, read from Chromium's DevTools for check-access.py's contrast question and access-schemes.py's icons (#189) |
 | `plugin/skills/design-round/scripts/access-contrast.py` | library: check-access.py's contrast questions past text and field edges, with their table's parser (#316) |
 | `plugin/skills/design-round/scripts/text-checks.py` | library: check-text.py's checks, its table and word lists, and how each load's findings merge into one answer per record, split out so its tests call what the program calls (#314) |
 | `plugin/skills/design-round/scripts/fail_open.py` | library: the core's `fail_open` and `expected` reporters, held in the plugin, which ships without the core (#380) |

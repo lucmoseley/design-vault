@@ -29,6 +29,10 @@ input:checked.tick, input:checked + .tick { background: #1a4fb4; }
 .bare::after { content: ""; position: absolute; top: 4px; left: 300px; width: 16px; height: 16px; background: #000; }
 .bare.own { width: 340px; height: 40px; overflow: auto; }
 .bare.own::after { top: 12px; left: 1100px; }
+.moving { width: 100px; }
+.moving::after { left: 10px; animation: swipe 1s infinite linear; }
+@keyframes swipe { to { transform: translateX(68px); } }
+@media (forced-colors: active) { #swipe-kept::after { background: ButtonText; } }
 </style>
 <main>
 <div class="side"><div class="row"><svg id="side-icon" class="icon" style="margin-left:900px" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#000"/></svg></div></div>
@@ -41,6 +45,8 @@ input:checked.tick, input:checked + .tick { background: #1a4fb4; }
 <div class="down"><button id="down-long" class="stretched" aria-label="More"></button></div>
 <button id="away" class="bare" aria-label="More"></button>
 <button id="own-scroller" class="bare own" aria-label="More"></button>
+<button id="swipe" class="bare moving" aria-label="Swipe"></button>
+<button id="swipe-kept" class="bare moving" aria-label="Swipe"></button>
 <div class="tint">
 <div class="side"><svg id="chart" width="1200" height="160"><rect id="plot" width="1200" height="160" fill="#fff"/><rect x="40" y="40" width="40" height="120" fill="#767676"/><rect x="640" y="20" width="40" height="140" fill="#767676"/><rect x="1100" y="60" width="40" height="100" fill="#767676"/></svg></div>
 </div>

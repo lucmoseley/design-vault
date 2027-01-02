@@ -216,8 +216,10 @@ RECTS_JS = (
     if (kind === 'text' && !el.closest('svg')) return union(el.matches('input, textarea, select') ? [visiblePart(el, contentBox(el))] : words(el));
     const r = rectOf(el);
     if (!pseudo) return empty(r) && !el.closest('svg') ? null : r;
-    const own = window.__schemeMarks[k].box?.();
-    if (own && !empty(reachablePart(el, box(own)))) return empty(visiblePart(el, box(own))) ? null : box(own);
+    const { pseudoRect, refused } = window.__schemeMarks[k];
+    if (false) return null;
+    const own = pseudoRect && box(pseudoRect());
+    if (own && !empty(reachablePart(el, own))) return empty(visiblePart(el, own)) ? null : own;
     const ps = getComputedStyle(el, `::${pseudo}`), reach = Math.max(parseFloat(ps.width) || 0, parseFloat(ps.height) || 0);
     const b = box(el.getBoundingClientRect());
     return [b[0] - reach, b[1] - reach, b[2] + reach, b[3] + reach];
@@ -230,9 +232,12 @@ RECTS_JS = (
 BOXES_JS = r"""
 (found) => {
   for (const [k, quads] of found) {
-    const entry = window.__schemeMarks[k], [l, t, r, b] = quads[0], at = entry.el.getBoundingClientRect();
+    const entry = window.__schemeMarks[k];
+    entry.refused = !quads;
+    if (!quads?.length) continue;
+    const [l, t, r, b] = quads[0], at = entry.el.getBoundingClientRect();
     const dx = l - at.left, dy = t - at.top;
-    entry.box = () => {
+    entry.pseudoRect = () => {
       const now = entry.el.getBoundingClientRect();
       return new DOMRect(now.left + dx, now.top + dy, r - l, b - t);
     };
@@ -404,23 +409,36 @@ def _place_pseudos(page, marks, indexes):
     wanted = [k for k in indexes if marks[k]["pseudo"]]
     if not wanted:
         return
-    devtools = page.context.new_cdp_session(page)
-    found = pseudo_boxes.generated_boxes(
-        devtools.send,
+    found = pseudo_boxes.page_boxes(
+        page,
         [(f"window.__schemeMarks[{k}].el", marks[k]["pseudo"]) for k in wanted],
         border=True,
     )
-    devtools.detach()
-    page.evaluate(BOXES_JS, [[k, q] for k, q in zip(wanted, found, strict=True) if q])
+    page.evaluate(BOXES_JS, [list(pair) for pair in zip(wanted, found, strict=True)])
+
+
+@contextlib.contextmanager
+def _stilled(page):
+    release = page.evaluate_handle(
+        prelude.labelled_js("() => ({ release: stillMotion() })")
+    )
+    try:
+        yield
+    finally:
+        release.evaluate("(held) => held.release()")
+        release.dispose()
 
 
 def marks_seen(page, marks):
     held = page.evaluate(prelude.labelled_js(REGISTER_JS), marks)
-    _place_pseudos(page, marks, held)
+    with _stilled(page):
+        _place_pseudos(page, marks, held)
     read = {}
     for (view,) in contrasts.scrolled_views(page, "__schemeMarks", [held], read):
-        _place_pseudos(page, marks, view["judge"])
-        found = page.evaluate(prelude.labelled_js(RECTS_JS), [marks, view["judge"]])
+        with _stilled(page):
+            if page.evaluate("() => !!window.__contrastView?.was.size"):
+                _place_pseudos(page, marks, view["judge"])
+            found = page.evaluate(prelude.labelled_js(RECTS_JS), [marks, view["judge"]])
         placed = {k: at for k, at in zip(view["judge"], found, strict=True) if at}
         rects = {k: at["rect"] for k, at in placed.items()}
         for k, got in _view_seen(page, marks, rects).items():

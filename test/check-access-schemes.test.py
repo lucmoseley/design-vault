@@ -314,6 +314,7 @@ class Faults(unittest.TestCase):
             "side-long::after",
             "down-long::after",
             "away::after",
+            "swipe::after",
         )
         plants = (*icons, "side-tab", "side-tick")
         self.assertEqual(set(found), {*plants, "side-labelled"})
@@ -321,6 +322,8 @@ class Faults(unittest.TestCase):
             self.assertIn("with a dark contrast theme", found[plant])
         for plant in ("side-tab", "side-tick", "side-labelled"):
             self.assertIn("is a state drawn at", found[plant])
+
+    def test_a_pseudo_icon_its_own_scrolling_box_hides_is_said_to_be_unread(self):
         unread = [u["reason"] for u in DONE["scrolled"][2][FORCED]["unmeasured"]]
         self.assertEqual(len(unread), 1, unread)
         self.assertIn("button#own-scroller::after could not be read", unread[0])
@@ -843,6 +846,24 @@ class Overlap(unittest.TestCase):
         self.assertTrue(
             read.out[FORCED].unmeasured[0].startswith("svg#s2 could not be read")
         )
+
+    def test_a_pseudo_icon_whose_box_devtools_refuses_is_said_to_be_unread(self):
+        with (
+            sync_playwright() as p,
+            unittest.mock.patch.object(
+                schemes.pseudo_boxes, "page_boxes", return_value=[None]
+            ),
+        ):
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.set_content(
+                '<style>i::after { content: ""; display: block; width: 9px; height: 9px; background: #000 }</style><i></i>'
+            )
+            at = types.SimpleNamespace(parts={}, absent={"chart": None}, logotype=[])
+            reader = schemes.Schemes(browser, at, 390, read=None, scripts=())
+            _, normal = reader.marks(page)
+            browser.close()
+        self.assertEqual(normal, [None])
 
 
 if __name__ == "__main__":

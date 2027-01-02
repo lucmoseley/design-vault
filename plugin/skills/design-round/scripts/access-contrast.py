@@ -644,20 +644,13 @@ SETTINGS_JS = r"""
 
 SIGNATURE_JS = r"""
 () => {
-  const live = document.getAnimations().filter((a) => a.playState === 'running' || a.playState === 'paused');
-  const endless = (a) => a.effect && a.effect.getComputedTiming().iterations === Infinity;
-  for (const a of live) if (!endless(a)) a.finish();
-  const held = live.filter(endless).map((a) => [a, a.currentTime, a.playState]);
-  for (const [a] of held) a.cancel();
+  const release = stillMotion();
   const out = [document.documentElement, ...document.querySelectorAll('body, body *')].map((el) => {
     const s = css(el);
     return [s.color, s.backgroundColor, s.backgroundImage, s.borderTopColor, s.borderRightColor, s.borderBottomColor,
       s.borderLeftColor, s.outlineColor, s.fill, s.stroke, s.boxShadow].join(' ');
   }).join('|');
-  for (const [a, t, state] of held) {
-    a.currentTime = t;
-    if (state === 'running') a.play();
-  }
+  release();
   return out;
 }
 """
@@ -672,7 +665,7 @@ VIEW_JS = r"""
   const within = (from, to, edge, size) => from >= edge - slack
     && (to <= edge + size + slack || (to - from > size && from < edge + size));
   const entries = window[name];
-  const place = (k) => entries[k].box?.() ?? entries[k].el.getBoundingClientRect();
+  const place = (k) => entries[k].pseudoRect?.() ?? entries[k].el.getBoundingClientRect();
   const inView = (k) => {
     const el = entries[k].el, r = place(k);
     return !underBar(el, box(r)) && scrollersOf(el).every((s) => {

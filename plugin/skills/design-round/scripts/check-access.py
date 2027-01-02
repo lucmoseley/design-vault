@@ -1864,13 +1864,10 @@ def read_texts(page, logotype):
 
 
 def generated_boxes(page, pseudos):
-    devtools = page.context.new_cdp_session(page)
-    found = pseudo_boxes.generated_boxes(
-        devtools.send,
+    return pseudo_boxes.page_boxes(
+        page,
         [(f"window.__generated[{i}].el", pseudo) for i, pseudo in enumerate(pseudos)],
     )
-    devtools.detach()
-    return found
 
 
 def complete_view(page, got):

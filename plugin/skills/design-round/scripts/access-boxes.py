@@ -1,3 +1,11 @@
+def page_boxes(page, wanted, *, border=False):
+    devtools = page.context.new_cdp_session(page)
+    try:
+        return generated_boxes(devtools.send, wanted, border=border)
+    finally:
+        devtools.detach()
+
+
 def generated_boxes(send, wanted, *, border=False):
     # #189
     from playwright.sync_api import Error as PlaywrightError
