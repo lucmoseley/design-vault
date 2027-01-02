@@ -9,6 +9,7 @@ import siblings  # noqa: E402
 
 records = siblings.load(HERE, "motion-records.py")
 sheets = siblings.load(HERE, "sheets.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 
 STOP_SHARE = 0.8  # guess, #945
 STOPS_CAP = 20  # guess, #945
@@ -22,14 +23,18 @@ FULL_SLACK = 0.02  # guess, #945
 PLACE_SLACK = 0.01  # guess, #945
 PLACE_PX = 1  # guess, #945
 TIMER_CAP_MS = 5000  # guess, #945
+CLOCKED_DWELL_MS = 11000  # ruling:R1119-1
+STRIDE_MS = 40  # guess, #1119
 
 PROGRESS_JS = "const isProgress = (el) => !!el.closest('progress, [role=progressbar], [role=meter], [role=status], [aria-busy=true]');"
 
-LOG_INIT = r"""
-(() => {
+LOG_INIT = (
+    "(() => {"
+    + f"const SPAN = {page_reading.REWRITE_SPAN_MS};"
+    + r"""
   const REWRITTEN = ['transform', 'translate', 'scale', 'rotate', 'opacity', 'filter', 'clip-path',
     'left', 'top', 'right', 'bottom', 'width', 'height', 'margin-left', 'margin-top'];
-  const log = window.__motionLog = { ran: new Map(), rewritten: new Map(), scripted: [], rewroteAt: -Infinity, timers: new Map() };
+  const log = window.__motionLog = { ran: new Map(), rewritten: new Map(), longestRun: new Map(), scripted: [], rewroteAt: -Infinity, timers: new Map() };
   const { setTimeout: set, clearTimeout: clear } = window;
   window.setTimeout = (fn, ms, ...args) => {
     if (typeof fn !== 'function') return set(fn, ms, ...args);
@@ -41,6 +46,15 @@ LOG_INIT = r"""
   const count = (into, el, prop) => {
     if (!into.has(el)) into.set(el, new Map());
     into.get(el).set(prop, (into.get(el).get(prop) || 0) + 1);
+  };
+  const runs = new WeakMap();
+  const countRun = (el, prop) => {
+    if (!runs.has(el)) runs.set(el, new Map());
+    if (!log.longestRun.has(el)) log.longestRun.set(el, new Map());
+    const now = performance.now(), last = runs.get(el).get(prop), longest = log.longestRun.get(el);
+    const length = last && now - last.at <= SPAN ? last.length + 1 : 1;
+    runs.get(el).set(prop, { length, at: now });
+    longest.set(prop, Math.max(longest.get(prop) || 0, length));
   };
   const propsOf = (a) => [...new Set(a.effect.getKeyframes().flatMap((f) => Object.keys(f)))]
     .filter((k) => !/^(offset|easing|composite|computedOffset)$/.test(k))
@@ -84,6 +98,7 @@ LOG_INIT = r"""
         now[p] = el.style.getPropertyValue(p) + (p === 'transform' ? el.getAttribute('transform') || '' : '');
         if (now[p] === (before[p] || '')) continue;
         count(log.rewritten, el, p);
+        countRun(el, p);
         log.rewroteAt = performance.now();
       }
       values.set(el, now);
@@ -91,6 +106,7 @@ LOG_INIT = r"""
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style', 'transform'] });
 })();
 """
+)
 
 NO_MOTION_INIT = (
     "window.__noMotion = true; (() => {"
@@ -128,6 +144,7 @@ def sweep_together(pages, cap_ms, clock=time.monotonic):
         page.wait_for_timeout(max(0, (due - clock()) * 1000))
         if advance:
             advance(dwell_ms)
+            advance(CLOCKED_DWELL_MS - dwell_ms, STRIDE_MS)
         settle()
         reads.append(read(page))
     return reads
@@ -189,7 +206,7 @@ BASE_RULES_JS = (
     .filter((k) => [...k.cssRules].some((f) => [...f.style].some((p) => (MOVES.test(p) && !unset(f.style, p)) || (/filter$/.test(p) && /blur\(/.test(f.style.getPropertyValue(p))))))
     .map((k) => k.name));
 
-  const { scripted, rewritten, ran } = window.__motionLog;
+  const { scripted, rewritten, longestRun, ran } = window.__motionLog;
   const TRANSFORMS = /^(transform|translate|scale|rotate)$/;
   const STATE = /\.([\w-]*-)?(open|opened|active|show|shown|visible|in|expanded|collapsed|closed|hidden|on|selected|current|entered|scrolled|stuck)(?![\w-])|\[(open|hidden|aria-|data-)/;
   const wanted = (p, only) => MOVES.test(p) && (!only || p === only || p.startsWith(only + '-'));
@@ -251,7 +268,7 @@ BASE_RULES_JS = (
   const moved = scripted.filter((s) => s.props.some((p) => MOVES.test(p) && !fills([s.el], p))).map((s) => s.el);
   const steering = new Set(rules.filter((r) => !r.held).flatMap((r) => [...r.style].filter((p) => MOVES.test(p))
     .flatMap((p) => [...r.style.getPropertyValue(p).matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]))));
-  for (const [el, props] of rewritten) {
+  for (const [el, props] of longestRun) {
     const bar = (p) => fills([el], p) || (p === 'transform' && isProgress(el) && /^scale/.test(el.style.transform));
     if ([...props].some(([p, n]) => (MOVES.test(p) || steering.has(p)) && n >= frames && !bar(p))) moved.push(el);
   }

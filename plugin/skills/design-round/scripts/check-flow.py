@@ -103,10 +103,13 @@ must sit inside @media (update: fast), and no script animation may run once
 matchMedia says the screen updates slowly (vault.slow-update). Every style rule
 that moves something must sit where only prefers-reduced-motion: no-preference
 turns it on, and with reduce set no script may move anything on load or on
-scroll, where a script's timed move counts only if it repeats 5 times within the
-set page time of that load, 100 ms a scroll stop and a dwell of 1 to 5 s; a
-transition of `all`, or of a moving property listed beside colours,
-counts only where a rule for a state of the same element moves it or the page
+scroll, where a part a script rewrites counts only if 5 rewrites come each
+within 250 ms of the last, in a set page time of 100 ms a scroll stop and an 11 s
+dwell, whose first 1 to 5 s run frame by frame and the rest in 40 ms strides. So
+a slide that starts in that time and lasts 200 ms or more counts, however
+seldom, and a straight cut to the next frame does not; a transition of `all`, or
+of a moving property listed beside colours, counts
+only where a rule for a state of the same element moves it or the page
 moves it on load or scroll (vault.motion-base). In the flash check's films no
 part, however small, may flicker faster than its rate past its luminance or
 red limits (vault.flicker-contrast). Each repeating CSS or script animation
@@ -880,8 +883,8 @@ SCROLL_ASKED_INIT = r"""
 
 CLOCK_JS = r"""
 const clock = globalThis.__pwClock && globalThis.__pwClock.controller;
-if (!clock || typeof clock.runFor !== 'function') {
-  throw new Error("check-flow steps Playwright's in-page clock, globalThis.__pwClock.controller.runFor, which this Playwright lacks");
+if (!clock || typeof clock.runFor !== 'function' || typeof clock.fastForward !== 'function') {
+  throw new Error("check-flow steps Playwright's in-page clock, globalThis.__pwClock.controller's runFor and fastForward, which this Playwright lacks");
 }
 const real = globalThis.__pwClock.builtins;
 const runPastPageErrors = (ms) => clock.runFor(ms).catch(() => {});
@@ -948,7 +951,13 @@ CAROUSEL_BUILT_JS = (
 
 
 # #1111
-ADVANCE_JS = "async (ms) => {" + CLOCK_JS + " await runPastPageErrors(ms); }"
+ADVANCE_JS = (
+    "async ([ms, stride]) => {"
+    + CLOCK_JS
+    + " if (!stride) return runPastPageErrors(ms);"
+    + " for (let gone = 0; gone < ms; gone += stride)"
+    + " await clock.fastForward(stride).catch(() => {}); }"
+)
 
 HUNG_LOADING = "it hung loading on a stopped clock"
 
@@ -1335,7 +1344,10 @@ def motion_base_load(open_page, at, values, phone):
     instead = "the page's scripts are not judged under reduced motion"
     page = _open_clocked(opened, instead, extra={"reduced_motion": "reduce"})
     if page:
-        advance = functools.partial(page.evaluate, ADVANCE_JS)
+
+        def advance(ms, stride=0):
+            page.evaluate(ADVANCE_JS, [ms, stride])
+
     else:
         page, advance = opened(extra={"reduced_motion": "reduce"}), None
 
