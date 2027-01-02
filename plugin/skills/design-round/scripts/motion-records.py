@@ -143,7 +143,7 @@ def read_pictures(pictures, size, px, frame_ms):
         last = data
         if last not in read:
             png = Image.open(io.BytesIO(base64.b64decode(last))).convert("RGB")
-            read[last] = np.asarray(png.resize(cells, Image.BOX), dtype=np.float64)
+            read[last] = np.asarray(png.resize(cells, Image.BOX))
         rgb.append(read[last])
         times.append(n * frame_ms / 1000)
     return (np.stack(rgb) / 255 if rgb else np.zeros((0,))), times
@@ -437,10 +437,10 @@ def slow_update_faults(got):
     return out
 
 
-def chromaticity(rgb):
+def chromaticity(rgb, linear):
     import numpy as np
 
-    xyz = colour_space.lin(rgb) @ np.array(colour_space.SRGB_TO_XYZ).T
+    xyz = linear @ np.array(colour_space.SRGB_TO_XYZ).T
     d = xyz[..., 0] + 15 * xyz[..., 1] + 3 * xyz[..., 2]
     d = np.where(d == 0, 1, d)
     uv = np.stack([4 * xyz[..., 0] / d, 9 * xyz[..., 1] / d], axis=-1)
@@ -493,8 +493,9 @@ def box_sum(mask, h, w):
 
 
 def transitions(rgb, v):
-    lum = colour_space.linear_luminance(colour_space.lin(rgb))
-    uv, share = chromaticity(rgb)
+    linear = colour_space.lin(rgb)
+    lum = colour_space.linear_luminance(linear)
+    uv, share = chromaticity(rgb, linear)
     return {
         "general": luminance_transitions(lum, v),
         "red": red_transitions(uv, share, v),

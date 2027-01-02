@@ -989,6 +989,15 @@ class UnhintedText(unittest.TestCase):
                     self.assertNotEqual(self.fraction(context.new_page()), 0)
 
 
+def run_script(source, *argv):
+    return subprocess.run(
+        [sys.executable, "-c", source, SCRIPTS, *argv],
+        capture_output=True,
+        text=True,
+        timeout=CASE_LIMIT_S,
+    )
+
+
 END_HUNG = """
 import sys, threading
 sys.path.insert(0, sys.argv[1])
@@ -1004,12 +1013,7 @@ runner.end_hung("CDPSession.send at x.py:1 waited", unwound, 0)
 
 class EndHung(unittest.TestCase):
     def ends(self, unwound=""):
-        return subprocess.run(
-            [sys.executable, "-c", END_HUNG, SCRIPTS, unwound],
-            capture_output=True,
-            text=True,
-            timeout=CASE_LIMIT_S,
-        )
+        return run_script(END_HUNG, unwound)
 
     def test_a_call_still_waiting_once_the_browsers_are_killed_exits_7_naming_it_729(
         self,
@@ -1022,6 +1026,40 @@ class EndHung(unittest.TestCase):
     def test_a_call_that_unwound_is_left_to_its_own_exit_729(self):
         got = self.ends("unwound")
         self.assertEqual((got.returncode, got.stderr), (0, ""))
+
+
+UNOPENED_PAGE = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import siblings
+runner = siblings.load(sys.argv[1], "runner.py")
+runner.UNOPENED_S, runner.UNWOUND_S = float(sys.argv[3]), float(sys.argv[4])
+
+def work():
+    with runner.chromium([sys.argv[5]]) as browser:
+        opener = browser.new_context() if sys.argv[2] == "BrowserContext" else browser
+        opener.new_page()
+
+code = runner.run_browser(work, runner.LOAD_TIMEOUT_MS)[1]
+print("unwound")
+sys.exit(code)
+"""
+
+
+class UnopenedPage(unittest.TestCase):
+    def test_a_page_that_never_opens_exits_7_naming_the_call_1097(self):
+        for owner in ("Browser", "BrowserContext"):
+            with self.subTest(owner):
+                got = run_script(
+                    UNOPENED_PAGE,
+                    owner,
+                    str(TEST_WINDOW_S),
+                    str(TEST_UNWOUND_S),
+                    *PAUSED_AT_START,
+                )
+                self.assertEqual(got.returncode, 7, got.stderr)
+                self.assertEqual(got.stdout, "unwound\n", got.stderr)
+                self.assertIn(f"{owner}.new_page at <string>:", got.stderr)
 
 
 class WordBreaks(unittest.TestCase):

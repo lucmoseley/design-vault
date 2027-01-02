@@ -71,7 +71,11 @@ class Stepped:
 
     def picture(self):
         self.frames += 1
-        drawn = self.cdp._sync(self._frame(SKEW_US, {"screenshot": {"format": "png"}}))
+        drawn = self.cdp._sync(
+            self._frame(
+                SKEW_US, {"screenshot": {"format": "png", "optimizeForSpeed": True}}
+            )
+        )
         return drawn.get("screenshotData")
 
     # The order of Chromium's own test helper, headless/test/data/protocol/helpers/virtual-time-controller.js:

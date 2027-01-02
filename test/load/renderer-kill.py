@@ -42,7 +42,7 @@ SIGNALS = (signal.SIGKILL, signal.SIGTERM)
 RUNS, ROUNDS = 54, 4  # guess, #984
 POLL_S = 0.001  # guess, #472
 HUNG_S = 2 * runner.UNANSWERED_S  # guess, #984
-WAITED = f"waited {runner.UNANSWERED_S} s"
+WAITED = tuple(f"waited {s} s" for s in (runner.UNANSWERED_S, runner.UNOPENED_S))
 DRAWN_JS = "document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(1)))))"
 
 
@@ -92,7 +92,7 @@ def main(runs=RUNS, busy=None):
             print(f"{sig.name} at {delay_ms} ms")
             return "hung"
         print(f"{sig.name} at {delay_ms} ms: {done.stderr}")
-        if WAITED in done.stderr:
+        if any(waited in done.stderr for waited in WAITED):
             return "waited"
         return "survived" if done.returncode == 0 else str(done.returncode)
 

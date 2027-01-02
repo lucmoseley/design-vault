@@ -41,6 +41,8 @@ UNTIMED_CALLS = frozenset(
     }
 )
 UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
+OPENING_CALLS = frozenset({"Browser.new_page", "BrowserContext.new_page"})
+UNOPENED_S = 30  # guess, #1097 ruling:R1097-1
 CRASH_PROBE_MS = 1  # guess, #984
 WATCH_POLL_S = 0.25  # guess, #432
 KILLED_GONE_S = 10  # guess, #464
@@ -137,10 +139,25 @@ def kill_browsers():
         time.sleep(WATCH_POLL_S)
 
 
-def end_hung(why, unwound, wait_s):
-    # #729
+def kill_drivers():
+    for p in proc_tree.descendants(os.getpid()):
+        if "run-driver" in proc_tree.process_args(p):
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(p, signal.SIGKILL)
+
+
+def unstick(unwound, wait_s):
     kill_browsers()
     if unwound.wait(wait_s):
+        return True
+    # #1097
+    kill_drivers()
+    return unwound.wait(wait_s)
+
+
+def end_hung(why, unwound, wait_s):
+    # #729
+    if unstick(unwound, wait_s):
         return
     sys.stdout.flush()
     print(why, file=sys.stderr, flush=True)
@@ -186,15 +203,16 @@ class CallWatch:
         held = began = None
         while not self._stop.wait(WATCH_POLL_S):
             call = waiting_call(self.main, self.package_dir)
-            if call is None or call.name not in UNTIMED_CALLS:
+            if call is None or call.name not in UNTIMED_CALLS | OPENING_CALLS:
                 held = None
                 continue
+            wait_s = UNOPENED_S if call.name in OPENING_CALLS else UNANSWERED_S
             now = time.monotonic()
             if call.frame is not held:
                 held, began = call.frame, now
-            if now - began >= UNANSWERED_S:
+            if now - began >= wait_s:
                 self.fired = (
-                    f"{call.name} at {call.where} waited {UNANSWERED_S} s for a renderer "
+                    f"{call.name} at {call.where} waited {wait_s} s for a renderer "
                     "that never answered, and Playwright gives it no timeout, so it would "
                     "never have returned (#459, #464); run it again"
                 )
