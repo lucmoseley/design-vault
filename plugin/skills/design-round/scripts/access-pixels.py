@@ -37,6 +37,7 @@ ROUNDING = 1  # guess, #1048 ruling:R1048-2
 OWN_COLOUR = 8
 # guess, #163
 EDGE_LINES = range(-2, 3)
+SIDES = ("top", "right", "bottom", "left")
 EDGE_REACH = -min(EDGE_LINES)
 # guess, #197
 EDGE_DRAWN_RATIO = 1.02
@@ -431,16 +432,18 @@ def side_lines(rect, side, offset):
 Reading = collections.namedtuple("Reading", "ratio behind")
 
 
-def edge_contrast(shot, behind, rect):
+def edge_contrast(shot, behind, rect, sides=SIDES, *, fill=True):
     left, top, right, bottom = rect
-    regions = [
-        side_lines(rect, side, d)
-        for side in ("top", "right", "bottom", "left")
-        for d in EDGE_LINES
-    ]
-    regions.append(
-        [left + FILL_INSET, top + FILL_INSET, right - FILL_INSET, bottom - FILL_INSET]
-    )
+    regions = [side_lines(rect, side, d) for side in sides for d in EDGE_LINES]
+    if fill:
+        regions.append(
+            [
+                left + FILL_INSET,
+                top + FILL_INSET,
+                right - FILL_INSET,
+                bottom - FILL_INSET,
+            ]
+        )
     best = None
     for region in regions:
         drawn, under = pixels(shot, region), pixels(behind, region)
@@ -485,12 +488,22 @@ Edge = collections.namedtuple("Edge", "box ratio behind")
 
 def control_edge(shot, behind, boxes):
     for i, b in enumerate(boxes):
-        best = edge_contrast(shot, behind[i], b["rect"])
+        best = edge_contrast(shot, behind[i], b["rect"], b.get("sides", SIDES))
         if best is None and i == 0:
             return None
         if best is not None and best.ratio >= EDGE_DRAWN_RATIO:
             return Edge(b, best.ratio, best.behind)
     return Edge(None, None, None)
+
+
+def drawn_sides(shot, behind, boxes):
+    out = set()
+    for i, b in enumerate(boxes):
+        for side in b["sides"]:
+            best = edge_contrast(shot, behind[i], b["rect"], (side,), fill=False)
+            if best is not None and best.ratio >= EDGE_DRAWN_RATIO:
+                out.add(side)
+    return out
 
 
 def focus_changed(on, off, region, still):
