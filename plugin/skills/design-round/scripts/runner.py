@@ -42,7 +42,7 @@ UNTIMED_CALLS = frozenset(
 )
 UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
 OPENING_CALLS = frozenset({"Browser.new_page", "BrowserContext.new_page"})
-UNOPENED_S = 30  # guess, #1097
+UNOPENED_S = 30  # guess, #1097 ruling:R1097-1
 CRASH_PROBE_MS = 1  # guess, #984
 WATCH_POLL_S = 0.25  # guess, #432
 KILLED_GONE_S = 10  # guess, #464
