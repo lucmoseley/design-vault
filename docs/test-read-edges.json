@@ -913,6 +913,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-tier01-scrolled-body.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast-tier01-scrolled-controls.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -942,6 +946,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/contrast-tier01-unread.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/contrast-viewport-body.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
