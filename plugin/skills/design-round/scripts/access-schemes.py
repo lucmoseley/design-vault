@@ -14,6 +14,7 @@ page_reading = siblings.load(HERE, "page-reading.py")
 answering = siblings.load(HERE, "access-answers.py")
 conditions = siblings.load(HERE, "conditions.py")
 contrasts = siblings.load(HERE, "access-contrast.py")
+offview = siblings.load(HERE, "access-offview.py")
 maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
 sheets = siblings.load(HERE, "sheets.py")
@@ -193,7 +194,7 @@ REGISTER_JS = (
 RECTS_JS = (
     contrasts.PAINT_JS
     + PATH_JS
-    + contrasts.SHIFT_JS
+    + offview.SHIFT_JS
     + r"""
 ([marks, indexes]) => {
   const placed = (k, rect) => {
@@ -434,12 +435,13 @@ def marks_seen(page, marks):
     with _stilled(page):
         _place_pseudos(page, marks, held)
     read = {}
-    for (view,) in contrasts.scrolled_views(page, "__schemeMarks", [held], read):
+    for boxful in offview.boxfuls(page, "__schemeMarks", [held], read):
+        (judge,) = boxful.judge
         with _stilled(page):
-            if page.evaluate("() => !!window.__contrastView?.was.size"):
-                _place_pseudos(page, marks, view["judge"])
-            found = page.evaluate(prelude.labelled_js(RECTS_JS), [marks, view["judge"]])
-        placed = {k: at for k, at in zip(view["judge"], found, strict=True) if at}
+            if boxful.moved:
+                _place_pseudos(page, marks, judge)
+            found = page.evaluate(prelude.labelled_js(RECTS_JS), [marks, judge])
+        placed = {k: at for k, at in zip(judge, found, strict=True) if at}
         rects = {k: at["rect"] for k, at in placed.items()}
         for k, got in _view_seen(page, marks, rects).items():
             if got.box is not None:

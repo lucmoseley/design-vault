@@ -239,3 +239,4 @@
 {"id":"R1119-1","issue":1119,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1119#issuecomment-8301485062","governs":[]}
 {"id":"R1126-1","issue":1126,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1126#issuecomment-8304241882","governs":[]}
 {"id":"R1127-1","issue":1127,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1127#issuecomment-8304768411","governs":["plugin/skills/design-round/scripts/stepped.py"]}
+{"id":"R1129-1","issue":1129,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1129#issuecomment-8305282481","governs":[]}
