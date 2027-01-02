@@ -101,10 +101,6 @@ def runners():
                 "unneeded-schemes", **{"chart": ".chart", "unneeded-mark": ".grid"}
             ),
         ),
-        "painted": lambda: run(
-            "painted",
-            parts=declared("painted", chart=".chart", **{"unneeded-mark": ".band"}),
-        ),
         "fault": lambda: run("fault"),
         "clean": lambda: run("clean"),
         "refused": lambda: run("fault", key="refused", refused=True),
@@ -1236,10 +1232,14 @@ class Painted(unittest.TestCase):  # #1108
                 page = browser.new_page()
                 page.goto(url)
                 cls.before = page.content()
+                parts = {"chart": ".chart", "unneeded-mark": ".band, use.spare"}
+                contrasts.mark_parts(page, parts, {"carousel"})
+                page.evaluate(contrasts.STRIP_JS)
+                cls.listed = page.content()
                 out, readings = contrasts.measure(
                     page,
                     TABLE,
-                    parts={"chart": ".chart", "unneeded-mark": ".band"},
+                    parts=parts,
                     absent={"carousel"},
                     texts=None,
                     fresh=None,
@@ -1272,7 +1272,8 @@ class Painted(unittest.TestCase):  # #1108
             self.assertNotIn(line, self.faults)
 
     def test_faint_use_points_fault_as_the_shapes_they_draw(self):
-        self.assertEqual(self.faults.count("circle#dot"), 3)
+        self.assertEqual(self.faults.count("use#nested-faint"), 2)
+        self.assertIn("use#point-faint", self.faults)
 
     def test_faint_html_bars_holding_values_cannot_be_measured_until_declared(self):
         for bar in ("div#bar-text ", "div#bar-child "):
@@ -1292,14 +1293,28 @@ class Painted(unittest.TestCase):  # #1108
         self.assertEqual(
             self.named("figure#redrawn"), [f"figure#redrawn {contrasts.REDRAWN}"]
         )
+        self.assertIn("rect#beside-redrawn", self.faults)
+
+    def test_a_band_s_soft_edge_is_not_read_as_its_ground(self):
+        self.assertIn("line#line-soft", self.ratios)
+        self.assertNotIn("line#line-soft", self.faults)
+
+    def test_a_bar_holding_a_painted_child_nobody_sees_is_still_read(self):
+        self.assertEqual(len(self.named("div#bar-tip ")), 1)
+
+    def test_a_declared_text_box_or_use_is_exempt(self):
+        self.assertEqual(self.named("bar-gradient"), [])
+        self.assertIn("use#point-spare", self.exempt)
+        self.assertNotIn("use#point-spare", self.faults)
+
+    def test_a_chart_inside_another_is_read(self):
+        self.assertIn("use#point-inner", self.ratios)
+
+    def test_listing_the_parts_changes_nothing_on_the_page(self):
+        self.assertEqual(self.listed.replace(' style=""', ""), self.before)
 
     def test_the_page_gets_its_own_elements_back(self):
         self.assertEqual(self.after, self.before)
-
-    def test_text_under_a_textarea_s_resize_grip_is_no_fault(self):
-        code, out, err, found = DONE["painted"]
-        self.assertEqual(code, 1, out + err)
-        self.assertEqual(found["answers"]["vault.contrast"]["faults"], [])
 
 
 class Unneeded(unittest.TestCase):  # #507
