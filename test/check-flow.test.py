@@ -10,7 +10,6 @@ import math
 import os
 import pathlib
 import random
-import signal
 import socket
 import subprocess
 import sys
@@ -40,7 +39,6 @@ CURVES = os.path.join(
 FIXTURES = os.path.join(HERE, "fixtures", "flow")
 SCRIPTS = os.path.dirname(SCRIPT)
 sys.path.insert(0, SCRIPTS)
-import proc_tree  # noqa: E402
 import siblings  # noqa: E402
 
 flow = siblings.load(SCRIPTS, "check-flow.py")
@@ -1039,6 +1037,7 @@ class PageQuiet(unittest.TestCase):
 
 SHARED = None
 RUN_S = 120  # guess, #181
+BOUND_S = 2  # guess, #1097
 
 
 def shared_launch(args=flow.stepped.ARGS):
@@ -1059,21 +1058,12 @@ child.CLOSED_BY_MAIN.callback(lambda: SHARED and SHARED[0].close())
 
 def bounded(work, seconds=RUN_S, args=flow.stepped.ARGS):
     shared = shared_launch(args)
-    fired = threading.Event()
+    fired, unwound = threading.Event(), threading.Event()
 
     def stall():
         fired.set()
         shared.hung = True
-        drivers = [
-            pid
-            for pid in proc_tree.descendants(os.getpid())
-            if "run-driver" in proc_tree.process_args(pid)
-        ]
-        runner.kill_browsers()
-        # #1097
-        for pid in drivers:
-            with contextlib.suppress(ProcessLookupError):
-                os.kill(pid, signal.SIGKILL)
+        runner.unstick(unwound, runner.UNWOUND_S)
 
     timer = threading.Timer(seconds, stall)
     timer.start()
@@ -1086,6 +1076,7 @@ def bounded(work, seconds=RUN_S, args=flow.stepped.ARGS):
             ) from exc
         raise
     finally:
+        unwound.set()
         timer.cancel()
         timer.join()
     if fired.is_set():
@@ -1727,7 +1718,7 @@ class GivenBrowser(unittest.TestCase):
                 return 5
 
         def between_calls(shared):
-            time.sleep(2)
+            time.sleep(BOUND_S)
 
         for work in (never, answered, between_calls):
             stuck = shared_launch()
@@ -1747,8 +1738,8 @@ class GivenBrowser(unittest.TestCase):
 
         paused = ("--renderer-startup-dialog",)
         for work in (in_a_context, on_the_browser):
-            with self.assertRaisesRegex(AssertionError, "ran past 2 s"):
-                bounded(work, seconds=2, args=paused)
+            with self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"):
+                bounded(work, seconds=BOUND_S, args=paused)
             self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
 
     def test_a_crash_a_run_prints_is_raised_for_the_rerun_to_see_749(self):
