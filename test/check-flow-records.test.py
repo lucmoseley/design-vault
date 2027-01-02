@@ -1990,10 +1990,7 @@ class Filmed(unittest.TestCase):
     def test_a_page_that_hangs_while_loading_frame_by_frame_is_not_judged_1096_paired_with_a_page_with_no_flashing_passes(
         self,
     ):
-        waiting = (
-            "<script>const from = performance.now();"
-            " while (performance.now() - from < 100) {}</script>"
-        )
+        waiting = f"<script>{SPIN}</script>"
         sooner = unittest.mock.patch.multiple(
             flow.stepped, FETCH_WAIT_S=HUNG_FETCH_S, PROBE_S=HUNG_PROBE_S
         )
