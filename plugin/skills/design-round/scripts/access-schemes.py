@@ -1033,8 +1033,8 @@ class Schemes:
         )
         normal = marks_seen(page, found["marks"])
         forced.unmeasured.extend(
-            f"{m['subject']} could not be read: over {MAX_GROUPS} marks overlap it, it could not be scrolled into view, or "
-            "the page changed size between shots"
+            f"{m['subject']} could not be read: over {MAX_GROUPS} marks overlap it, it could not be scrolled into view, "
+            "the browser does not give its box, or the page changed size between shots"
             for m, s in zip(found["marks"], normal, strict=True)
             if s is None and m["kind"] != "text"
         )
