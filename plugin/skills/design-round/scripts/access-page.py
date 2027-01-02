@@ -52,9 +52,19 @@ REACT_PROPS = (
 )
 DATE_PARTS = 6  # measured 6 Tab stops in a datetime-local, #501
 
+ROOTS_JS = r"""
+const openRoots = () => {
+  const roots = [document];
+  for (let i = 0; i < roots.length; i++)
+    for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+  return roots;
+};
+"""
+
 CUE_JS = (
     details.HOLDS_JS
     + page_reading.LUM_JS
+    + ROOTS_JS
     + r"""
 const inScope = (node) => !window.__scope || window.__scope.some((d) => holds(d, node));
 const css = (el) => getComputedStyle(el);
@@ -108,8 +118,6 @@ const NAMED_TARGET = 'a[href], button, input:not([type=hidden]), select, textare
   '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
   '[role=option]';
 const TARGET = NAMED_TARGET + ', [tabindex]:not([tabindex="-1"])';
-const handlesClick = (el) => ACT_EVENTS.some((k) => el['on' + k]) || window.__acts.has(el) ||
-  Object.keys(el).some((x) => x.startsWith('__reactProps$') && REACT_PROPS.some((p) => el[x] && el[x][p]));
 // checkVisibility() is false for an element with no box, display: contents included, though that one draws what it holds:
 // https://drafts.csswg.org/cssom-view-1/#dom-element-checkvisibility
 const shown = (node) => {
@@ -166,7 +174,7 @@ const finished = (animations) => {
   }
 };
 const settled = async () => {
-  finished(document.getAnimations());
+  finished(openRoots().flatMap((r) => r.getAnimations()));
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
 const blockOf = (el) => {
@@ -392,12 +400,11 @@ def labelled_js(body):
 
 
 PHASES = (0, 0.25, 0.5, 0.75)  # guess, #685
-LOOPS_JS = r"""
-() => {
-  const roots = [document];
-  for (let i = 0; i < roots.length; i++)
-    for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
-  window.__phased = [...new Set(roots.flatMap((r) => r.getAnimations()))]
+LOOPS_JS = (
+    "() => {"
+    + ROOTS_JS
+    + r"""
+  window.__phased = [...new Set(openRoots().flatMap((r) => r.getAnimations()))]
     .filter((a) => a.effect && a.playState === 'running' && a.effect.getComputedTiming().endTime === Infinity)
     .map((a) => [a, a.playbackRate, a.currentTime, a.effect.getTiming().easing]);
   const COLOUR = /colou?r|background|fill|stroke|opacity|filter|shadow|^--/i;
@@ -408,6 +415,7 @@ LOOPS_JS = r"""
   return { count: window.__phased.length, offsets };
 }
 """
+)
 # animations="disabled" skips a playbackRate 0 animation:
 # https://github.com/microsoft/playwright/blob/v1.66.1/packages/playwright-core/src/server/screenshotter.ts
 PHASE_JS = r"""

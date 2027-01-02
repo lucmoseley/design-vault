@@ -2899,6 +2899,7 @@ class Questions(unittest.TestCase):
         self.assertEqual(self.hidden("veil"), [("main > p", "div.veil")])
 
     def test_a_focus_look_that_changes_late_is_read_once_it_has_settled_1116(self):
+        self.assertEqual(DONE["ring-settle"][0], 1, DONE["ring-settle"][1])
         border = "shows focus by its border alone"
         shadow = "shows focus by its box-shadow alone"
         self.assertEqual(
@@ -2906,13 +2907,19 @@ class Questions(unittest.TestCase):
                 s: d.split(",")[0]
                 for s, d in self.faults("ring-settle", "vault.ring-outline").items()
             },
-            {"input#eased": border, "input#typed": border, "button#pressed": shadow},
+            {
+                "input#eased": border,
+                "input#typed": border,
+                "button#pressed": shadow,
+                "input#shaded": border,
+            },
         )
         self.assertEqual(
             list(self.faults("ring-settle", "vault.focus-visible")), ["button#pressed"]
         )
 
     def test_overlapping_text_under_a_box_that_paints_cannot_be_measured_1116(self):
+        self.assertEqual(DONE["veil-met"][0], 6, DONE["veil-met"][1])
         met = ", and its box meets another text's"
         reasons = [
             u["reason"]
@@ -2934,6 +2941,8 @@ class Questions(unittest.TestCase):
                     "p.second.under-after:nth-of-type(2)",
                     "section.after:nth-of-type(2)::after",
                 ),
+                ("p.self:nth-of-type(1)", "p.self:nth-of-type(1)::after"),
+                ("p.inner:nth-of-type(1)", "span"),
             ],
         )
         self.assertTrue(all(r.endswith(met) for r in reasons), reasons)
@@ -2942,12 +2951,14 @@ class Questions(unittest.TestCase):
     def test_a_box_that_only_takes_focus_is_no_neighbour_of_the_link_it_holds_1116(
         self,
     ):
+        self.assertEqual(DONE["target-holds"][0], 1, DONE["target-holds"][1])
         self.assertEqual(
             list(self.faults("target-holds", "vault.target-size")),
             [f"a#in-{n}" for n in ("onclick", "role", "listener", "react")],
         )
 
     def test_a_link_in_a_shadow_root_is_covered_only_by_what_lies_over_it_1116(self):
+        self.assertEqual(DONE["shadow-focus"][0], 1, DONE["shadow-focus"][1])
         faults = self.faults("shadow-focus", "vault.focus")
         self.assertEqual(list(faults), ["a#a-under-bar", "a#a-covered"])
         self.assertIn("div#bar", faults["a#a-under-bar"])

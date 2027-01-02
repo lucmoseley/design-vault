@@ -403,8 +403,14 @@ WATCH_MS = 1000  # guess, #164
 PAUSE_WINDOW = (prelude.LONG_MS, prelude.LONG_MS + keys.ROTATE_MS)  # #628
 WALK_SLACK = 20  # guess, #501
 
+CLICKS_JS = r"""
+const handlesClick = (el) => ACT_EVENTS.some((k) => el['on' + k]) || window.__acts.has(el) ||
+  Object.keys(el).some((x) => x.startsWith('__reactProps$') && REACT_PROPS.some((p) => el[x] && el[x][p]));
+"""
+
 MEASURE_JS = (
-    page_reading.LABEL_JS
+    CLICKS_JS
+    + page_reading.LABEL_JS
     + r"""
 (LOGOTYPES) => {
   const bad = badSelectors(LOGOTYPES);
@@ -732,17 +738,18 @@ LIES_OVER_JS = (
   const generated = (el, p) => window.__generated.some((g) => g.el === el && g.pseudo === p);
   const at = [scrollX, scrollY];
   const go = (left, top) => scrollTo({ left, top, behavior: 'instant' });
+  window.__over = [];
   const found = window.__texts.map(({ el, rects }, i) => {
-    if (modal && !modal.contains(el)) return [null, null];
+    if (modal && !modal.contains(el)) return [null, null, []];
     let first = null, painting = null, over = null;
-    const lift = (mark, name, draws, opacity = 1) => {
-      const [hit] = mark;
-      hit.setAttribute(mark[1], '');
+    const pseudos = [];
+    const lift = (mark, name, draws) => {
+      mark[0].setAttribute(mark[1], '');
       first = first || name;
-      if (!draws) return;
-      painting = painting || name;
-      if (!el.contains(hit) && opacity > 0 && hit.checkVisibility({ opacityProperty: true })) over = over || name;
+      if (draws) painting = painting || name;
     };
+    const seen = (hit) => hit.checkVisibility({ opacityProperty: true });
+    const holds = (e, x, y) => [...e.getClientRects()].some((c) => c.left <= x && x <= c.right && c.top <= y && y <= c.bottom);
     for (const rect of rects) {
       const now = () => [rect[0] + at[0] - scrollX, rect[1] + at[1] - scrollY, rect[2] + at[0] - scrollX, rect[3] + at[1] - scrollY];
       go(...at);
@@ -758,15 +765,21 @@ LIES_OVER_JS = (
           const bar = barOf(hit, el);
           if (bar && cleared[i] && window.__bars.includes(bar)) continue;
           const name = (p) => (bar ? label(bar) : label(hit, p));
-          if (!hit.contains(el) && (paints(hit) || !window.__texts.some((t) => hit.contains(t.el)))) lift([hit, 'data-vault-over'], name(), paints(hit));
+          if (!hit.contains(el) && (paints(hit) || !window.__texts.some((t) => hit.contains(t.el)))) {
+            lift([hit, 'data-vault-over'], name(), paints(hit));
+            if (paints(hit) && seen(hit) && holds(hit, r[0] + fx * (r[2] - r[0]), (r[1] + r[3]) / 2)) over = over || name();
+          }
           for (const p of ['::before', '::after']) {
             const s = getComputedStyle(hit, p);
-            if (!/^(none|normal)$/.test(s.content) && !generated(hit, p)) lift([hit, `data-vault-${p.slice(2)}`], name(p), paint(s), +s.opacity);
+            if (/^(none|normal)$/.test(s.content) || generated(hit, p)) continue;
+            lift([hit, `data-vault-${p.slice(2)}`], name(p), paint(s));
+            const onTop = /^(absolute|fixed)$/.test(s.position) && !(parseInt(s.zIndex, 10) < 0);
+            if (onTop && paint(s) && +s.opacity > 0 && seen(hit)) pseudos.push([window.__over.push(hit) - 1, p.slice(2), name(p)]);
           }
         }
       }
     }
-    return [painting || first, over];
+    return [painting || first, over, pseudos];
   });
   go(...at);
   release();
@@ -800,7 +813,8 @@ LISTEN_JS = r"""
 """.replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 
 WANTED_JS = (
-    page_reading.LABEL_JS
+    CLICKS_JS
+    + page_reading.LABEL_JS
     + r"""
 () => {
   const NATIVE = 'a[href], area[href], button, input:not([type=hidden]), select, textarea, summary, iframe, ' +
@@ -1934,14 +1948,29 @@ def read_aside(page, pseudos):  # #1083
     return views, [{**a, "partly": g in partly} for g, a in missed.items()]
 
 
+def pseudo_over(page, text, pseudos):
+    if not pseudos:
+        return None
+    boxes = pseudo_boxes.page_boxes(
+        page, [(f"window.__over[{i}]", pseudo) for i, pseudo, _ in pseudos]
+    )
+    for (_, _, name), rects in zip(pseudos, boxes, strict=True):
+        if rects and maths.overlapped(text, [{"rects": rects}]):
+            return name
+    return None
+
+
 def lies_over(page, texts, barred):
     covers = page.evaluate(
         prelude.page_js(LIES_OVER_JS), [bool(t["under"]) for t in texts]
     )
-    for text, (cover, paints) in zip(texts, covers, strict=True):
+    for text, (cover, painted_by, pseudos) in zip(texts, covers, strict=True):
         text["cover"] = cover
-        if paints and not text["why"] and maths.overlapped(text, texts):
-            text["why"] = f"lies under {paints}, and its box meets another text's"
+        if text["why"] or not maths.overlapped(text, texts):
+            continue
+        painted_by = painted_by or pseudo_over(page, text, pseudos)
+        if painted_by:
+            text["why"] = f"lies under {painted_by}, and its box meets another text's"
     over = [
         t
         for t in texts

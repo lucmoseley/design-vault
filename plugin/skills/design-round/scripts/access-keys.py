@@ -359,10 +359,14 @@ def mark(page, carousels):
     page.evaluate(prelude.labelled_js(MARK_JS), list(carousels))
 
 
+def _settle(target):
+    target.evaluate(prelude.labelled_js("() => settled()"))
+
+
 def ring(frame, i):
     on = frame.evaluate(prelude.labelled_js(RING_JS), i)
     pointer.blur(frame)
-    frame.evaluate(prelude.labelled_js("() => settled()"))
+    _settle(frame)
     off = frame.evaluate(prelude.labelled_js(RING_JS), i)
     frame.evaluate("(i) => window.__walk.els[i].focus({ preventScroll: true })", i)
     return {
@@ -837,7 +841,7 @@ def _presses(page):
             if not away:
                 pointer.leave(page, el)
                 away = True
-            page.evaluate(prelude.labelled_js("() => settled()"))
+            _settle(page)
             rest = el.evaluate(LOOK_JS)
             pointer.click(page, el)
             pointer.leave(page, el)
@@ -846,7 +850,7 @@ def _presses(page):
             continue
         if not el.evaluate("(e) => e === document.activeElement"):
             continue
-        page.evaluate(prelude.labelled_js("() => settled()"))
+        _settle(page)
         now = el.evaluate(LOOK_JS)
         if p["kind"] == "button" and now[:4] != rest[:4]:
             faults.append(
