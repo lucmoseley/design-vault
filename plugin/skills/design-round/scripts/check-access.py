@@ -122,7 +122,7 @@ measure. It measures each question at both:
   colours of its own: a filled mark against the ground, the stroke round it
   and every filled mark beside it, a line against the ground, or against
   the filled marks beside it where it has no ground beside it, and also,
-  where at least a quarter of it has a filled mark of another paint on both
+  where at least a quarter of it has a filled mark of another colour on both
   sides, against those, at the table's figure. A shape whose fill encloses no area is a line. The box
   holding every other mark is the plot's ground, unless it is an open line or
   curve. Ground outside the chart's own box is read only where a mark has none
