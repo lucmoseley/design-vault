@@ -1169,6 +1169,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/ring-settle.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/schemes-clean.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1205,6 +1209,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/shadow-focus.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/skip-away-elsewhere.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1214,6 +1222,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/strokes.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/target-holds.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1258,6 +1270,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/unmeasurable.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/veil-met.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
