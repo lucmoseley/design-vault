@@ -210,7 +210,7 @@ const passesToViewport = (e) => {
   if (e !== document.body) return e === document.documentElement;
   const root = css(document.documentElement);
   return root.overflowX === 'visible' && root.overflowY === 'visible'
-    && [root, css(e)].every((cs) => cs.contain === 'none' && cs.containerType === 'normal');
+    && [root, css(e)].every((cs) => cs.contain === 'none' && !/size/.test(cs.containerType) && cs.contentVisibility === 'visible');
 };
 const boxesFrom = (first) => {
   const out = [];

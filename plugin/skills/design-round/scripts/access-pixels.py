@@ -79,8 +79,12 @@ def window(image, rect):
 # #1100
 BODY_SCROLLS_JS = """() => {
   const d = document.documentElement, b = document.body;
-  return !!b && d.scrollHeight <= innerHeight && d.scrollWidth <= d.clientWidth
-    && b.scrollHeight > b.clientHeight && /auto|scroll/.test(getComputedStyle(b).overflowY);
+  if (!b) return false;
+  const root = getComputedStyle(d), own = getComputedStyle(b);
+  const scrolls = (whole, shows, flow) => whole > shows && /auto|scroll/.test(flow);
+  const stays = (past, flow) => !past || /hidden|clip/.test(flow);
+  return (scrolls(b.scrollHeight, b.clientHeight, own.overflowY) || scrolls(b.scrollWidth, b.clientWidth, own.overflowX))
+    && stays(d.scrollHeight > innerHeight, root.overflowY) && stays(d.scrollWidth > d.clientWidth, root.overflowX);
 }"""
 
 

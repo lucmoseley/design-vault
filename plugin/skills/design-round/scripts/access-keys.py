@@ -85,7 +85,7 @@ MARK_JS = (
   const k = window.__keys = { carousels: [] };
   for (const sel of selectors) for (const c of document.querySelectorAll(sel)) {
     const frame = box(c.getBoundingClientRect());
-    const within = (q, a) => (c.contains(a) ? clipTo(q, a) : q);
+    const within = (q, a) => (!c.contains(a) && scrolls(a) ? q : clipTo(q, a));
     const out = (e) => empty(meet(visiblePart(e, box(e.getBoundingClientRect()), within), frame));
     const unseen = new Set([...c.querySelectorAll(TARGET)].filter((e) => tabbable(e) && out(e)));
     const heard = [...c.querySelectorAll('*')].filter((e) => drawsOwnText(e) &&
