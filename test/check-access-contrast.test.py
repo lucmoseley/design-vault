@@ -1185,7 +1185,7 @@ class BoxfulChartMarks(unittest.TestCase):  # #1106
         )
 
 
-class SnappedChartMarks(unittest.TestCase):  # #1129
+class SnappedChartMarks(unittest.TestCase):
     def test_a_mark_read_only_in_part_is_not_reported_as_unread(self):
         out, _ = measured(
             "contrast-tier01-snapped-chart.html", {"chart": "figure"}, {"carousel"}
