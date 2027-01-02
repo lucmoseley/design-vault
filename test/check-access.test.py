@@ -41,6 +41,7 @@ maths = siblings.load(SCRIPTS, "access-pixels.py")
 answering = siblings.load(SCRIPTS, "access-answers.py")
 boxes = siblings.load(SCRIPTS, "access-boxes.py")
 contrasts = siblings.load(SCRIPTS, "access-contrast.py")
+offview = siblings.load(SCRIPTS, "access-offview.py")
 keys = siblings.load(SCRIPTS, "access-keys.py")
 prelude = siblings.load(SCRIPTS, "access-page.py")
 colour_space = maths.colour_space
@@ -1319,13 +1320,13 @@ class ScrolledContrast(Browsed):  # #1083
         self.assertEqual(
             [w.split(" > ")[-1] for w in self.out["vault.contrast"].unmeasured],
             [
-                f"p#stuck {contrasts.UNREACHED}",
-                f"div.tagged::before {contrasts.UNREACHED}",
+                f"p#stuck {offview.UNREACHED}",
+                f"div.tagged::before {offview.UNREACHED}",
             ],
         )
         self.assertEqual(
             [w.split(" > ")[-1] for w in self.out["vault.control-edges"].unmeasured],
-            [f"input#stuck-field {contrasts.UNREACHED}"],
+            [f"input#stuck-field {offview.UNREACHED}"],
         )
 
     def test_a_logotype_no_scroll_shows_is_exempt(self):
@@ -1511,7 +1512,7 @@ class Boxfuls(Browsed):  # #1090
     def test_a_boxful_no_scroll_shows_is_reported(self):
         self.assertEqual(
             [w.split(" > ")[-1] for w in self.out["vault.contrast"].unmeasured],
-            [f"span#held {contrasts.PARTLY_REACHED}"],
+            [f"span#held {offview.PARTLY_REACHED}"],
         )
 
     def test_each_box_is_scrolled_back(self):
@@ -1525,7 +1526,7 @@ class EdgeBoxfuls(Browsed):  # #1106
         found = out["vault.control-edges"]
         self.assertEqual(
             [w.split(" > ")[-1] for w in found.unmeasured],
-            [f"input#held {contrasts.PARTLY_REACHED}"],
+            [f"input#held {offview.PARTLY_REACHED}"],
         )
         self.assertEqual(
             sorted(f["subject"].split(" > ")[-1] for f in found.faults),
