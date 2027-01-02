@@ -1024,6 +1024,36 @@ class EndHung(unittest.TestCase):
         self.assertEqual((got.returncode, got.stderr), (0, ""))
 
 
+UNOPENED_PAGE = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import siblings
+runner = siblings.load(sys.argv[1], "runner.py")
+runner.UNOPENED_S = runner.UNWOUND_S = 1
+
+def work():
+    with runner.chromium(["--renderer-startup-dialog"]) as browser:
+        opener = browser.new_context() if sys.argv[2] == "BrowserContext" else browser
+        opener.new_page()
+
+sys.exit(runner.run_browser(work, runner.LOAD_TIMEOUT_MS)[1])
+"""
+
+
+class UnopenedPage(unittest.TestCase):
+    def test_a_page_that_never_opens_exits_7_naming_the_call_1097(self):
+        for owner in ("Browser", "BrowserContext"):
+            with self.subTest(owner):
+                got = subprocess.run(
+                    [sys.executable, "-c", UNOPENED_PAGE, SCRIPTS, owner],
+                    capture_output=True,
+                    text=True,
+                    timeout=CASE_LIMIT_S,
+                )
+                self.assertEqual(got.returncode, 7, got.stderr)
+                self.assertIn(f"{owner}.new_page at <string>:", got.stderr)
+
+
 class WordBreaks(unittest.TestCase):
     def test_984_a_long_word_hyphenates_in_a_narrow_column(self):
         height = """(hyphens) => {
