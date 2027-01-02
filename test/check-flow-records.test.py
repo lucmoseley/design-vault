@@ -1794,9 +1794,7 @@ class ClockedLoad(unittest.TestCase):
             Page, "wait_for_timeout", lambda page, ms: wait(page, ms + 1500)
         )
         with flow.runner.chromium() as browser:
-            self.assertEqual(
-                len(self.read(browser, self.moving_every(200)).faults), 1
-            )
+            self.assertEqual(len(self.read(browser, self.moving_every(200)).faults), 1)
             with slowed:
                 self.assertEqual(self.read(browser, self.moving_every(500)).faults, [])
 
@@ -1807,7 +1805,9 @@ class ClockedLoad(unittest.TestCase):
         self.assertEqual((len(got.faults), got.unmet), (1, None))
 
     def test_a_page_that_hangs_on_a_stopped_clock_keeps_its_style_faults_1111(self):
-        spin = "const from = performance.now(); while (performance.now() - from < 100) {}"
+        spin = (
+            "const from = performance.now(); while (performance.now() - from < 100) {}"
+        )
         moving = "p { transition: transform 1s; } p:hover { transform: scale(2); }"
         # guess, #1111
         quick = unittest.mock.patch.object(flow.runner, "LOAD_TIMEOUT_MS", 3000)

@@ -1316,7 +1316,8 @@ def motion_base_load(open_page, at, values, phone):
     try:
         page = opened(extra={"reduced_motion": "reduce"}, clock=True)
         advance = functools.partial(page.evaluate, ADVANCE_JS)
-    except PlaywrightTimeout:
+    except PlaywrightTimeout as exc:  # ruling:R1096-1
+        fail_open(exc, "the page's scripts are not judged under reduced motion")
         page, advance = opened(extra={"reduced_motion": "reduce"}), None
 
     def last(p):
