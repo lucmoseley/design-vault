@@ -1,4 +1,4 @@
-def generated_boxes(send, wanted):
+def generated_boxes(send, wanted, *, border=False):
     # #189
     from playwright.sync_api import Error as PlaywrightError
 
@@ -12,14 +12,14 @@ def generated_boxes(send, wanted):
                 for p in node["node"].get("pseudoElements", [])
                 if p["pseudoType"] == pseudo
             ]
-            quads = (
-                send(
-                    "DOM.getContentQuads",
-                    {"backendNodeId": matching[0]["backendNodeId"]},
-                )["quads"]
-                if matching
-                else []
-            )
+            quads = []
+            if matching:
+                of = {"backendNodeId": matching[0]["backendNodeId"]}
+                quads = (
+                    [send("DOM.getBoxModel", of)["model"]["border"]]
+                    if border
+                    else send("DOM.getContentQuads", of)["quads"]
+                )
         except (PlaywrightError, KeyError):
             out.append(None)
             continue

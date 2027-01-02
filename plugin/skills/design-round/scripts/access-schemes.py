@@ -18,6 +18,7 @@ maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
 sheets = siblings.load(HERE, "sheets.py")
 reveal = siblings.load(HERE, "scroll-reveal.py")
+pseudo_boxes = siblings.load(HERE, "access-boxes.py")
 details = siblings.load(HERE, "drive-details.py")
 colour_space = contrasts.colour_space
 
@@ -206,7 +207,8 @@ RECTS_JS = (
     range.selectNodeContents(n);
     return [...range.getClientRects()].map((r) => visiblePart(el, box(r)));
   });
-  const rectAt = (mark) => {
+  const rectAt = (k) => {
+    const mark = marks[k];
     const { pseudo, kind } = mark, el = elementAt(mark);
     if (!el) return null;
     if (kind === 'state' && el.localName === 'input' && !(shown(el) && !empty(rectOf(el)))) return union([...(el.labels || [])].filter(shown).map(rectOf));
@@ -214,14 +216,30 @@ RECTS_JS = (
     if (kind === 'text' && !el.closest('svg')) return union(el.matches('input, textarea, select') ? [visiblePart(el, contentBox(el))] : words(el));
     const r = rectOf(el);
     if (!pseudo) return empty(r) && !el.closest('svg') ? null : r;
+    const own = window.__schemeMarks[k].box?.();
+    if (own && !empty(reachablePart(el, box(own)))) return empty(visiblePart(el, box(own))) ? null : box(own);
     const ps = getComputedStyle(el, `::${pseudo}`), reach = Math.max(parseFloat(ps.width) || 0, parseFloat(ps.height) || 0);
     const b = box(el.getBoundingClientRect());
     return [b[0] - reach, b[1] - reach, b[2] + reach, b[3] + reach];
   };
-  return indexes.map((k) => placed(k, rectAt(marks[k])));
+  return indexes.map((k) => placed(k, rectAt(k)));
 }
 """
 )
+
+# #1104: a pseudo-element's box, kept as an offset from its element's so that it follows the scroll
+BOXES_JS = r"""
+(found) => {
+  for (const [k, quads] of found) {
+    const entry = window.__schemeMarks[k], [l, t, r, b] = quads[0], at = entry.el.getBoundingClientRect();
+    const dx = l - at.left, dy = t - at.top;
+    entry.box = () => {
+      const now = entry.el.getBoundingClientRect();
+      return new DOMRect(now.left + dx, now.top + dy, r - l, b - t);
+    };
+  }
+}
+"""
 
 GROUP_JS = (
     PATH_JS
@@ -383,10 +401,26 @@ def _centre_in(rect, box):
     return box[0] <= x <= box[2] and box[1] <= y <= box[3]
 
 
+def _place_pseudos(page, marks, indexes):
+    wanted = [k for k in indexes if marks[k]["pseudo"]]
+    if not wanted:
+        return
+    devtools = page.context.new_cdp_session(page)
+    found = pseudo_boxes.generated_boxes(
+        devtools.send,
+        [(f"window.__schemeMarks[{k}].el", marks[k]["pseudo"]) for k in wanted],
+        border=True,
+    )
+    devtools.detach()
+    page.evaluate(BOXES_JS, [[k, q] for k, q in zip(wanted, found, strict=True) if q])
+
+
 def marks_seen(page, marks):
     held = page.evaluate(prelude.labelled_js(REGISTER_JS), marks)
+    _place_pseudos(page, marks, held)
     read = {}
     for (view,) in contrasts.scrolled_views(page, "__schemeMarks", [held], read):
+        _place_pseudos(page, marks, view["judge"])
         found = page.evaluate(prelude.labelled_js(RECTS_JS), [marks, view["judge"]])
         placed = {k: at for k, at in zip(view["judge"], found, strict=True) if at}
         rects = {k: at["rect"] for k, at in placed.items()}
