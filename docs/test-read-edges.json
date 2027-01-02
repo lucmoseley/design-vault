@@ -901,6 +901,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-tier01-boxfuls-chart.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast-tier01-clean.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1038,6 +1042,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/dusk.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/edge-boxfuls.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
