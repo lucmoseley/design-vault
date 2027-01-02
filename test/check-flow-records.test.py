@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import types
 import unittest
 import unittest.mock
@@ -1729,6 +1730,7 @@ class SweptAnswers(unittest.TestCase):
     def test_a_page_left_waiting_is_read_no_more_1066(self):
         class Page:
             waited = False
+            clock = types.SimpleNamespace(run_for=lambda ms: None)
 
             def evaluate(self, js, arg=None):
                 if self.waited:
@@ -1760,6 +1762,98 @@ class SweptAnswers(unittest.TestCase):
             one.page.waited = True
             one.answer(last)
         self.assertIs(flow.SWEPT[-1], flow.loop_end_load)
+
+
+class ClockedLoad(unittest.TestCase):
+    def moved_on_a_timer(self, browser, every_ms):
+        page = (
+            "<p>On</p><script>let n = 0; setInterval(() => {"
+            " document.querySelector('p').style.transform = `translateX(${++n}px)`;"
+            f" }}, {every_ms});</script>"
+        )
+        at = types.SimpleNamespace(
+            url=f"data:text/html,{page}",
+            timeout=flow.runner.LOAD_TIMEOUT_MS,
+            viewport_size={"width": 800, "height": 600},
+        )
+        got = flow.swept_answers(
+            flow.Opener(browser, at), at, {}, None, checks=[flow.motion_base_load]
+        )
+        return len(got["motion-base"].faults)
+
+    def test_a_timed_move_is_judged_by_the_set_clock_however_long_the_read_takes_1111(
+        self,
+    ):
+        from playwright.sync_api import Page
+
+        wait = Page.wait_for_timeout
+        # guess, #1111
+        slowed = unittest.mock.patch.object(
+            Page, "wait_for_timeout", lambda page, ms: wait(page, ms + 1500)
+        )
+        with flow.runner.chromium() as browser, slowed:
+            self.assertEqual(self.moved_on_a_timer(browser, 500), 0)
+            self.assertEqual(self.moved_on_a_timer(browser, 200), 1)
+
+
+class FilmOrder(unittest.TestCase):
+    def ran(self, *, jobs, free, film_waits_s):
+        log, jobs_left, other_ran = [], [], threading.Event()
+
+        def film(open_page, at, values, phone):
+            log.append("film starts")
+            other_ran.wait(film_waits_s)
+            log.append("film ends")
+            return {}
+
+        def other(open_page, at, values, phone):
+            log.append("other runs")
+            other_ran.set()
+            return {}
+
+        def spread(browser, items, work, *, jobs, **how):
+            jobs_left.append(jobs)
+            return [work(browser, [item], lambda: None)[0] for item in items]
+
+        at = types.SimpleNamespace(
+            lines=[
+                types.SimpleNamespace(mode=mode, value=None)
+                for mode in ("flash", "native-scroll")
+            ],
+            parts={},
+            jobs=jobs,
+        )
+        opener = types.SimpleNamespace(close=lambda: None)
+        with (
+            unittest.mock.patch.dict(flow.RUNS, flash=film, **{"native-scroll": other}),
+            unittest.mock.patch.object(flow, "FILMED", {film}),
+            unittest.mock.patch.object(flow, "Opener", lambda *a: opener),
+            unittest.mock.patch.object(
+                flow.conditions, "chromium", lambda *a, **k: contextlib.nullcontext()
+            ),
+            unittest.mock.patch.object(
+                flow.runner,
+                "extra_slots",
+                lambda wanted, mb: [io.StringIO()][:free],
+            ),
+            unittest.mock.patch.object(flow.runner, "spread_records", spread),
+        ):
+            flow.run_records(at)
+        return log, jobs_left
+
+    def test_with_a_free_slot_the_film_and_the_other_checks_overlap_1111(self):
+        self.assertEqual(
+            self.ran(jobs=3, free=1, film_waits_s=10),
+            (["film starts", "other runs", "film ends"], [2]),
+        )
+
+    def test_with_no_slot_or_one_job_the_film_ends_first_1111(self):
+        for jobs, free in ((3, 0), (1, 1)):
+            with self.subTest(jobs=jobs, free=free):
+                self.assertEqual(
+                    self.ran(jobs=jobs, free=free, film_waits_s=0.5),
+                    (["film starts", "film ends", "other runs"], [jobs]),
+                )
 
 
 def stepping_browser():
