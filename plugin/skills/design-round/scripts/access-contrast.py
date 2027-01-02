@@ -1529,7 +1529,7 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
                     faintest[k] = verdict
     subjects = {m["index"]: m["subject"] for c in drawn for m in c["marks"]}
     unreached = {mark_of[k] for g in groups for k in g if k not in judged}
-    for k, (_, kind, item) in sorted(faintest.items()):
+    for _, (_, kind, item) in sorted(faintest.items()):
         if kind == "fault":
             chart_q.faults.append(item)
         elif kind == "exempt":
