@@ -1792,12 +1792,11 @@ class SweptAnswers(unittest.TestCase):
 
 
 SPIN = "for (;;) {}"
-CLOCKED_SPIN = "if (window.__pwClock) { for (;;) {} }"  # runs on once reloaded
+CLOCKED_SPIN = "if (window.__pwClock) { for (;;) {} }"
 CLOCK_READS = ("performance.now()", "Date.now()", "+new Date()")
 
 
 def busy_wait(read):
-    """A 60 ms wait on `read` while loading, in a frame callback and in a timer."""
     return (
         f"const wait = () => {{ const t = {read}; while ({read} - t < 60); }};"
         " wait(); requestAnimationFrame(wait); setInterval(wait, 500);"
@@ -2105,7 +2104,9 @@ class Filmed(unittest.TestCase):
                         browser, f"<p>still</p><script>{busy_wait(read)}</script>"
                     )
                     self.assertEqual(set(self.answered(got).values()), {"pass"})
-                    self.assertEqual((got["flash"].unmet, got["flicker"].unmet), (None, None))
+                    self.assertEqual(
+                        (got["flash"].unmet, got["flicker"].unmet), (None, None)
+                    )
 
     def still_answers(self, browser, html=""):
         return self.answered(self.filmed(browser, f"<p>still</p>{html}"))

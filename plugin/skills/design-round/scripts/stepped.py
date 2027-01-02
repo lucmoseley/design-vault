@@ -29,8 +29,7 @@ LOOPS_BLIND = (
     "new Date() never ends"
 )
 STUCK = f"a frame never ended: {LOOPS_BLIND}"
-# After MOST reads of a clock that has not moved, each read moves the page's own
-# time STEP ms on, which the real clock then catches up (#1127).
+# guess, #1127
 MOVE_ON_JS = r"""(() => {
   const MOST = 1000, STEP = 1;
   const perf = performance.now.bind(performance);
