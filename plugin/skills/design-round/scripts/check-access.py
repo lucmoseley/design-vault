@@ -395,6 +395,7 @@ answering = siblings.load(HERE, "access-answers.py")
 pseudo_boxes = siblings.load(HERE, "access-boxes.py")
 keys = siblings.load(HERE, "access-keys.py")
 contrasts = siblings.load(HERE, "access-contrast.py")
+offview = siblings.load(HERE, "access-offview.py")
 pointing = siblings.load(HERE, "access-pointer.py")
 scheming = siblings.load(HERE, "access-schemes.py")
 drive_pointer = siblings.load(HERE, "drive-pointer.py")
@@ -1827,16 +1828,15 @@ def judge(got, shots, measured, table):
         )
     for a in got["unreached"]:
         qid = "vault.control-edges" if a["kind"] == "control" else "vault.contrast"
-        missed = contrasts.PARTLY_REACHED if a["partly"] else contrasts.UNREACHED
         if a["logotype"]:
             out[qid].exempt.append(
                 {
                     "subject": a["subject"],
-                    "detail": f"is exempt as a logotype by --logotype {a['logotype']!r}, and {missed}",
+                    "detail": f"is exempt as a logotype by --logotype {a['logotype']!r}, and {a['missed']}",
                 }
             )
         else:
-            out[qid].unmeasured.append(f"{a['subject']} {missed}")
+            out[qid].unmeasured.append(f"{a['subject']} {a['missed']}")
     if any(
         s.shape != still.shot.shape
         for _, still in views
@@ -1968,8 +1968,9 @@ def read_aside(page, pseudos):  # #1083
     every = list(range(len(named)))
 
     def batches():
-        for (view,) in contrasts.scrolled_views(page, "__aside", [every], read):
-            yield view["judge"], False
+        for stop in offview.stops(page, "__aside", [every], read):
+            (judge,) = stop.to_read
+            yield judge, False
         yield [k for k in every if k not in read], True
 
     for indexes, cut_too in batches():
@@ -1991,9 +1992,9 @@ def read_aside(page, pseudos):  # #1083
         read.update(got["read"])
         if got["texts"] or got["controls"]:
             views.append(complete_view(page, got))
-    partly = {named[k]["group"] for k in read}
-    missed = {a["group"]: a for k, a in enumerate(named) if k not in read}
-    return views, [{**a, "partly": g in partly} for g, a in missed.items()]
+    missed = offview.unreached({k: a["group"] for k, a in enumerate(named)}, read)
+    last = {a["group"]: a for k, a in enumerate(named) if k not in read}
+    return views, [{**a, "missed": missed[g]} for g, a in last.items()]
 
 
 def pseudo_over(page, text, pseudos):

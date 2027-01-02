@@ -17,6 +17,7 @@ answering = siblings.load(HERE, "access-answers.py")
 prelude = siblings.load(HERE, "access-page.py")
 keys = siblings.load(HERE, "access-keys.py")
 maths = siblings.load(HERE, "access-pixels.py")
+offview = siblings.load(HERE, "access-offview.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -66,7 +67,6 @@ RING_REACH = maths.BLEND_PX + RING_PX
 CHART_EDGE = 1
 BAND_PX = 8  # guess, #1108; ruling:R1108-1
 ON_FILL_SHARE = 0.25  # guess, #1112; ruling:R1112-3
-SCROLL_SLACK = 0.5  # guess, #1061
 ID_BLUE = 167  # guess, #501
 FILL_SIDE = 2048  # guess, #505
 FILL_ALPHA = 127  # guess, #505
@@ -658,58 +658,6 @@ SIGNATURE_JS = r"""
 """
 
 
-# #1061
-VIEW_JS = r"""
-([name, groups, read, slack]) => {
-  const atRest = !window.__contrastView;
-  const view = window.__contrastView ??= { tried: new Set(), was: new Map(), seenAt: new Map() };
-  read.forEach((k) => view.tried.add(k));
-  const within = (from, to, edge, size) => from >= edge - slack
-    && (to <= edge + size + slack || (to - from > size && from < edge + size));
-  const entries = window[name];
-  const place = (k) => entries[k].pseudoRect?.() ?? entries[k].el.getBoundingClientRect();
-  const inView = (k) => {
-    const el = entries[k].el, r = place(k);
-    return !underBar(el, box(r)) && scrollersOf(el).every((s) => {
-      const [left, top, right, bottom] = roomIn(s, el);
-      return (!scrollsX(s) || within(r.left, r.right, left, right - left))
-        && (!scrollsY(s) || within(r.top, r.bottom, top, bottom - top));
-    });
-  };
-  const toCentre = (from, length, edge, size) => from + Math.min(length, size) / 2 - edge - size / 2;
-  const at = (k) => scrollersOf(entries[k].el).map((s) => [s.scrollLeft, s.scrollTop]).join();
-  const untried = groups.flat().filter((k) => !view.tried.has(k));
-  if (!untried.length) return null;
-  const moved = new Set(), brought = new Set();
-  for (const k of atRest ? [] : untried.sort((a, b) => place(a).left - place(b).left || place(a).top - place(b).top)) {
-    const el = entries[k].el, boxes = scrollersOf(el);
-    if (boxes.some((s) => moved.has(s))) continue;
-    for (const s of boxes) {
-      if (!view.was.has(s)) view.was.set(s, [s.scrollLeft, s.scrollTop]);
-      const r = place(k), [left, top, right, bottom] = roomIn(s, el);
-      s.scrollBy({
-        left: scrollsX(s) ? toCentre(r.left, r.width, left, right - left) : 0,
-        top: scrollsY(s) ? toCentre(r.top, r.height, top, bottom - top) : 0,
-        behavior: 'instant',
-      });
-    }
-    view.tried.add(k);
-    if (view.seenAt.get(k)?.has(at(k))) continue;
-    boxes.forEach((s) => moved.add(s));
-    brought.add(k);
-  }
-  return groups.map((indexes) => {
-    const judge = indexes.filter((k) => brought.has(k) || (!view.tried.has(k) && inView(k)));
-    for (const k of judge) {
-      view.seenAt.set(k, (view.seenAt.get(k) ?? new Set()).add(at(k)));
-      if (!scrollersOf(entries[k].el).length) view.tried.add(k);
-    }
-    const c = judge.length && indexes.some((k) => scrollersOf(entries[k].el).length) && entries[judge[0]].el.closest('[data-contrast-chart]');
-    const area = c && box(spanOf([c, ...judge.map((k) => entries[k].el)].map((e) => box(e.getBoundingClientRect()))));
-    return { judge, rect: c ? visiblePart(c, area) : null };
-  });
-}
-"""
 # #1106
 MARK_VIEWS_JS = r"""
 (groups) => {
@@ -724,26 +672,20 @@ MARK_VIEWS_JS = r"""
   }));
 }
 """
+AREAS_JS = r"""
+([groups, judged]) => groups.map((indexes, n) => {
+  const entries = window.__contrastMarkViews, judge = judged[n];
+  const c = judge.length && indexes.some((k) => scrollersOf(entries[k].el).length) && entries[judge[0]].el.closest('[data-contrast-chart]');
+  const area = c && box(spanOf([c, ...judge.map((k) => entries[k].el)].map((e) => box(e.getBoundingClientRect()))));
+  return c ? visiblePart(c, area) : null;
+})
+"""
 IN_FULL_JS = r"""
 (views) => views.filter((k) => {
   const { el } = window.__contrastMarkViews[k];
   return el instanceof Element || wholeInBox(el);
 })
 """
-SHIFT_JS = r"""
-const shiftOf = (boxes) => boxes.reduce((by, s) => {
-  const from = window.__contrastView?.was.get(s);
-  return from ? [by[0] + s.scrollLeft - from[0], by[1] + s.scrollTop - from[1]] : by;
-}, [0, 0]);
-"""
-UNVIEW_JS = """
-() => {
-  for (const [s, [left, top]] of window.__contrastView?.was ?? []) s.scrollTo({ left, top, behavior: 'instant' });
-  delete window.__contrastView;
-}
-"""
-
-
 RECTS_JS = r"""
 ([name, indexes]) => indexes.map((k) => {
   const entry = window[name][k], rect = entry.rect();
@@ -752,19 +694,12 @@ RECTS_JS = r"""
 """
 
 
-def scrolled_views(page, name, groups, shown):
-    while view := page.evaluate(
-        prelude.labelled_js(VIEW_JS), [name, groups, list(shown), SCROLL_SLACK]
-    ):
-        yield view
-    page.evaluate(UNVIEW_JS)
-
-
 def _rect_views(page, name, entries, read):  # #1063
     indexes = sorted({e["index"] for e in entries})
-    for (view,) in scrolled_views(page, name, [indexes], read):
-        seen = page.evaluate(prelude.labelled_js(RECTS_JS), [name, view["judge"]])
-        seen = dict(zip(view["judge"], seen, strict=True))
+    for stop in offview.stops(page, name, [indexes], read):
+        (judge,) = stop.to_read
+        seen = page.evaluate(prelude.labelled_js(RECTS_JS), [name, judge])
+        seen = dict(zip(judge, seen, strict=True))
         yield [{**e, **seen[e["index"]]} for e in entries if seen.get(e["index"])]
 
 
@@ -1140,7 +1075,7 @@ def _fill_faults(page, parts, table):
 
     faults = fill_faults(held(), table)
     return faults, [
-        f"{subject} {UNREACHED}"
+        f"{subject} {offview.UNREACHED}"
         for order, subject in missed.items()
         if order not in placed
     ]
@@ -1254,8 +1189,6 @@ def _sighting(c, shots, where):
     return Measured(c["subject"], where, max(figures, key=lambda f: f.ratio))
 
 
-UNREACHED = "could not be scrolled into view, so it was not read"
-PARTLY_REACHED = "could not all be scrolled into view, so the rest was not read"
 RESIZED = "changed the page's size between its shots, so it was not read"
 REDRAWN = "draws a <use> that its shapes alone do not redraw alike, so the marks it draws by <use> were not read"
 NOTHING_READ = "holds no paint the check can read as a mark, so nothing was judged"
@@ -1298,7 +1231,7 @@ def _read_glyphs(page, controls, where, *, cache):
     for c in controls:
         if c["index"] not in viewed:
             kept = icons if c["bare"] else on_photo
-            kept[c["index"]] = Unmeasured(c["subject"], where, UNREACHED)
+            kept[c["index"]] = Unmeasured(c["subject"], where, offview.UNREACHED)
     return [
         [kept[c["index"]] for c in controls if c["index"] in kept]
         for kept in (on_photo, icons)
@@ -1324,7 +1257,7 @@ def _read_states(page, states):
                 kept[s["index"]] = Measured(s["subject"], None, ratio)
                 read.add(s["index"])
     return [
-        kept.get(s["index"]) or Unmeasured(s["subject"], None, UNREACHED)
+        kept.get(s["index"]) or Unmeasured(s["subject"], None, offview.UNREACHED)
         for s in states
     ]
 
@@ -1498,11 +1431,14 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
     )
     mark_of = page.evaluate("() => window.__contrastMarkViews.map((v) => v.mark)")
     faintest = {}
-    for view in scrolled_views(page, "__contrastMarkViews", groups, painted):
+    for stop in offview.stops(page, "__contrastMarkViews", groups, painted):
+        areas = page.evaluate(prelude.labelled_js(AREAS_JS), [groups, stop.to_read])
         shown = [
-            (n, c if v["rect"] is None else {**c, "rect": v["rect"]}, v["judge"])
-            for n, (c, v) in enumerate(zip(drawn, view, strict=True))
-            if v["judge"] and n not in lost
+            (n, c if area is None else {**c, "rect": area}, judge)
+            for n, (c, judge, area) in enumerate(
+                zip(drawn, stop.to_read, areas, strict=True)
+            )
+            if judge and n not in lost
         ]
         if not shown:
             continue
@@ -1531,7 +1467,7 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
                 if mark not in faintest or verdict.ratio < faintest[mark].ratio:
                     faintest[mark] = verdict
     subjects = {m["index"]: m["subject"] for c in drawn for m in c["marks"]}
-    unreached = {mark_of[k] for g in groups for k in g if k not in judged}
+    missed = offview.unreached({k: mark_of[k] for g in groups for k in g}, judged)
     for _, (_, kind, item) in sorted(faintest.items()):
         if kind == "fault":
             chart_q.faults.append(item)
@@ -1547,7 +1483,8 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
         elif item:
             chart_q.unmeasured.append(item)
     chart_q.unmeasured.extend(
-        f"{subjects[k]} {PARTLY_REACHED}" for k in sorted(unreached & set(faintest))
+        f"{subjects[k]} {offview.PARTLY_REACHED}"
+        for k in sorted(set(missed) & set(faintest))
     )
     for n, c in enumerate(drawn):
         why = lost.get(n) or (

@@ -986,7 +986,7 @@ DONE = child.Fetched(lambda name: started(name).result(), ahead=FUTURES)
 
 
 def start_runs():
-    longest = ("fault", "clean", PAUSE_RUN)
+    longest = ("fault", "clean") if child.SELECTED else ("fault", "clean", PAUSE_RUN)
     rest = [n for n in runs() if n not in longest]
     for name in child.wanted((*longest, *rest)):
         started(name)
@@ -1534,7 +1534,7 @@ class Pages(unittest.TestCase):
 class Pause(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        start_runs()
+        started(PAUSE_RUN)
 
     TRIED = "changes what it shows more than 5 s after the page's load, and none of the 1 control(s) named for pausing it stops it, clicked; no carousel was declared, so whether the change shows cannot be told"
 
@@ -2247,10 +2247,15 @@ class Filmed(unittest.TestCase):
                     got = self.filmed(browser, page)
                     self.assertEqual(set(self.answered(got).values()), {"not judged"})
                     self.assertIn("playing video", got["flash"].unmet)
-            lazy = "<iframe loading=lazy src='https://unloaded.invalid/'></iframe>"
+            # measured: this far to the side the frame stays unloaded on a one-screen page, #1125
+            lazy = (
+                "<div style='position:relative'><iframe loading=lazy "
+                "style='position:absolute;left:3000vw' "
+                "src='https://unloaded.invalid/'></iframe></div>"
+            )
             for name, still in (
                 ("an unplayed video", "<video></video>"),
-                ("an unloaded lazy frame", screens(8) + lazy),
+                ("an unloaded lazy frame", lazy),
             ):
                 with self.subTest(name):
                     self.assertEqual(
