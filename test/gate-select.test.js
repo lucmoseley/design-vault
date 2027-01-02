@@ -516,8 +516,10 @@ test("the parts vocabulary is the one rules.md lists, and every part it takes fr
   const line = rules.split("\n").find((l) => l.startsWith("- `parts`"));
   const named = [...line.matchAll(/`([a-z-]+)`/g)].map((m) => m[1]).filter((w) => !["parts", "treatment"].includes(w));
   assert.deepEqual(named, [...PARTS, ...DECLARED_ONLY]);
-  const partsMap = fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-round", "scripts", "parts-map.py"), "utf8");
-  for (const role of MAPPED_PARTS) assert.match(partsMap, new RegExp(`role=${role}\\b|'${role}'|${role}: '${role}'`), role);
+  const [partsMap, accessPage] = ["parts-map.py", "access-page.py"].map((script) =>
+    fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-round", "scripts", script), "utf8"));
+  const roles = partsMap + accessPage.match(/^ACTION_ROLES = \(([^)]*)\)/m)[1];
+  for (const role of MAPPED_PARTS) assert.match(roles, new RegExp(`"${role}"|'${role}'|${role}: '${role}'`), role);
 });
 
 test("design-round §1c's three stage commands run as written on the vault's store, its parts declaration in the form gate.js reads", () => {
