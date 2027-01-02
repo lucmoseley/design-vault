@@ -857,7 +857,27 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-clipped-across-body.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/contrast-contained-body.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/contrast-content-visibility-body.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast-one-axis-body.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/contrast-one-axis-side-body.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/contrast-scroll-state-body.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -866,6 +886,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/contrast-scrolled-text.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/contrast-sideways-body.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -954,6 +978,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/contrast-tier01-unread.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/contrast-vh-body.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1054,6 +1082,14 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/held.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/keyboard-carousel-body.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/keyboard-carousel-wrapped.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
