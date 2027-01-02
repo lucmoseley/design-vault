@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>contrast tier 0 and 1 every painted thing in a chart</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #111; background: #fff }
+  figure { margin: 0 0 16px; width: 300px; position: relative }
+  svg { display: block }
+  use.faint { fill: #ddd }
+  .restyled circle { fill: #000 }
+  .bar { display: inline-block; width: 60px; height: 40px; background: #eee; text-align: center }
+  .chip { position: absolute; left: 200px; top: 40px; padding: 0 8px; background: #555; color: #fff }
+  textarea { font: inherit; color: #111; background: #fff; width: 64px; height: 20px; font: 20px/20px monospace; padding: 0; border: 1px solid #555; overflow: hidden }
+</style>
+<svg width="0" height="0" aria-hidden="true">
+  <defs>
+    <circle id="dot" r="6"/>
+    <g id="pair"><use href="#dot"/><use href="#dot" x="30"/></g>
+  </defs>
+  <symbol id="mark" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5"/></symbol>
+</svg>
+<figure class="chart" id="band-lost">
+  <svg width="300" height="60">
+    <rect class="band" x="50" width="200" height="60" fill="#7a7a7a"/>
+    <line id="line-lost" x1="60" y1="30" x2="240" y2="30" stroke="#767676" stroke-width="2"/>
+  </svg>
+</figure>
+<figure class="chart" id="band-clear">
+  <svg width="300" height="60">
+    <rect class="band" x="50" width="200" height="60" fill="#ccc"/>
+    <line id="line-clear" x1="10" y1="30" x2="290" y2="30" stroke="#222" stroke-width="2"/>
+  </svg>
+</figure>
+<figure class="chart" id="band-over">
+  <svg width="300" height="60">
+    <line id="line-covered" x1="10" y1="30" x2="240" y2="30" stroke="#767676" stroke-width="2"/>
+    <rect class="band" x="150" width="100" height="60" fill="#7a7a7a"/>
+  </svg>
+</figure>
+<figure class="chart" id="gridline">
+  <svg width="300" height="60">
+    <rect class="band" x="150" width="4" height="60" fill="#666"/>
+    <line id="line-crossing" x1="10" y1="30" x2="290" y2="30" stroke="#555" stroke-width="2"/>
+  </svg>
+</figure>
+<figure class="chart" id="use-end">
+  <svg width="300" height="60">
+    <line id="line-to-glyph" x1="10" y1="30" x2="150" y2="30" stroke="#333" stroke-width="2"/>
+    <use href="#dot" x="150" y="30" fill="#333"/>
+  </svg>
+</figure>
+<figure class="chart" id="under-chip">
+  <svg width="300" height="80">
+    <line id="line-to-chip" x1="10" y1="52" x2="230" y2="52" stroke="#555" stroke-width="2"/>
+  </svg>
+  <div class="chip">42</div>
+</figure>
+<figure class="chart" id="use-faint">
+  <svg width="300" height="60">
+    <use id="point-faint" class="faint" href="#dot" x="40" y="30"/>
+    <use id="nested-faint" href="#pair" x="100" y="30" fill="#ddd"/>
+  </svg>
+</figure>
+<figure class="chart" id="html-faint">
+  <div class="bar" id="bar-text">12</div>
+  <div class="bar" id="bar-child"><span>34</span></div>
+</figure>
+<figure class="chart" id="html-declared">
+  <div class="bar band" id="bar-declared">56</div>
+</figure>
+<figure class="chart" id="nothing">
+  <p>No data drawn</p>
+</figure>
+<figure class="chart" id="unresolved">
+  <svg width="300" height="60">
+    <use id="from-symbol" href="#mark" x="20" y="20" width="20" height="20"/>
+    <use id="from-file" href="sprites/marks.svg#dot" x="80" y="30"/>
+  </svg>
+</figure>
+<figure class="chart restyled" id="redrawn">
+  <svg width="300" height="60">
+    <use href="#dot" x="40" y="30" fill="#ddd"/>
+  </svg>
+</figure>
+<textarea aria-label="note">MMMMMMMM</textarea>
+</html>

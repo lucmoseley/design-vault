@@ -311,7 +311,7 @@ def text_css(fill):
 *, *::before, *::after, *::placeholder, *::marker {{
   -webkit-text-fill-color: {fill} !important; text-shadow: none !important;
   text-decoration-color: transparent !important; -webkit-text-stroke-width: 0 !important;
-  caret-color: transparent !important;
+  caret-color: transparent !important; resize: none !important;
 }}
 """
 
