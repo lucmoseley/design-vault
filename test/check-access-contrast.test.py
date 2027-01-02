@@ -1170,12 +1170,18 @@ class BoxfulChartMarks(unittest.TestCase):  # #1106
             "contrast-tier01-boxfuls-chart.html", {"chart": "figure"}, {"carousel"}
         )
         found = out["vault.chart-contrast"]
-        self.assertEqual(found.unmeasured, [])
+        self.assertEqual(
+            [w.split(" > ")[-1] for w in found.unmeasured],
+            [f"rect#held {contrasts.PARTLY_REACHED}"],
+        )
         self.assertEqual(
             sorted(f["subject"].split(" > ")[-1] for f in found.faults),
-            ["rect#far", "rect#low"],
+            ["line#flat", "rect#far", "rect#low"],
         )
-        self.assertEqual([r.subject.split(" > ")[-1] for r in readings], ["rect#clean"])
+        self.assertEqual(
+            sorted(r.subject.split(" > ")[-1] for r in readings),
+            ["rect#clean", "rect#held"],
+        )
 
 
 class MovingCharts(unittest.TestCase):  # #848

@@ -9,6 +9,9 @@
   .down { height: 100px; }
   figure { margin: 0; }
   svg { display: block; }
+  .snaps { display: flex; scroll-snap-type: x mandatory; }
+  .snaps > * { flex: none; }
+  .stop { width: 1px; scroll-snap-align: start; }
   .across svg { background: linear-gradient(to right, #ffffff 0 600px, #333333 600px); }
   .down svg { background: linear-gradient(#ffffff 0 200px, #333333 200px); }
 </style>
@@ -18,6 +21,8 @@
 <div class="box across"><figure><svg width="900" height="60"><rect id="far" x="10" y="10" width="880" height="40" fill="#555555"/></svg></figure></div>
 <div class="box down"><figure><svg width="200" height="300"><rect id="low" x="10" y="10" width="40" height="280" fill="#555555"/></svg></figure></div>
 <div class="box across"><figure><svg width="900" height="60" style="background: #ffffff"><rect id="clean" x="10" y="10" width="880" height="40" fill="#555555"/></svg></figure></div>
+<div class="box across"><figure><svg width="900" height="40"><line id="flat" x1="10" y1="20" x2="890" y2="20" stroke="#555555" stroke-width="6"/></svg></figure></div>
+<div class="box snaps"><span class="stop"></span><figure><svg width="900" height="60"><rect id="held" x="10" y="10" width="880" height="40" fill="#555555"/></svg></figure></div>
 </main>
 </body>
 </html>
