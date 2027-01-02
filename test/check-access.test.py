@@ -2730,7 +2730,10 @@ class Questions(unittest.TestCase):
         self.assertEqual(
             [(f["subject"], f["detail"]) for f in contrast["faults"]],
             [
-                (s, "is 1.67:1 against #ffffff behind it; 4.5:1 needed (#c8c8c8 text, 16 px)")
+                (
+                    s,
+                    "is 1.67:1 against #ffffff behind it; 4.5:1 needed (#c8c8c8 text, 16 px)",
+                )
                 for s in ("p#para", "input#field")
             ],
         )
