@@ -1791,7 +1791,30 @@ class SweptAnswers(unittest.TestCase):
         self.assertIs(flow.SWEPT[-1], flow.loop_end_load)
 
 
-SPIN = "const from = performance.now(); while (performance.now() - from < 100) {}"
+SPIN = "for (;;) {}"
+CLOCKED_SPIN = "if (window.__pwClock) { for (;;) {} }"  # runs on once reloaded
+CLOCK_READS = ("performance.now()", "Date.now()", "+new Date()")
+
+
+def busy_wait(read):
+    """A 60 ms wait on `read` while loading, in a frame callback and in a timer."""
+    return (
+        f"const wait = () => {{ const t = {read}; while ({read} - t < 60); }};"
+        " wait(); requestAnimationFrame(wait); setInterval(wait, 500);"
+    )
+
+
+CLOCK_JS = """
+async () => {
+  class Stamp extends Date { tag() { return 'stamp'; } }
+  const from = performance.now(), perf = [], dates = [];
+  for (let i = 0; i < 3000; i++) perf.push(performance.now());
+  for (let i = 0; i < 1000; i++) dates.push(Date.now(), +new Date(), +new Stamp());
+  const own = new Stamp();
+  return { from, perf, dates, tag: own instanceof Stamp && own.tag(), epoch: new Stamp(0).getTime(),
+    same: new Date().constructor === Date, text: typeof Date() };
+}
+"""
 
 
 def quick_load():
@@ -1915,7 +1938,7 @@ class ClockedLoad(unittest.TestCase):
     def test_a_page_that_hangs_on_a_stopped_clock_keeps_its_style_faults_1111(self):
         moving = "p { transition: transform 1s; } p:hover { transform: scale(2); }"
         with flow.runner.chromium() as browser, quick_load():
-            got = self.read(browser, self.moving_every(200) + SPIN, moving)
+            got = self.read(browser, self.moving_every(200) + CLOCKED_SPIN, moving)
         self.assertEqual(len(got.faults), 1)
         self.assertIn("hung loading on a stopped clock", got.unmet)
 
@@ -1959,6 +1982,65 @@ class ClockedLoad(unittest.TestCase):
                     got = self.carousel(browser, f"{slides} if ({when}) {{ {SPIN} }}")
                     self.assertIsNone(got.faults)
                     self.assertIn("hung loading on a stopped clock", got.unmet)
+
+    def test_a_busy_wait_on_the_clock_leaves_motion_base_answered_1127(self):
+        with flow.runner.chromium() as browser:
+            for read in CLOCK_READS:
+                with self.subTest(read=read):
+                    got = self.read(browser, busy_wait(read))
+                    self.assertEqual((got.faults, got.unmet), ([], None))
+                    slide = f" setTimeout(() => {{ wait(); {self.easing()} }}, 9000);"
+                    got = self.read(browser, busy_wait(read) + slide)
+                    self.assertEqual((len(got.faults), got.unmet), (1, None))
+
+    def test_a_carousel_on_a_busy_waiting_page_is_judged_1127(self):
+        turning = (
+            "document.querySelector('.c').innerHTML = '<div style=display:flex>"
+            "<p style=flex:none;width:300px>One</p>"
+            "<p style=flex:none;width:300px>Two</p></div>';"
+            "let at = 0; if (innerWidth >= 600) setInterval(() => { at = 1 - at;"
+            " document.querySelector('.c div').style.translate = `${-300 * at}px`; }, 2000);"
+        )
+        with flow.runner.chromium() as browser:
+            for read in CLOCK_READS:
+                with self.subTest(read=read):
+                    got = self.carousel(browser, turning + busy_wait(read))
+                    self.assertIsNone(got.unmet)
+                    self.assertTrue(got.faults)
+
+    def check_clock(self, page, play):
+        got = page.evaluate(CLOCK_JS)
+        for times in (got["perf"], got["dates"]):
+            self.assertEqual(times, sorted(times))
+            self.assertGreater(times[-1], times[0])
+        self.assertEqual(
+            (got["tag"], got["epoch"], got["same"], got["text"]),
+            ("stamp", 0, True, "string"),
+        )
+        play(10000)
+        after = page.evaluate("() => performance.now()")
+        self.assertGreaterEqual(after, got["perf"][-1])
+        self.assertAlmostEqual(after - got["from"], 10000, delta=100)
+
+    def test_a_playwright_clock_moves_under_reads_and_gives_the_time_back_1127(self):
+        at = self.showing("<p>On</p>")
+        with flow.runner.chromium() as browser:
+            opener = flow.Opener(browser, at)
+            page = opener(at.viewport_size, clock=True)
+            self.check_clock(page, page.clock.run_for)
+            opener.close()
+
+    def test_virtual_time_moves_under_reads_and_gives_the_time_back_1127(self):
+        with stepping_browser() as browser:
+            for shift in (None, 86400000):
+                with self.subTest(date_shift=shift), browser.new_context() as context:
+                    if shift:
+                        context.add_init_script(
+                            flow.runner.SHIFT_DATE_JS.replace("SHIFT_MS", str(shift))
+                        )
+                    player = flow.stepped.Stepped(context)
+                    player.load("data:text/html,<p>On</p>", 5000)
+                    self.check_clock(player.page, player.play)
 
 
 class FilmOrder(unittest.TestCase):
@@ -2011,6 +2093,19 @@ class Filmed(unittest.TestCase):
     def answered(self, got):
         lines = [line for line in LINES if line.mode in ("flash", "flicker")]
         return records.answers(lines, got)
+
+    def test_a_busy_wait_on_the_clock_leaves_the_film_answered_1127(self):
+        sooner = unittest.mock.patch.multiple(
+            flow.stepped, FETCH_WAIT_S=HUNG_FETCH_S, PROBE_S=HUNG_PROBE_S
+        )
+        with sooner, stepping_browser() as browser:
+            for read in CLOCK_READS:
+                with self.subTest(read=read):
+                    got = self.filmed(
+                        browser, f"<p>still</p><script>{busy_wait(read)}</script>"
+                    )
+                    self.assertEqual(set(self.answered(got).values()), {"pass"})
+                    self.assertEqual((got["flash"].unmet, got["flicker"].unmet), (None, None))
 
     def still_answers(self, browser, html=""):
         return self.answered(self.filmed(browser, f"<p>still</p>{html}"))
