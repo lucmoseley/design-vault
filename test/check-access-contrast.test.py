@@ -1391,6 +1391,26 @@ class UnreadPaint(unittest.TestCase):  # #1110
         )
 
 
+class LineOnFill(unittest.TestCase):  # #1112
+    @classmethod
+    def setUpClass(cls):
+        out, readings = measured("contrast-tier01-on-fill.html", {"chart": ".chart"})
+        found = out["vault.chart-contrast"]
+        cls.faults = {f["subject"]: f["detail"] for f in found.faults}
+        cls.ratios = {r.subject: r.ratio for r in readings if r.role == "chart mark"}
+
+    def test_a_faint_line_on_a_fill_whose_ends_show_ground_faults_against_the_fill(
+        self,
+    ):
+        for line in ("line#on-bar", "line#on-seam", "line#over-bars"):
+            self.assertIn("1.26:1", self.faults.get(line, ""), line)
+
+    def test_a_fill_at_one_end_or_of_the_line_s_own_paint_is_not_its_ground(self):
+        for line in ("line#to-dot", "line#through-own"):
+            self.assertIn(line, self.ratios)
+            self.assertNotIn(line, self.faults)
+
+
 class Unneeded(unittest.TestCase):  # #507
     def chart(self, key):
         code, out, err, found = DONE[key]
