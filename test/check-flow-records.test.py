@@ -1534,7 +1534,7 @@ class Pages(unittest.TestCase):
 class Pause(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        start_runs()
+        started(PAUSE_RUN)
 
     TRIED = "changes what it shows more than 5 s after the page's load, and none of the 1 control(s) named for pausing it stops it, clicked; no carousel was declared, so whether the change shows cannot be told"
 
