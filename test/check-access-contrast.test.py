@@ -1402,7 +1402,13 @@ class LineOnFill(unittest.TestCase):  # #1112
     def test_a_faint_line_on_a_fill_whose_ends_show_ground_faults_against_the_fill(
         self,
     ):
-        for line in ("line#on-bar", "line#on-seam", "line#over-bars"):
+        for line in (
+            "line#on-bar",
+            "line#on-seam",
+            "line#over-bars",
+            "line#upright-on-bar",
+            "line#slant-on-fill",
+        ):
             self.assertIn("1.26:1", self.faults.get(line, ""), line)
 
     def test_a_fill_at_one_end_or_of_the_line_s_own_paint_is_not_its_ground(self):
@@ -1412,12 +1418,18 @@ class LineOnFill(unittest.TestCase):  # #1112
             "line#bars-to-dot",
             "line#dumbbell",
             "line#across-one-bar",
+            "line#through-dots",
+            "line#in-own-tint",
         ):
             self.assertIn(line, self.ratios)
             self.assertNotIn(line, self.faults)
 
     def test_a_fill_along_one_side_of_a_line_is_not_its_ground(self):
-        for line in ("line#axis-under-bars", "line#top-of-area"):
+        for line in (
+            "line#axis-under-bars",
+            "line#top-of-area",
+            "line#axis-beside-bars",
+        ):
             self.assertIn(line, self.ratios)
             self.assertNotIn(line, self.faults)
 

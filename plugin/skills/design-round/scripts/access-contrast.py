@@ -64,7 +64,7 @@ ADJ_PX = 2  # guess, #501
 RING_REACH = maths.BLEND_PX + RING_PX
 CHART_EDGE = 1
 BAND_PX = 8  # guess, #1108; ruling:R1108-1
-ON_FILL_SHARE = 0.25  # guess, #1112; ruling:R1112-2
+ON_FILL_SHARE = 0.25  # guess, #1112; ruling:R1112-3
 SCROLL_SLACK = 0.5  # guess, #1061
 ID_BLUE = 167  # guess, #501
 FILL_SIDE = 2048  # guess, #505
@@ -901,15 +901,17 @@ _Beside = collections.namedtuple("_Beside", "touch paint what")
 _Found = collections.namedtuple("_Found", "faults exempt readings shown doubts")
 
 
-def _flanks(region):
+def _lain_on(region, fills, bare):
     ys, xs = np.nonzero(region)
     height, width = region.shape
-    best = np.full(len(ys), np.inf)
-    ends = np.zeros((2, 2, len(ys)), int)
-    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
-        run = np.zeros(len(ys))
-        hit = []
-        for sign in (1, -1):
+    directions = ((0, 1), (1, 0), (1, 1), (1, -1))
+    lengths = np.full((len(directions), len(ys)), np.inf)
+    ends = np.zeros((len(directions), 2, 2, len(ys)), int)
+    shortest = np.full(len(ys), np.inf)
+    for d, (dy, dx) in enumerate(directions):
+        step = np.hypot(dy, dx)
+        run = np.ones(len(ys))
+        for side, sign in enumerate((1, -1)):
             y, x = ys.copy(), xs.copy()
             going = np.ones(len(ys), bool)
             while going.any():
@@ -918,14 +920,28 @@ def _flanks(region):
                 going &= (y >= 0) & (y < height) & (x >= 0) & (x < width)
                 going[going] = region[y[going], x[going]]
                 run += going
-            hit.append((y.clip(0, height - 1), x.clip(0, width - 1)))
-        run = (run + 1) * np.hypot(dy, dx)
-        across = run < best
-        best[across] = run[across]
-        for side, (y, x) in enumerate(hit):
-            ends[side, 0, across] = y[across]
-            ends[side, 1, across] = x[across]
-    return tuple((end[0], end[1]) for end in ends)
+                going &= run * step <= 2 * shortest
+            ends[d, side] = y.clip(0, height - 1), x.clip(0, width - 1)
+        lengths[d] = run * step
+        shortest = np.minimum(shortest, lengths[d])
+    one, other = (
+        tuple(
+            ends[lengths.argmin(axis=0), side, axis, np.arange(len(ys))]
+            for axis in (0, 1)
+        )
+        for side in (0, 1)
+    )
+    open_across = (
+        (lengths <= 2 * shortest)
+        & bare[ends[:, 0, 0], ends[:, 0, 1]]
+        & bare[ends[:, 1, 0], ends[:, 1, 1]]
+    ).any(axis=0)
+    lying = fills[one] & fills[other] & ~open_across
+    under = np.zeros_like(region)
+    if lying.mean() >= ON_FILL_SHARE:
+        for y, x in (one, other):
+            under[y[lying], x[lying]] = True
+    return under
 
 
 def _chart_faults(chart, shots, table, judge):
@@ -997,18 +1013,12 @@ def _chart_faults(chart, shots, table, judge):
                 else:
                     continue
                 beside.append(_Beside(touch, paint_j, what))
-        if not filled and nexts:  # ruling:R1112-2
-            beside = [b for b in beside if b.paint != mark["stroke"]]
-            fills = np.zeros_like(region)
-            for b in beside:
-                fills |= b.touch
-            one, other_side = _flanks(region)
-            lying = fills[one] & fills[other_side]
-            under = np.zeros_like(region)
-            if lying.mean() >= ON_FILL_SHARE:
-                for end in (one, other_side):
-                    under[end[0][lying], end[1][lying]] = True
-            beside = [b for b in beside if (b.touch & under).sum() >= ADJ_PX]
+        if not filled and nexts:  # ruling:R1112-3
+            beside = [b for b in beside if b.paint[:3] != mark["stroke"][:3]]
+            if beside:
+                fills = np.logical_or.reduce([b.touch for b in beside])
+                under = _lain_on(region, fills, owner < 0)
+                beside = [b for b in beside if (b.touch & under).sum() >= ADJ_PX]
         for _, paint_j, what in beside:  # ruling:R1110-1
             pj = np.array(paint_j, dtype=float)
             seen = pj[3] * pj[:3] + (1 - pj[3]) * behind
