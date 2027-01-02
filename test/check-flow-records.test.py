@@ -519,6 +519,34 @@ class Sweeps(unittest.TestCase):
             self.assertGreaterEqual(dwelt - stopped, dwell)
         self.assertLess(clock[0], 2 * dwell + 6 * stop)
 
+    def test_a_clocked_page_gets_its_page_time_without_the_real_wait_1119(self):
+        waits, advanced = [], []
+
+        class Page:
+            def evaluate(self, js, arg=None):
+                if js == motion_access.TIMERS_JS:
+                    return 0
+                return False if js == motion_access.BUSY_JS else [0, 700]
+
+            def wait_for_timeout(self, ms):
+                waits.append(ms)
+
+        motion_access.sweep_together(
+            [
+                (
+                    Page(),
+                    lambda page: None,
+                    None,
+                    lambda ms, stride=0: advanced.append((ms, stride)),
+                )
+            ],
+            cap_ms=1000,
+            clock=lambda: 0,
+        )
+        self.assertGreater(sum(ms for ms, _ in advanced), 10000)
+        self.assertLess(sum(ms for ms, stride in advanced if not stride), 5000)
+        self.assertLess(sum(waits), 2 * motion_access.DWELL_MS)
+
 
 def strobe(hz, *, seconds=2, size=(48, 64), fps=60, colours=((0, 0, 0), (1, 1, 1))):
     t = np.arange(0, seconds, 1 / fps)
@@ -1791,9 +1819,53 @@ class ClockedLoad(unittest.TestCase):
             f" }}, {ms});"
         )
 
-    def test_a_timed_move_is_judged_by_the_set_clock_however_long_the_read_takes_1111(
-        self,
-    ):
+    def easing(self, ms=400):
+        return (
+            "const from = performance.now(), step = () => {"
+            f" const gone = Math.min(1, (performance.now() - from) / {ms});"
+            " document.querySelector('p').style.transform = `translateX(${100 * gone}px)`;"
+            " if (gone < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);"
+        )
+
+    def test_an_animated_advance_is_faulted_however_slow_and_a_cut_is_not_1119(self):
+        part = "const p = document.querySelector('p'); let n = 0;"
+        moves = {
+            "eased": self.easing(),
+            "animated": "p.animate([{ transform: 'none' },"
+            " { transform: 'translateX(100px)' }], 400);",
+            "cut": "p.style.transform = `translateX(${100 * (++n % 3)}px)`;",
+        }
+        cases = [(how, ms) for how in moves for ms in (2000, 5000, 10000)]
+        with flow.runner.chromium() as browser:
+            for how, ms in [*cases, ("cut", 1000), ("cut", 100)]:
+                with self.subTest(how=how, every_ms=ms):
+                    script = f"{part} setInterval(() => {{ {moves[how]} }}, {ms});"
+                    faults = self.read(browser, script).faults
+                    self.assertEqual(len(faults), int(how != "cut" or ms == 100))
+
+    def test_a_short_slide_is_faulted_whenever_it_starts_1119(self):
+        with flow.runner.chromium() as browser:
+            at = types.SimpleNamespace(
+                url="data:text/html,<p>On</p>",
+                timeout=flow.runner.LOAD_TIMEOUT_MS,
+                viewport_size={"width": 800, "height": 600},
+            )
+            opener = flow.Opener(browser, at)
+            load = flow.motion_base_load(opener, at, {}, None)
+            load.advance(motion_access.DWELL_MS)
+            for slides, late in enumerate(range(0, 1000, 25), 1):
+                with self.subTest(late_ms=late):
+                    load.page.evaluate(
+                        "() => { const p = document.createElement('p');"
+                        " document.querySelector('p').replaceWith(p);"
+                        f" setTimeout(() => {{ {self.easing(200)} }}, {late}); }}"
+                    )
+                    load.advance(1500, motion_access.STRIDE_MS)
+                    found = load.last(load.page)["scripted"]
+                    self.assertEqual(len(found), slides)
+            opener.close()
+
+    def test_real_waiting_adds_no_page_time_1119(self):
         from playwright.sync_api import Page
 
         wait = Page.wait_for_timeout
@@ -1801,10 +1873,18 @@ class ClockedLoad(unittest.TestCase):
         slowed = unittest.mock.patch.object(
             Page, "wait_for_timeout", lambda page, ms: wait(page, ms + 1500)
         )
+        seldom = f"setInterval(() => {{ {self.easing()} }}, 13000);"
+        with flow.runner.chromium() as browser, slowed:
+            self.assertEqual(self.read(browser, seldom).faults, [])
+
+    def test_a_part_moved_at_each_scroll_stop_is_faulted_1119(self):
+        drifting = (
+            "document.body.style.height = '6000px';"
+            "addEventListener('scroll', () => { document.querySelector('p')"
+            ".style.transform = `translateY(${scrollY * 0.4}px)`; });"
+        )
         with flow.runner.chromium() as browser:
-            self.assertEqual(len(self.read(browser, self.moving_every(200)).faults), 1)
-            with slowed:
-                self.assertEqual(self.read(browser, self.moving_every(500)).faults, [])
+            self.assertEqual(len(self.read(browser, drifting).faults), 1)
 
     def test_a_page_whose_own_timer_throws_is_still_read_1111(self):
         broken = "setTimeout(() => { null.x }, 50);"
