@@ -884,7 +884,6 @@ if (!clock || typeof clock.runFor !== 'function') {
   throw new Error("check-flow steps Playwright's in-page clock, globalThis.__pwClock.controller.runFor, which this Playwright lacks");
 }
 const real = globalThis.__pwClock.builtins;
-// #1111: runFor runs every due timer, then raises the first error a page's own threw.
 const run = (ms) => clock.runFor(ms).catch(() => {});
 """
 
@@ -948,6 +947,7 @@ CAROUSEL_BUILT_JS = (
 )
 
 
+# #1111
 ADVANCE_JS = "async (ms) => {" + CLOCK_JS + " await run(ms); }"
 
 HUNG_LOADING = "it hung loading on a stopped clock"
