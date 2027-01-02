@@ -41,3 +41,4 @@
 {"issue":"lucmoseley/design-vault-tracker#1112","filedAt":"2027-01-02T01:16:06.553Z","signature":null,"why":"A false pass in a chart read leaves no record: the check prints a passing ratio."}
 {"issue":"lucmoseley/design-vault-tracker#1116","filedAt":"2027-01-02T03:37:44.551Z","signature":null,"why":"A false pass or a wrong fault in an access read leaves no record of its own: the check prints an ordinary answer."}
 {"issue":"lucmoseley/design-vault-tracker#1127","filedAt":"2027-01-02T09:57:17.484Z","signature":null,"why":"The fault is a check that never returns, which a transcript shows only as a stopped command with no text of its own; the findings-log fingerprint clocked-step-unbounded counts its return."}
+{"issue":"lucmoseley/design-vault-tracker#1130","filedAt":"2027-01-02T10:54:44.358Z","signature":null,"why":"A false pass in the parts map leaves no record of its own: the check prints an ordinary answer."}

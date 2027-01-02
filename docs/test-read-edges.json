@@ -523,6 +523,10 @@
 			"test/rule-store-pointers.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/access-offview.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/all.sh": [
 			"test/chromium-suites.test.js",
 			"test/failed-files.test.js",
@@ -966,6 +970,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/contrast-tier01-scrolled.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/contrast-tier01-snapped-chart.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
