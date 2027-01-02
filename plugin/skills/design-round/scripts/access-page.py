@@ -81,6 +81,8 @@ const shadowed = (s) => s !== 'none' && s.split(/,(?![^(]*\))/).some((layer) => 
   const c = (layer.match(/rgba?\([^)]*\)/) || ['transparent'])[0];
   return painted(c) && /[1-9]/.test(layer.replace(c, ''));
 });
+const ringed = (cs) => shadowed(cs.boxShadow)
+  || (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 && painted(cs.outlineColor));
 const bold = (cs) => parseInt(cs.fontWeight, 10) >= BOLD_CUE;
 const italic = (cs) => cs.fontStyle !== 'normal';
 const textBesideOf = (a) => {
@@ -95,7 +97,7 @@ const cued = (a) => {
     const cs = css(e);
     return (/underline|overline/.test(cs.textDecorationLine) && painted(cs.textDecorationColor)) ||
       (parseFloat(cs.borderBottomWidth) > 0 && !/none|hidden/.test(cs.borderBottomStyle) && painted(cs.borderBottomColor)) ||
-      (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 && painted(cs.outlineColor)) || shadowed(cs.boxShadow) ||
+      ringed(cs) ||
       (painted(cs.backgroundColor) && backdrop(e).join() !== backdrop(e.parentElement).join()) || cs.backgroundImage !== 'none' ||
       bold(cs) !== bold(parent) || italic(cs) !== italic(parent);
   });

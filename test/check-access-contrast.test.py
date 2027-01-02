@@ -1317,6 +1317,67 @@ class Painted(unittest.TestCase):  # #1108
         self.assertEqual(self.after, self.before)
 
 
+class UnreadPaint(unittest.TestCase):  # #1110
+    @classmethod
+    def setUpClass(cls):
+        out, readings = measured(
+            "contrast-tier01-unread.html",
+            {"chart": ".chart", "unneeded-mark": ".band"},
+        )
+        found = out["vault.chart-contrast"]
+        cls.faults = [f["subject"] for f in found.faults]
+        cls.unmeasured = found.unmeasured
+        cls.ratios = {r.subject: r.ratio for r in readings if r.role == "chart mark"}
+
+    def named(self):
+        found = (
+            re.match(r"(.+?) in figure\S* (.+), so its", u) for u in self.unmeasured
+        )
+        return sorted((m[1], m[2]) for m in found if m)
+
+    def test_every_paint_with_no_fill_or_stroke_is_named_and_no_other(self):
+        pseudo = "is a painted pseudo-element"
+        browser = "is drawn by the browser"
+        boxed = "paints a box in a foreignObject"
+        ring = "is painted by a shadow or outline"
+        self.assertEqual(
+            self.named(),
+            sorted(
+                [
+                    ("polyline#marked", "draws markers"),
+                    ("image#picture", "draws an image"),
+                    ("div#boxed", boxed),
+                    ("foreignObject#painted-fo", boxed),
+                    ("div#before::before", pseudo),
+                    ("div#after::after", pseudo),
+                    ("div#icon::before", pseudo),
+                    ("figure#own::before", pseudo),
+                    ("progress#done", browser),
+                    ("meter#level", browser),
+                    ("video#clip", browser),
+                    ("iframe#frame", browser),
+                    ("object#thing", browser),
+                    ("embed#plug", browser),
+                    ("div#shadow", ring),
+                    ("div#ring", ring),
+                ]
+            ),
+        )
+
+    def test_a_line_lying_wholly_on_a_bar_is_read_as_it_shows_on_the_bar(self):
+        self.assertEqual(
+            sorted(self.faults), ["polyline#faint-over", "polyline#sheer-over"]
+        )
+        for line in ("polyline#clear-over", "polyline#dim-over"):
+            self.assertIn(line, self.ratios)
+
+    def test_a_needed_line_with_nothing_to_read_it_against_cannot_be_measured(self):
+        self.assertEqual(
+            [u.split(" ")[0] for u in self.unmeasured if "next to it" in u],
+            ["line#on-stroke"],
+        )
+
+
 class Unneeded(unittest.TestCase):  # #507
     def chart(self, key):
         code, out, err, found = DONE[key]

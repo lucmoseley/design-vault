@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Chart paint with no fill or stroke to read</title>
+<style>
+body { margin: 20px; background: #fff; color: #111; font: 16px/1.5 sans-serif; }
+.chart { margin: 0 0 12px; position: relative; width: 300px; }
+svg { display: block; }
+#before::before, #after::after, .band::before { content: ""; display: block; width: 40px; height: 20px; background: #eee; }
+#icon::before { content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'/%3E"); }
+#words::before { content: "Total: "; }
+.clear::after { content: ""; display: table; }
+#faux::after { content: ""; width: 9px; height: 9px; background: #eee; }
+#plot::before { content: ""; display: block; width: 200px; height: 6px; background: #eee; }
+#own::before { content: ""; display: block; width: 200px; height: 6px; box-shadow: 0 0 0 1px #eee; }
+</style>
+<h1>Chart paint with no fill or stroke to read</h1>
+<figure class="chart" id="dots"><svg width="300" height="40">
+  <defs><marker id="dot" markerWidth="8" markerHeight="8" refX="4" refY="4"><circle cx="4" cy="4" r="4" fill="#eee"/></marker></defs>
+  <polyline id="marked" fill="none" stroke="#0057b8" stroke-width="3" marker-mid="url(#dot)" points="10,20 130,20 250,20"/>
+  <polyline id="no-such" fill="none" stroke="#0057b8" stroke-width="3" marker-mid="url(#gone)" points="10,32 130,32 250,32"/>
+</svg></figure>
+<figure class="chart" id="boxes"><svg width="300" height="60">
+  <polyline fill="none" stroke="#0057b8" stroke-width="3" points="10,50 250,50"/>
+  <image id="picture" x="10" y="0" width="20" height="20" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"/>
+  <foreignObject x="50" y="0" width="60" height="30"><div id="boxed" style="width:40px;height:20px;background:#eee"></div></foreignObject>
+  <foreignObject id="painted-fo" x="220" y="0" width="20" height="20" style="background:#eee"></foreignObject>
+  <rect id="faux" x="250" y="0" width="9" height="9" fill="none"/>
+  <foreignObject x="120" y="0" width="90" height="30"><div id="label">Wrapped label</div></foreignObject>
+</svg></figure>
+<figure class="chart" id="pseudo"><svg width="300" height="20"><polyline fill="none" stroke="#0057b8" stroke-width="3" points="10,10 250,10"/></svg>
+  <div id="before"></div><div id="after"></div><div id="icon"></div><div id="words">9</div><div class="clear" id="cleared"></div>
+  <div class="band" id="decor"></div>
+</figure>
+<figure class="chart" id="own"><svg width="300" height="20"><polyline fill="none" stroke="#0057b8" stroke-width="3" points="10,10 250,10"/></svg></figure>
+<figure class="chart" id="native"><svg width="300" height="20"><polyline fill="none" stroke="#0057b8" stroke-width="3" points="10,10 250,10"/></svg>
+  <progress id="done" value="3" max="10"></progress> <meter id="level" value="3" max="10"></meter>
+  <div id="shadow" style="width:40px;height:8px;box-shadow:0 0 0 2px #eee"></div>
+  <div id="ring" style="width:40px;height:8px;outline:2px solid #eee"></div>
+  <video id="clip" width="20" height="20"></video> <iframe id="frame" width="20" height="20"></iframe>
+  <object id="thing" width="20" height="20" style="display:inline-block"></object> <embed id="plug" width="20" height="20" type="image/svg+xml" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E">
+  <div id="card" style="box-shadow:0 0 0 1px #eee"><div style="width:40px;height:8px;background:#222"></div></div>
+</figure>
+<figure class="chart" id="over"><svg width="300" height="100">
+  <rect id="bar" x="10" y="10" width="280" height="80" fill="#222"/>
+  <polyline id="faint-over" fill="none" stroke="#333" stroke-width="3" points="30,30 270,30"/>
+  <polyline id="clear-over" fill="none" stroke="#eee" stroke-width="3" points="30,60 270,60"/>
+  <polyline id="sheer-over" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="3" points="30,75 270,75"/>
+  <line x1="10" y1="96" x2="290" y2="96" stroke="#0057b8" stroke-width="3"/>
+</svg></figure>
+<figure class="chart" id="orange"><svg width="300" height="60">
+  <rect x="10" y="10" width="280" height="30" fill="#d06a28"/>
+  <polyline id="dim-over" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="3" points="30,25 270,25"/>
+  <line x1="10" y1="56" x2="290" y2="56" stroke="#0057b8" stroke-width="3"/>
+</svg></figure>
+<figure class="chart" id="thick"><svg width="300" height="80">
+  <line x1="10" y1="30" x2="290" y2="30" stroke="#222" stroke-width="40"/>
+  <line id="on-stroke" x1="30" y1="25" x2="270" y2="25" stroke="#eee" stroke-width="3"/>
+  <line class="band" x1="30" y1="38" x2="270" y2="38" stroke="#eee" stroke-width="3"/>
+</svg></figure>
+<figure class="chart band" id="plot"><svg width="300" height="20"><polyline fill="none" stroke="#0057b8" stroke-width="3" points="10,10 250,10"/></svg></figure>
+</html>

@@ -346,6 +346,22 @@ MARK_JS = (
     || SIDES.some((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`]));
   const container = (m) => [...m.querySelectorAll('*')].some((e) => shown(e) && opacity(e) > 0 && (e.matches('svg') || paintsBox(css(e))));
   const withAlpha = (c, a) => [...c.slice(0, 3), c[3] * a];
+  const boxShows = (cs) => paintsBox(cs) || ringed(cs);
+  const pseudoPaints = (m) => (m instanceof SVGElement ? [] : ['::before', '::after']).filter((p) => {
+    const cs = getComputedStyle(m, p);
+    return !/^(none|normal)$/.test(cs.content) && cs.display !== 'none' && cs.visibility === 'visible'
+      && parseFloat(cs.opacity) > 0 && (/url\(/.test(cs.content) || boxShows(cs));
+  });
+  const drawsMarkers = (m, cs) => m.matches('path, line, polyline, polygon') && [cs.markerStart, cs.markerMid, cs.markerEnd]
+    .some((v) => document.getElementById((/#([^"')]+)/.exec(v) || [])[1])?.matches('marker:not(:empty)'));
+  const otherPaint = (m, cs) => {
+    if (m.matches('image')) return 'draws an image';
+    if (m.matches('progress, meter, video, iframe, object, embed')) return 'is drawn by the browser';
+    if (m.closest('foreignObject') && !m.closest('foreignObject svg')) return boxShows(cs) ? 'paints a box in a foreignObject' : null;
+    if (drawsMarkers(m, cs)) return 'draws markers';
+    if (!m.closest('svg') && !container(m) && !paintsBox(cs) && ringed(cs)) return 'is painted by a shadow or outline';
+    return null;
+  };
   const seen = (paint) => (paint && paint[3] === 0 ? null : paint);
   const enclosesArea = (m, cs) => {
     if (m.localName === 'line') return false;
@@ -367,15 +383,24 @@ MARK_JS = (
       continue;
     }
     const used = window.__contrastUsedCharts?.indexOf(c) ?? -1, marks = [], patterned = [];
-    const unread = [...c.querySelectorAll('use')].filter((u) => !u.closest('defs, clipPath, mask, marker, pattern, symbol') && shown(u)).map(named);
+    const unread = [...c.querySelectorAll('use')].filter((u) => !u.closest('defs, clipPath, mask, marker, pattern, symbol') && shown(u))
+      .map((u) => ({ subject: named(u), why: 'draws a symbol, a whole svg or another file' }));
     let unneededFound = false;
     const isUnneeded = (m) => { for (let e = m; e && e !== c; e = e.parentElement) if (e.contrastUnneeded || unneeded.some((s) => e.matches(s))) return true; return false; };
-    for (const m of c.querySelectorAll('*')) {
-      if (!shown(m)) continue;
+    const leaveUnread = (m, subject, why) => {
+      if (isUnneeded(m) || (m === c && unneeded.some((s) => c.matches(s)))) unneededFound = true;
+      else unread.push({ subject, why });
+    };
+    for (const m of [c, ...c.querySelectorAll('*')]) {
+      if (!shown(m) || m.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
+      for (const p of pseudoPaints(m)) leaveUnread(m, `${named(m)}${p}`, 'is a painted pseudo-element');
+      if (m === c) continue;
       const cs = css(m), o = opacity(m);
+      const other = otherPaint(m, cs);
+      if (other) leaveUnread(m, named(m), other);
       let fill = null, stroke = null;
       if (m.closest('svg')) {
-        if (!m.matches(SHAPES) || m.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
+        if (!m.matches(SHAPES)) continue;
         if (cs.fill !== 'none' && enclosesArea(m, cs)) fill = solid(cs.fill) ? withAlpha(rgba(cs.fill), parseFloat(cs.fillOpacity) * o) : 'pattern';
         if (cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0) stroke = solid(cs.stroke) ? withAlpha(rgba(cs.stroke), parseFloat(cs.strokeOpacity) * o) : 'pattern';
       } else {
@@ -928,8 +953,10 @@ def _chart_faults(chart, shots, table, judge):
         if bare.sum() >= ADJ_PX:
             ratios = colour_space.contrast(colour, ground_px[bare])
             i = int(np.argmin(ratios))
-            nexts.append((float(ratios[i]), "the chart's ground", ground_px[bare][i]))
-        if filled:
+            nexts.append(
+                (float(ratios[i]), "the chart's ground", ground_px[bare][i], colour)
+            )
+        if filled or not nexts:  # ruling:R1110-1
             for j in np.unique(owner[edge & (owner >= 0)]):
                 other = marks.get(int(j))
                 for p in (0, 1):
@@ -949,12 +976,20 @@ def _chart_faults(chart, shots, table, judge):
                         continue
                     pj = np.array(paint_j, dtype=float)
                     seen = pj[3] * pj[:3] + (1 - pj[3]) * behind
+                    on = colour
+                    if not filled:
+                        on = paint[3] * paint[:3] + (1 - paint[3]) * seen
                     nexts.append(
-                        (float(colour_space.contrast(colour, seen)), what, seen)
+                        (float(colour_space.contrast(on, seen)), what, seen, on)
                     )
         if not nexts:
+            if not mark.get("unneeded"):
+                doubts.append(
+                    f"{mark['subject']} has neither the chart's ground nor another mark's fill next to it, "
+                    "so its contrast was not read"
+                )
             continue
-        ratio, what, seen = min(nexts, key=lambda t: t[0])
+        ratio, what, seen, colour = min(nexts, key=lambda t: t[0])
         detail = (
             f"is {ratio:.2f}:1 ({maths.hexed(colour)}) against {what} ({maths.hexed(seen)}) next "
             f"to it; {table.mark:g}:1 needed"
@@ -1529,10 +1564,10 @@ def measure(page, table, *, parts, absent, texts, fresh):
             chart_q.unmeasured.append(f"{c['subject']} {REDRAWN}")
         if not (c["why"] or c["marks"] or c["patterned"] or c["unread"]):
             chart_q.unmeasured.append(f"{c['subject']} {NOTHING_READ}")
-        for m in c.get("unread", []):
-            chart_q.unmeasured.append(
-                f"{m} in {c['subject']} draws a symbol, a whole svg or another file, so its paint was not read"
-            )
+        chart_q.unmeasured.extend(
+            f"{u['subject']} in {c['subject']} {u['why']}, so its paint was not read"
+            for u in c.get("unread", [])
+        )
         for m in c.get("patterned", []):
             chart_q.unmeasured.append(
                 f"{m} in {c['subject']} is painted with a gradient or pattern, so its colour is not one"

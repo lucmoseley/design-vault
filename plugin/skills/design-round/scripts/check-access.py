@@ -120,7 +120,8 @@ measure. It measures each question at both:
   draws included, and each HTML box holding no shown painted box or svg,
   painted with a fill or a stroke, is read in a shot painting each in
   colours of its own: a filled mark against the ground, the stroke round it
-  and every filled mark beside it, a line only against the ground, at the
+  and every filled mark beside it, a line against the ground, or against
+  the filled marks beside it where it has no ground beside it, at the
   table's figure. A shape whose fill encloses no area is a line. The box
   holding every other mark is the plot's ground, unless it is an open line or
   curve. Ground outside the chart's own box is read only where a mark has none
@@ -137,7 +138,10 @@ measure. It measures each question at both:
   chart whose marks show in none of its shots or are replaced by the page
   between them, cannot be measured; nor can a <use> of a symbol, a whole svg
   or another file, the marks a <use> draws where its shapes alone do not redraw
-  the chart alike, or a chart holding no paint to read. Each chart and its box keep their size
+  the chart alike, or a chart holding no paint to read; nor can markers, an SVG
+  image, a painted pseudo-element, a box in a foreignObject or painted only by
+  a shadow or outline, a progress, meter, video, iframe, object or embed, or a
+  line with neither ground nor filled mark beside it. Each chart and its box keep their size
   while it is shot. A mark outside what a scrolling box shows is
   scrolled into it, shot and read there, as are the text and edges
   vault.contrast and vault.control-edges read and the controls, state marks and
