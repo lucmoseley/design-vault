@@ -1038,7 +1038,6 @@ class PageQuiet(unittest.TestCase):
 SHARED = None
 RUN_S = 120  # guess, #181
 BOUND_S = 0.2  # guess, #1115
-# The browser kill never frees a `new_page` call, so waiting on it is delay: #1115
 NO_UNWIND_S = 0.1  # guess, #1115
 
 
