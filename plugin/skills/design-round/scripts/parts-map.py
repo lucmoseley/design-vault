@@ -10,8 +10,11 @@ with a touch screen, lets it settle as conditions.py does, and lists each
 part:
 
 - every part a visitor can act on: a link, button, form control, summary, an
-  element with an ARIA widget role, an inline `onclick`, a click listener the
-  page added (`addEventListener`, React's `onClick` or Vue's), and an iframe,
+  element with an ARIA widget role a visitor operates (gridcell, tabpanel,
+  progressbar and separator, which hold or report, are not), an element inside
+  a link or button that takes focus by a tabindex of 0 or more (a focusable
+  element anywhere else, such as a scrolling region, needs another of these),
+  an inline `onclick`, a click listener the page added (`addEventListener`, React's `onClick` or Vue's), and an iframe,
   whose own parts are not read. A disabled control cannot be acted on. A
   listener alone makes nothing actable where it delegates: on the root, on an
   element holding every other part a visitor can act on, or on one that holds
@@ -102,7 +105,10 @@ vault.one-target that would have passed answers "not judged".
 
 It answers vault.one-target. A part fails it where it sits in another
 actable part: in the markup, or with that part's click area on two or more
-of its sides, as for a button flush in a card's corner.
+of its sides, as for a button flush in a card's corner. A tree item in another
+item's child group does neither against it. An element that only a listener
+acts on, all a tree item holds besides its child group, is the item's own row
+and no second part, where the item has no listener.
 
 Each part gets an id, p1 onwards in document order, that says nothing of what
 it does; gate.js tally compares the critics' vault.affordance answers with it.
@@ -145,6 +151,7 @@ form = siblings.load(HERE, "drive-form.py")
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 page_shot = siblings.load(HERE, "page-shot.py")
+stepped = siblings.load(HERE, "stepped.py")
 
 KEY_FILES = (
     "key.txt",
@@ -313,10 +320,13 @@ MAP_JS = (
 PATH_JS_HERE
 POINTER_JS_HERE
 HOLDS_JS_HERE
+TREE_JS_HERE
   const inScope = (el) => !opened || opened.some((d) => holds(d, el));
-  const ACTION = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
-    '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
-    '[role=option], [role=combobox], [role=slider], [role=textbox], iframe';
+  const ACTION = NAMED_TARGET_JSON + ', iframe';
+  // The HTML standard bars a descendant with a tabindex from both: https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element
+  const nestedStop = (el) => !el.matches(ACTION) && el.hasAttribute('tabindex') && el.tabIndex >= 0 &&
+    !!el.parentElement.closest('a[href], button, [role=link], [role=button]');
+  const isAction = (el) => el.matches(ACTION) || nestedStop(el);
   const CLICKS = REACT_PROPS_JSON;
   const EVENTS = ACT_EVENTS_JSON;
   const css = (el) => getComputedStyle(el);
@@ -334,10 +344,13 @@ HOLDS_JS_HERE
   const all = [...document.body.querySelectorAll('*')].filter((el) => !el.closest('svg') || el.localName === 'svg');
   const listened = (el) => el !== document.body && (el.__partsMapClick || frameworkClick(el) || EVENTS.some((k) => typeof el['on' + k] === 'function'));
   const delegated = new Set(delegatedPaths.map(atPath));
-  const marked = all.filter((el) => (el.matches(ACTION) || listened(el) || delegated.has(el)) && !disabled(el) && shown(el)); // ruling:R925-1
+  const clicked = (el) => listened(el) || delegated.has(el);
+  const isItemRow = (el) => !isAction(el) && el.parentElement.matches('[role=treeitem]') && !clicked(el.parentElement) &&
+    [...el.parentElement.children].every((c) => c === el || c.matches('[role=group]'));
+  const marked = all.filter((el) => (isAction(el) || (clicked(el) && !isItemRow(el))) && !disabled(el) && shown(el)); // ruling:R925-1
   const holdsPart = (el) => marked.some((o) => o !== el && el.contains(o));
   const holdsEveryPart = (el) => marked.every((o) => el.contains(o));
-  const actable = new Set(marked.filter((el) => el.matches(ACTION) || (!holdsEveryPart(el) && (!holdsPart(el) || showsPointer(el))))); // ruling:R864-1
+  const actable = new Set(marked.filter((el) => isAction(el) || (!holdsEveryPart(el) && (!holdsPart(el) || showsPointer(el))))); // ruling:R864-1
   const actableOf = (el) => { for (let e = el; e; e = e.parentElement) if (actable.has(e)) return e; return null; };
 
   // A fragment indicates the element with that id, else an <a> with that name, else the top for `top`: https://html.spec.whatwg.org/multipage/browsing-the-web.html#the-indicated-part-of-the-document
@@ -356,6 +369,7 @@ HOLDS_JS_HERE
   const roleOf = (el) => {
     if (el.getAttribute('role')) return el.getAttribute('role');
     const t = el.localName;
+    if (nestedStop(el)) return 'focusable ' + t;
     if (t === 'a') return el.hasAttribute('href') ? 'link' : 'a';
     if (t === 'input') return { checkbox: 'checkbox', radio: 'radio', range: 'slider', button: 'button', submit: 'button', reset: 'button', image: 'button' }[el.type] || 'textbox';
     return { button: 'button', select: 'combobox', textarea: 'textbox', summary: 'button', iframe: 'iframe' }[t] ||
@@ -446,7 +460,8 @@ HOLDS_JS_HERE
   // guess, #501
   const BESIDE_PX = 4;
   for (const [i, p] of parts.entries()) {
-    const outer = actableOf(p.el.parentElement);
+    let outer = actableOf(p.el.parentElement);
+    while (outer && inChildGroup(p.el, outer)) outer = actableOf(outer.parentElement);
     p.inside = outer ? index.get(outer) : null;
     p.hit = null;
     p.takenBy = [];
@@ -470,7 +485,7 @@ HOLDS_JS_HERE
     const around = new Map();
     for (const [x, y] of [[r.left - BESIDE_PX, r.top + r.height / 2], [r.right + BESIDE_PX, r.top + r.height / 2], [r.left + r.width / 2, r.top - BESIDE_PX], [r.left + r.width / 2, r.bottom + BESIDE_PX]]) {
       const by = landing(x, y)?.part;
-      if (by !== undefined && by !== i) around.set(by, (around.get(by) || 0) + 1);
+      if (by !== undefined && by !== i && !inChildGroup(p.el, parts[by].el)) around.set(by, (around.get(by) || 0) + 1);
     }
     p.enclosedBy = [...around].find(([by, sides]) => sides >= 2 && (!inScope(p.el) || inScope(parts[by].el)))?.[0] ?? null;
   }
@@ -486,6 +501,8 @@ HOLDS_JS_HERE
 """.replace("PATH_JS_HERE", PATH_JS)
     .replace("POINTER_JS_HERE", POINTER_JS)
     .replace("HOLDS_JS_HERE", details.HOLDS_JS)
+    .replace("TREE_JS_HERE", prelude.TREE_JS)
+    .replace("NAMED_TARGET_JSON", json.dumps(prelude.NAMED_TARGET))
     .replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS))
     .replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 )
@@ -674,8 +691,7 @@ class Follower:
                     )
                 )
                 flying = opened.enter_context(form.in_flight(page))
-                page.clock.install(time=now - CLOCK_LEAD_S)
-                page.clock.pause_at(now)
+                stepped.set_clock(page.context, now, paused=True, lead_s=CLOCK_LEAD_S)
                 page.goto(self.at.url, wait_until="load")
                 loads.append(Load(page, flying))
             yield Twins(*loads)

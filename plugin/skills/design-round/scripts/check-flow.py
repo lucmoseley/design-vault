@@ -732,9 +732,7 @@ class Opener:
         self.contexts.append(ctx)
         if clock:
             start = runner.start_time(self.browser)
-            ctx.clock.install(time=start)
-            ctx.clock.pause_at(start)
-            ctx.add_init_script(stepped.MOVE_ON_JS)
+            stepped.set_clock(ctx, start, paused=True)
             ctx.add_init_script(SCROLL_ASKED_INIT)
         for js in init:
             ctx.add_init_script(js)

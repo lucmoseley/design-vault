@@ -2035,6 +2035,14 @@ class Questions(unittest.TestCase):
             )
         )
 
+    def test_1130_a_small_child_tree_item_and_a_link_in_a_tree_item_or_text_box_pass(
+        self,
+    ):
+        subjects = [s for s, _ in self.only_fault("target", "vault.target-size")]
+        self.assertEqual(
+            [s for s in subjects if re.search(r"\b(li|guide|draft)\b", s)], []
+        )
+
     def test_each_width_prints_one_stderr_line_834(self):
         _, stdout, stderr, _ = DONE["touch"]
         self.assertEqual(

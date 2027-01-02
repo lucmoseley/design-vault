@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>tree-buttons</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+</style>
+<ul role="tree" aria-label="Rooms">
+  <li role="treeitem" aria-expanded="true" tabindex="0"><span>Upstairs</span> <button type="button">Book upstairs</button>
+    <ul role="group">
+      <li role="treeitem" aria-expanded="true" tabindex="-1"><span>Dorms</span> <button type="button">Book dorms</button>
+        <ul role="group">
+          <li role="treeitem" tabindex="-1">Sea dorm</li>
+        </ul>
+      </li>
+      <li role="treeitem" tabindex="-1">Loft</li>
+    </ul>
+  </li>
+  <li role="treeitem" tabindex="-1">Garden room</li>
+</ul>
