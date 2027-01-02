@@ -64,7 +64,7 @@ ADJ_PX = 2  # guess, #501
 RING_REACH = maths.BLEND_PX + RING_PX
 CHART_EDGE = 1
 BAND_PX = 8  # guess, #1108; ruling:R1108-1
-ON_FILL_SHARE = 0.25  # guess, #1112; ruling:R1112-1
+ON_FILL_SHARE = 0.25  # guess, #1112; ruling:R1112-2
 SCROLL_SLACK = 0.5  # guess, #1061
 ID_BLUE = 167  # guess, #501
 FILL_SIDE = 2048  # guess, #505
@@ -904,7 +904,35 @@ def _mark_pixels(ids_px, ground_px, marks):
     return owner, part
 
 
+_Beside = collections.namedtuple("_Beside", "touch paint what")
 _Found = collections.namedtuple("_Found", "faults exempt readings shown doubts")
+
+
+def _flanks(region):
+    ys, xs = np.nonzero(region)
+    height, width = region.shape
+    best = np.full(len(ys), np.inf)
+    ends = np.zeros((2, 2, len(ys)), int)
+    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        run = np.zeros(len(ys))
+        hit = []
+        for sign in (1, -1):
+            y, x = ys.copy(), xs.copy()
+            going = np.ones(len(ys), bool)
+            while going.any():
+                y[going] += sign * dy
+                x[going] += sign * dx
+                going &= (y >= 0) & (y < height) & (x >= 0) & (x < width)
+                going[going] = region[y[going], x[going]]
+                run += going
+            hit.append((y.clip(0, height - 1), x.clip(0, width - 1)))
+        run = (run + 1) * np.hypot(dy, dx)
+        across = run < best
+        best[across] = run[across]
+        for side, (y, x) in enumerate(hit):
+            ends[side, 0, across] = y[across]
+            ends[side, 1, across] = x[across]
+    return tuple((end[0], end[1]) for end in ends)
 
 
 def _chart_faults(chart, shots, table, judge):
@@ -975,11 +1003,19 @@ def _chart_faults(chart, shots, table, judge):
                     )
                 else:
                     continue
-                beside.append((int(touch.sum()), paint_j, what))
-        if not filled and nexts:  # ruling:R1112-1
-            beside = [b for b in beside if b[1] != mark["stroke"]]
-            if sum(b[0] for b in beside) < ON_FILL_SHARE * edge.sum():
-                beside = []
+                beside.append(_Beside(touch, paint_j, what))
+        if not filled and nexts:  # ruling:R1112-2
+            beside = [b for b in beside if b.paint != mark["stroke"]]
+            fills = np.zeros_like(region)
+            for b in beside:
+                fills |= b.touch
+            one, other_side = _flanks(region)
+            lying = fills[one] & fills[other_side]
+            under = np.zeros_like(region)
+            if lying.mean() >= ON_FILL_SHARE:
+                for end in (one, other_side):
+                    under[end[0][lying], end[1][lying]] = True
+            beside = [b for b in beside if (b.touch & under).sum() >= ADJ_PX]
         for _, paint_j, what in beside:  # ruling:R1110-1
             pj = np.array(paint_j, dtype=float)
             seen = pj[3] * pj[:3] + (1 - pj[3]) * behind
