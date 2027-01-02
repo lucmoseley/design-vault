@@ -29,9 +29,9 @@ LOOPS_BLIND = (
     "new Date() never ends"
 )
 STUCK = f"a frame never ended: {LOOPS_BLIND}"
-# guess, #1127
+# measured: at 1000, a page reading 1300 times a frame lost its slide's fault, #1127 ruling:R1127-1
 MOVE_ON_JS = r"""(() => {
-  const MOST = 1000, STEP = 1;
+  const MOST = 100000, STEP = 1;
   const perf = performance.now.bind(performance);
   let at = -1, reads = 0, ahead = 0, last = 0, stamp = 0;
   const now = () => {
@@ -42,20 +42,20 @@ MOVE_ON_JS = r"""(() => {
     return last;
   };
   performance.now = now;
-  const D = Date, realNow = D.now.bind(D), Made = D.prototype.constructor;
+  const D = Date, realNow = D.now.bind(D), Native = D.prototype.constructor;
   const date = () => {
     now();
     stamp = Math.max(stamp, realNow() + Math.floor(ahead));
     return stamp;
   };
-  const moved = new Proxy(D, {
-    construct: (_, args, made) =>
-      Reflect.construct(Made, args.length ? args : [date()], made === moved ? Made : made),
-    apply: () => new Made(date()).toString(),
+  const counted = new Proxy(D, {
+    construct: (_, args, target) =>
+      Reflect.construct(Native, args.length ? args : [date()], target === counted ? Native : target),
+    apply: () => new Native(date()).toString(),
   });
   D.now = date;
-  D.prototype.constructor = moved;
-  globalThis.Date = moved;
+  D.prototype.constructor = counted;
+  globalThis.Date = counted;
 })()"""
 
 

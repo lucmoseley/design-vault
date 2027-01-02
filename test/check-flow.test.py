@@ -2312,6 +2312,8 @@ class Stepping(unittest.TestCase):
         proc, data, _ = run("busy-wait.html")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(data["pauses"], [])
+        _, smooth, _ = run("smooth.html")
+        self.assertAlmostEqual(data["length_ms"], smooth["length_ms"], delta=3 * STEP)
 
     def test_a_script_looping_without_reading_the_clock_is_named_and_ended(self):
         with (
