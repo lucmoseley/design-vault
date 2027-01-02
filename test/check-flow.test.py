@@ -3,6 +3,7 @@ import bisect
 import contextlib
 import datetime
 import functools
+import hashlib
 import http.server
 import io
 import itertools
@@ -1845,12 +1846,17 @@ class Sweep(unittest.TestCase):
 
 
 class SteppedPictures(unittest.TestCase):
+    LOADS = 4  # measured: off the tick step, 3 of 3 runs of 4 loads differed, #1120
+    PICTURES = 8  # guess, #1120
+
     def test_every_load_draws_the_same_pictures_1120(self):
         films = []
-        for _ in range(4):
+        for _ in range(self.LOADS):
             with stepped_page("flicker.html") as player:
-                films.append([player.picture() for _ in range(8)])
-        self.assertEqual(films[1:], films[:1] * 3)
+                pictures = [player.picture() for _ in range(self.PICTURES)]
+            films.append([hashlib.sha256(p.encode()).hexdigest() for p in pictures])
+        self.assertEqual(len(set(films[0])), self.PICTURES)
+        self.assertEqual(films, films[:1] * self.LOADS)
 
 
 FROM = "M 0 300 C 0 233 0 167 0 100 C 0 45 45 0 100 0 C 155 0 200 45 200 100 Z"
