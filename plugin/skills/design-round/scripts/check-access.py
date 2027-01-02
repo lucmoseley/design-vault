@@ -1843,6 +1843,7 @@ def judge(got, shots, measured, table):
             unread[f"{subject} lies off the screenshot"] = None
         elif sides is not None:
             drawn = maths.drawn_sides(shot, behind, boxes)
+            faintest.setdefault(boxes[0]["group"], None)
             long_edges.setdefault(boxes[0]["group"], []).append(
                 (edge, boxes, behind, shot, drawn)
             )
@@ -1861,6 +1862,8 @@ def judge(got, shots, measured, table):
                 read.append((edge, boxes))
         if read:
             faintest[key] = min(read, key=lambda r: r[0].ratio)
+        else:
+            del faintest[key]
     out["vault.control-edges"].unmeasured.extend(unread)
     for edge, boxes in faintest.values():
         subject = boxes[0]["subject"]
