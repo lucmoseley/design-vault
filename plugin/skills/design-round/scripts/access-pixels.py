@@ -76,7 +76,21 @@ def window(image, rect):
     return image[top:bottom, left:right]
 
 
+# #1100
+BODY_SCROLLS_JS = """() => {
+  const d = document.documentElement, b = document.body;
+  if (!b) return false;
+  const root = getComputedStyle(d), own = getComputedStyle(b);
+  const scrolls = (whole, shows, flow) => whole > shows && /auto|scroll/.test(flow);
+  const stays = (past, flow) => !past || /hidden|clip/.test(flow);
+  return (scrolls(b.scrollHeight, b.clientHeight, own.overflowY) || scrolls(b.scrollWidth, b.clientWidth, own.overflowX))
+    && stays(d.scrollHeight > innerHeight, root.overflowY) && stays(d.scrollWidth > d.clientWidth, root.overflowX);
+}"""
+
+
 def full_page(page, regions):
+    if page.evaluate(BODY_SCROLLS_JS):
+        return Frame.tiled([page_shot.shot(page, animations="disabled")], regions)
     return Frame.tiled(list(page_shot.tiles(page, animations="disabled")), regions)
 
 

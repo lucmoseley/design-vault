@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A body that keeps its overflow because html clips across</title>
+<style>
+  html { overflow-x: clip; }
+  body { margin: 0; height: 100px; overflow-y: auto; background: #ffffff; font: 16px sans-serif; }
+  p { margin: 0; padding-top: 400px; color: #dddddd; }
+</style>
+</head>
+<body>
+<p id="past-body">Faint words past the body box</p>
+</body>
+</html>

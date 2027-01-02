@@ -33,6 +33,7 @@ WATCH_S = 0.1
 CHROMIUM_WORKERS = 4
 # guess, #431
 SLACK_S = 1
+TEST_UNWOUND_S = 2.5  # guess above a measured under-0.3 s unwind, #733
 # guess, #431
 JOURNAL_S = 10
 # guess, #742

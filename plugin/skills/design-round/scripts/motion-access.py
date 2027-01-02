@@ -116,26 +116,32 @@ def sweep(page, cap_ms, read=lambda page: None):
 
 def sweep_together(pages, cap_ms, clock=time.monotonic):
     dwelling = []
-    for page, read, *last in pages:
-        settle = _settler(page, cap_ms)
+    for page, read, *more in pages:
+        last, advance = (*more, None, None)[:2]
+        settle = _settler(page, cap_ms, advance)
         _scroll_through(page, settle, read)
         dwell_ms = max(DWELL_MS, page.evaluate(TIMERS_JS, TIMER_CAP_MS))
         due = clock() + dwell_ms / 1000
-        dwelling.append((page, last[0] if last else read, settle, due))
+        dwelling.append((page, last or read, settle, advance, dwell_ms, due))
     reads = []
-    for page, read, settle, due in dwelling:
+    for page, read, settle, advance, dwell_ms, due in dwelling:
         page.wait_for_timeout(max(0, (due - clock()) * 1000))
+        if advance:
+            advance(dwell_ms)
         settle()
         reads.append(read(page))
     return reads
 
 
-def _settler(page, cap_ms):
-    rewrites = True
+def _settler(page, cap_ms, advance):
+    # #1111
+    rewrites = advance is None
 
     def settle():
         nonlocal rewrites
         page.wait_for_timeout(POLL_MS)
+        if advance:
+            advance(POLL_MS)
         waited = 0
         while page.evaluate(BUSY_JS, [POLL_MS, rewrites]):
             if waited >= cap_ms:
