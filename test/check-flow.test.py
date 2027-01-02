@@ -1844,6 +1844,15 @@ class Sweep(unittest.TestCase):
         self.assertEqual(shown, "in")
 
 
+class SteppedPictures(unittest.TestCase):
+    def test_every_load_draws_the_same_pictures_1120(self):
+        films = []
+        for _ in range(4):
+            with stepped_page("flicker.html") as player:
+                films.append([player.picture() for _ in range(8)])
+        self.assertEqual(films[1:], films[:1] * 3)
+
+
 FROM = "M 0 300 C 0 233 0 167 0 100 C 0 45 45 0 100 0 C 155 0 200 45 200 100 Z"
 TO = "M 0 300 C 0 283 0 267 0 250 C 0 167 67 100 150 100 C 233 100 300 167 300 250 Z"
 
