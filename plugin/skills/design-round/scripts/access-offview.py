@@ -1,9 +1,3 @@
-"""Read what lies out of view, a boxful at a time.
-
-A reader registers its items as a list of `{el, pseudoRect?}` on `window`, walks `boxfuls` to bring
-each into view and read it there, and asks `unreached` what to say about the items it never read.
-"""
-
 import collections
 import os
 
@@ -68,7 +62,6 @@ VIEW_JS = r"""
   return { judge: judged, moved: view.was.size > 0 };
 }
 """
-# `shiftOf(scrollers)` gives how far the stepping has carried what those scrollers hold.
 SHIFT_JS = r"""
 const shiftOf = (boxes) => boxes.reduce((by, s) => {
   const from = window.__offView?.was.get(s);
@@ -84,9 +77,6 @@ UNVIEW_JS = """
 
 
 def boxfuls(page, registry, groups, read):
-    """Yield a Boxful for each stop: `judge` lists, for each of `groups` (lists of indexes into
-    `window[registry]`), those to read now, and `moved` says whether a scroller was stepped.
-    The caller adds to `read` each index it has read. Every scroller is put back after the last."""
     while view := page.evaluate(
         prelude.labelled_js(VIEW_JS), [registry, groups, list(read), SCROLL_SLACK]
     ):
@@ -95,7 +85,6 @@ def boxfuls(page, registry, groups, read):
 
 
 def unreached(group_of, read):
-    """{group: why} for each group in `group_of` ({item: group}) with an item `read` lacks."""
     reached = {group_of[item] for item in read if item in group_of}
     return {
         group: PARTLY_REACHED if group in reached else UNREACHED
