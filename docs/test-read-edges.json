@@ -2878,6 +2878,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/busy-routes.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/card.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3062,6 +3066,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/nested-focus.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/one-line.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3075,6 +3083,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/parts/routes.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/scroll-region.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3094,7 +3106,19 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/tree-buttons.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/tree.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/turning-tabs.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/widget-roles.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
