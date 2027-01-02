@@ -1816,6 +1816,57 @@ class ClockedLoad(unittest.TestCase):
         self.assertEqual(len(got.faults), 1)
         self.assertIn("hung loading on a stopped clock", got.unmet)
 
+    def carousel(self, browser, script):
+        page = (
+            "<div class=c style='overflow:hidden;width:300px;height:99px'></div>"
+            f"<script>{script}</script>"
+        )
+        at = types.SimpleNamespace(
+            url=f"data:text/html,{page}",
+            timeout=flow.runner.LOAD_TIMEOUT_MS,
+            viewport_size={"width": 800, "height": 600},
+            parts={"carousel": ".c"},
+        )
+        values = {"carousel": {"least": 5, "wps": 3, "phone": 600, "watch": 6}}
+        opener = flow.Opener(browser, at)
+        try:
+            got = flow.carousel_check(opener, at, values, (390, 844, {}))
+        finally:
+            opener.close()
+        return got["carousel"]
+
+    def test_a_carousel_on_a_page_whose_own_timer_throws_is_judged_1118(self):
+        turning = (
+            "setInterval(() => { null.x }, 50);"
+            "setTimeout(() => {"
+            " const c = document.querySelector('.c');"
+            " c.innerHTML = '<div style=display:flex>"
+            "<p style=flex:none;width:300px>One</p>"
+            "<p style=flex:none;width:300px>Two</p></div>';"
+            " let at = 0;"
+            " if (innerWidth >= 600) setInterval(() => {"
+            " at = 1 - at; c.firstChild.style.translate = `${-300 * at}px`; }, 2000);"
+            "}, 300);"
+        )
+        with flow.runner.chromium() as browser:
+            got = self.carousel(browser, turning)
+        self.assertIsNone(got.unmet)
+        self.assertTrue(got.faults)
+
+    def test_a_carousel_page_that_hangs_on_a_stopped_clock_is_not_judged_1118(self):
+        spin = (
+            "const from = performance.now(); while (performance.now() - from < 100) {}"
+        )
+        slides = "document.querySelector('.c').innerHTML = '<p>One</p><p>Two</p>';"
+        # guess, #1111
+        quick = unittest.mock.patch.object(flow.runner, "LOAD_TIMEOUT_MS", 3000)
+        with flow.runner.chromium() as browser, quick:
+            for when in ("true", "innerWidth >= 600"):
+                with self.subTest(hangs_where=when):
+                    got = self.carousel(browser, f"{slides} if ({when}) {{ {spin} }}")
+                    self.assertIsNone(got.faults)
+                    self.assertIn("hung loading on a stopped clock", got.unmet)
+
 
 class FilmOrder(unittest.TestCase):
     def ran(self, *, jobs, free, film_waits_s):

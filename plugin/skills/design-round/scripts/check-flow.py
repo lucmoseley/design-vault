@@ -884,6 +884,8 @@ if (!clock || typeof clock.runFor !== 'function') {
   throw new Error("check-flow steps Playwright's in-page clock, globalThis.__pwClock.controller.runFor, which this Playwright lacks");
 }
 const real = globalThis.__pwClock.builtins;
+// #1111: runFor runs every due timer, then raises the first error a page's own threw.
+const run = (ms) => clock.runFor(ms).catch(() => {});
 """
 
 # #696
@@ -917,7 +919,7 @@ CAROUSEL_WATCH_JS = (
   let last = frame(sel);
   for (let i = 0; i < steps; i++) {
     const asked = window.__scrollAsked();
-    await clock.runFor(step);
+    await run(step);
     if (window.__scrollAsked() !== asked) await scrolled(still);
     finish();
     const now = frame(sel);
@@ -936,7 +938,7 @@ CAROUSEL_BUILT_JS = (
     + r"""
   let got = frame(sel);
   for (let i = 0; i < steps && !(got && got.slides >= 2); i++) {
-    await clock.runFor(step);
+    await run(step);
     await new Promise((done) => real.setTimeout(done, step));
     got = frame(sel);
   }
@@ -946,8 +948,9 @@ CAROUSEL_BUILT_JS = (
 )
 
 
-# #1111
-ADVANCE_JS = "async (ms) => {" + CLOCK_JS + " await clock.runFor(ms).catch(() => {}); }"
+ADVANCE_JS = "async (ms) => {" + CLOCK_JS + " await run(ms); }"
+
+HUNG_LOADING = "it hung loading on a stopped clock"
 
 
 def _clock_steps(sel, ms):
@@ -973,7 +976,19 @@ def carousel_check(open_page, at, values, phone):
     why = records.carousel_widths(width, at.viewport_size["width"], v)
     if why:
         return {"carousel": records.Answer(None, False, why)}
-    page = open_page({"width": width, "height": height}, extra=touch, clock=True)
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    def opened(viewport, **how):
+        try:
+            return open_page(viewport, clock=True, **how)
+        except PlaywrightTimeout as exc:  # ruling:R1096-1
+            fail_open(exc, "the carousel is not judged")
+            return None
+
+    hung = {"carousel": records.Answer(None, False, HUNG_LOADING)}
+    page = opened({"width": width, "height": height}, extra=touch)
+    if page is None:
+        return hung
     first = _built_frame(page, sel)
     if first is None:
         why = f"the carousel part's selector {sel} matches nothing"
@@ -982,7 +997,9 @@ def carousel_check(open_page, at, values, phone):
         return {"carousel": records.Answer([], False, None)}
     watch = v["watch"] * 1000
     phone_advances = bool(_watch(page, sel, watch))
-    page = open_page(at.viewport_size, clock=True)
+    page = opened(at.viewport_size)
+    if page is None:
+        return hung
     first = _built_frame(page, sel)
     frames = [{"from": 0, "words": first["words"]}] + [
         {"from": t, "words": f["words"]} for t, f in _watch(page, sel, watch)
@@ -1344,9 +1361,7 @@ def motion_base_load(open_page, at, values, phone):
         ]
         if not advance:
             got["scripted"] = []
-            why.append(
-                "its scripts' moves are not judged: it hung loading on a stopped clock"
-            )
+            why.append(f"its scripts' moves are not judged: {HUNG_LOADING}")
         faults = motion_access.base_faults(got)
         seen = got["any"] or bool(faults)
         return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}
