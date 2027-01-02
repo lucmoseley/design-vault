@@ -1590,6 +1590,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/flow/busy-wait.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/flow/canvas.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
