@@ -614,7 +614,6 @@ MEASURE_JS = (
     const x = Math.min(Math.max(t.cx, o.r.left), o.r.right), y = Math.min(Math.max(t.cy, o.r.top), o.r.bottom);
     return window.__scope.some((d) => panelOf(d).some((r) => r.left <= x && x <= r.right && r.top <= y && y <= r.bottom));
   };
-  // body's listeners are how a page delegates its parts' clicks, so they make no target of it
   const focusOnly = (el) => !el.matches(NAMED_TARGET) && (el === document.body || !handlesClick(el));
   for (const t of targets) {
     if (!t.small || t.exempt || !inScope(t.el)) continue;
@@ -840,7 +839,6 @@ WANTED_JS = (
 COVER_JS = r"""
 const coverOf = (shows, part) => {
   const holds = (a, b) => { for (let e = b; e; e = e.parentNode || e.host) if (e === a) return true; return false; };
-  // the part's ancestors, a shadow host's included, are no cover: the walk up in opaque stops at the first
   const own = (hit) => shows.contains(hit);
   const opaque = (hit) => {
     for (let e = hit; e && !holds(e, shows); e = e.parentElement) {
