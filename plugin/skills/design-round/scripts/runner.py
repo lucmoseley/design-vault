@@ -41,7 +41,6 @@ UNTIMED_CALLS = frozenset(
     }
 )
 UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
-# #1097
 OPENING_CALLS = frozenset({"Browser.new_page", "BrowserContext.new_page"})
 UNOPENED_S = 30  # guess, #1097
 CRASH_PROBE_MS = 1  # guess, #984
@@ -140,10 +139,25 @@ def kill_browsers():
         time.sleep(WATCH_POLL_S)
 
 
-def end_hung(why, unwound, wait_s):
-    # #729
+def kill_drivers():
+    for p in proc_tree.descendants(os.getpid()):
+        if "run-driver" in proc_tree.process_args(p):
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(p, signal.SIGKILL)
+
+
+def unstick(unwound, wait_s):
     kill_browsers()
     if unwound.wait(wait_s):
+        return True
+    # #1097
+    kill_drivers()
+    return unwound.wait(wait_s)
+
+
+def end_hung(why, unwound, wait_s):
+    # #729
+    if unstick(unwound, wait_s):
         return
     sys.stdout.flush()
     print(why, file=sys.stderr, flush=True)
