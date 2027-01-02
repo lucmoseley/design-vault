@@ -37,6 +37,7 @@ def late(call):
 
     return slowed
 
+
 SCRIPTS = pathlib.Path(
     os.path.dirname(__file__), "..", "plugin", "skills", "design-round", "scripts"
 )
@@ -99,9 +100,7 @@ class OneWayToSetAClock(unittest.TestCase):
             for number, line in enumerate(script.read_text().splitlines(), 1)
             if "clock.install" in line
         ]
-        self.assertEqual(
-            [s.split(":")[0] for s in setters], ["stepped.py"], setters
-        )
+        self.assertEqual([s.split(":")[0] for s in setters], ["stepped.py"], setters)
 
 
 if __name__ == "__main__":

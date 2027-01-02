@@ -61,8 +61,6 @@ const openRoots = () => {
 };
 """
 
-# The widget roles a visitor operates. gridcell, tabpanel, progressbar and
-# separator hold or report, and a grid cell may hold a button.
 ACTION_ROLES = (
     "button",
     "link",
