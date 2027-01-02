@@ -206,8 +206,12 @@ const holderOf = (e) => {
   return p;
 };
 // #1100
-const passesToViewport = (e) => e === document.documentElement || (e === document.body
-  && css(document.documentElement).overflowX === 'visible' && css(document.documentElement).overflowY === 'visible');
+const passesToViewport = (e) => {
+  if (e !== document.body) return e === document.documentElement;
+  const root = css(document.documentElement);
+  return root.overflowX === 'visible' && root.overflowY === 'visible'
+    && [root, css(e)].every((cs) => cs.contain === 'none' && cs.containerType === 'normal');
+};
 const boxesFrom = (first) => {
   const out = [];
   for (let e = first; e && !passesToViewport(e); e = holderOf(e)) out.push(e);

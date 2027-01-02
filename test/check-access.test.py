@@ -1390,11 +1390,41 @@ class ScrolledBodyContrast(Browsed):  # #1100
         )
 
     def test_text_past_a_body_that_does_not_clip_it_is_faulted(self):
-        for name in ("contrast-viewport-body.html", "contrast-one-axis-body.html"):
+        for name in (
+            "contrast-viewport-body.html",
+            "contrast-one-axis-body.html",
+            "contrast-one-axis-side-body.html",
+        ):
             with self.subTest(name):
                 self.assertEqual(
                     self.faulted(name, "vault.contrast"), [["p#past-body"]]
                 )
+
+    def test_text_below_the_fold_of_a_body_that_containment_keeps_scrolling_is_faulted(
+        self,
+    ):
+        self.assertEqual(
+            self.faulted("contrast-contained-body.html", "vault.contrast"),
+            [["p#past-body"]],
+        )
+
+    def test_faint_text_in_screen_high_sections_of_a_scrolling_body_is_faulted(self):
+        self.assertEqual(
+            self.faulted("contrast-vh-body.html", "vault.contrast"), [["p#second"]]
+        )
+
+    def test_only_a_part_off_its_slide_is_out_of_view_in_a_carousel_below_the_fold(
+        self,
+    ):
+        prelude = siblings.load(SCRIPTS, "access-page.py")
+        page = self.browser.new_page()
+        page.goto(fixture_page("keyboard-carousel-body.html"))
+        page.evaluate(prelude.labelled_js(keys.MARK_JS), ["#car"])
+        unseen = page.evaluate(
+            "() => [...window.__keys.carousels[0].unseen].map((e) => e.hash)"
+        )
+        page.close()
+        self.assertEqual(unseen, ["#b"])
 
 
 class Boxfuls(Browsed):  # #1090
