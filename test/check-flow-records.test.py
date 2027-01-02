@@ -1807,7 +1807,7 @@ CLOCK_JS = """
 async () => {
   class Stamp extends Date { tag() { return 'stamp'; } }
   const from = performance.now(), perf = [], dates = [];
-  for (let i = 0; i < 3000; i++) perf.push(performance.now());
+  for (let i = 0; i < 102000; i++) perf.push(performance.now());
   for (let i = 0; i < 1000; i++) dates.push(Date.now(), +new Date(), +new Stamp());
   const own = new Stamp();
   return { from, perf, dates, tag: own instanceof Stamp && own.tag(), epoch: new Stamp(0).getTime(),
@@ -1992,6 +1992,16 @@ class ClockedLoad(unittest.TestCase):
                     got = self.read(browser, busy_wait(read) + slide)
                     self.assertEqual((len(got.faults), got.unmet), (1, None))
 
+    def test_a_slide_that_reads_the_clock_often_is_still_faulted_1127(self):
+        often = (
+            "(() => { for (let i = 0; i < 2000; i++) performance.now();"
+            " return 100 * gone; })()"
+        )
+        with flow.runner.chromium() as browser:
+            slide = f"setTimeout(() => {{ {self.easing(at=often)} }}, 9000);"
+            got = self.read(browser, slide)
+        self.assertEqual((len(got.faults), got.unmet), (1, None))
+
     def test_a_carousel_on_a_busy_waiting_page_is_judged_1127(self):
         turning = (
             "document.querySelector('.c').innerHTML = '<div style=display:flex>"
@@ -2019,6 +2029,7 @@ class ClockedLoad(unittest.TestCase):
         play(10000)
         after = page.evaluate("() => performance.now()")
         self.assertGreaterEqual(after, got["perf"][-1])
+        # guess, #1127
         self.assertAlmostEqual(after - got["from"], 10000, delta=100)
 
     def test_a_playwright_clock_moves_under_reads_and_gives_the_time_back_1127(self):
@@ -2107,6 +2118,11 @@ class Filmed(unittest.TestCase):
                     self.assertEqual(
                         (got["flash"].unmet, got["flicker"].unmet), (None, None)
                     )
+            flashing = (
+                strobing("top:0") + f"<script>{busy_wait(CLOCK_READS[0])}</script>"
+            )
+            got = self.filmed(browser, flashing)
+            self.assertEqual(self.answered(got)["vault.flash-limit"], "fail")
 
     def still_answers(self, browser, html=""):
         return self.answered(self.filmed(browser, f"<p>still</p>{html}"))
