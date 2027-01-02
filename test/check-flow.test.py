@@ -2308,7 +2308,14 @@ class Stepping(unittest.TestCase):
         for x, y in zip(a, b, strict=True):
             self.assertAlmostEqual(x, y, delta=1)
 
-    def test_a_script_waiting_in_one_frame_for_the_clock_is_named_and_ended(self):
+    def test_a_page_that_busy_waits_on_the_clock_is_measured_1127(self):
+        proc, data, _ = run("busy-wait.html")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(data["pauses"], [])
+        _, smooth, _ = run("smooth.html")
+        self.assertAlmostEqual(data["length_ms"], smooth["length_ms"], delta=3 * STEP)
+
+    def test_a_script_looping_without_reading_the_clock_is_named_and_ended(self):
         with (
             unittest.mock.patch.object(
                 flow.stepped, "FETCH_WAIT_S", 0.25

@@ -24,14 +24,44 @@ SKEW_US = 500  # measured: at 0, jittered times at step edges moved flips, #1096
 TICK_US = 100  # measured: off this step, animation times differ by run, #1120
 FETCH_WAIT_S = 5  # guess, #1095 ruling:R1095-1
 PROBE_S = runner.UNANSWERED_S - 2 * FETCH_WAIT_S - 2  # guess, #1095 ruling:R1095-1
-STUCK = (
-    "a frame never ended: a script that waits for performance.now() or Date.now() "
-    "to move never returns, as the page's clock moves only between frames"
+LOOPS_BLIND = (
+    "a script that loops without reading performance.now(), Date.now() or "
+    "new Date() never ends"
 )
+STUCK = f"a frame never ended: {LOOPS_BLIND}"
+# measured: at 1000, a page reading 1300 times a frame lost its slide's fault, #1127 ruling:R1127-1
+MOVE_ON_JS = r"""(() => {
+  const MOST = 100000, STEP = 1;
+  const perf = performance.now.bind(performance);
+  let at = -1, reads = 0, ahead = 0, last = 0, stamp = 0;
+  const now = () => {
+    const t = perf();
+    if (t !== at) { at = t; reads = 0; ahead = Math.max(0, last - t); }
+    if (++reads > MOST) ahead += STEP;
+    last = Math.max(last, t + ahead);
+    return last;
+  };
+  performance.now = now;
+  const D = Date, realNow = D.now.bind(D), Native = D.prototype.constructor;
+  const date = () => {
+    now();
+    stamp = Math.max(stamp, realNow() + Math.floor(ahead));
+    return stamp;
+  };
+  const counted = new Proxy(D, {
+    construct: (_, args, target) =>
+      Reflect.construct(Native, args.length ? args : [date()], target === counted ? Native : target),
+    apply: () => new Native(date()).toString(),
+  });
+  D.now = date;
+  D.prototype.constructor = counted;
+  globalThis.Date = counted;
+})()"""
 
 
 class Stepped:
     def __init__(self, context):
+        context.add_init_script(MOVE_ON_JS)
         self.page = context.new_page()
         self.cdp = context.new_cdp_session(self.page)
         paused = self.cdp.send("Emulation.setVirtualTimePolicy", {"policy": "pause"})

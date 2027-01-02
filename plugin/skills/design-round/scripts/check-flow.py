@@ -60,8 +60,10 @@ are released, when the page is scrolled, or keep starting. An animated GIF is
 not detected.
 
 Time zero is the page's first frame. --quiet, --timeout and script timers count
-the time the page has played. A script that waits for the clock to move inside
-one frame never returns, and the check exits 7.
+the time the page has played. On each clock the check stops, a script that
+reads performance.now(), Date.now() or new Date() over and over while it stands
+still moves the page's time on (stepped.py), so a busy-wait ends. A script that
+loops without reading them never returns, and the check exits 7.
 
 --records answers the motion rule records instead: each line of
 check-flow.table, or --table FILE, names a record, a check of
@@ -732,6 +734,7 @@ class Opener:
             start = runner.start_time(self.browser)
             ctx.clock.install(time=start)
             ctx.clock.pause_at(start)
+            ctx.add_init_script(stepped.MOVE_ON_JS)
             ctx.add_init_script(SCROLL_ASKED_INIT)
         for js in init:
             ctx.add_init_script(js)
@@ -961,7 +964,7 @@ ADVANCE_JS = (
     + " await runPastPageErrors(look); gone += look; } }"
 )
 
-HUNG_LOADING = "it hung loading on a stopped clock"
+HUNG_LOADING = f"it hung loading on a stopped clock, where {stepped.LOOPS_BLIND}"
 
 
 def _open_clocked(open_at, instead, **how):

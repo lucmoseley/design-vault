@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- #1127 -->
+<html><head><style>
+div { position: absolute; width: 40px; height: 40px; background: #333; }
+#first { top: 20px; animation: across 500ms ease-in-out forwards; }
+#second { top: 100px; }
+@keyframes across { to { transform: translateX(300px); } }
+</style></head>
+<body>
+<div id="first"></div>
+<div id="second"></div>
+<h1 id="title">Smooth</h1>
+<script>
+const wait = () => {
+  for (const now of [() => performance.now(), () => Date.now(), () => +new Date()]) {
+    const t = now();
+    while (now() - t < 20);
+  }
+};
+wait();
+requestAnimationFrame(wait);
+setTimeout(wait, 200);
+for (const [ms, c] of [[100, "#111"], [300, "#222"], [500, "#333"]]) {
+  setTimeout(() => { document.getElementById("title").style.color = c; }, ms);
+}
+document.getElementById("first").addEventListener("animationstart", () => setTimeout(() =>
+  document.getElementById("second").animate(
+    [{ transform: "translateX(0)" }, { transform: "translateX(300px)" }],
+    { duration: 500, easing: "ease-in-out", fill: "forwards" }), 500));
+</script>
+</body></html>
