@@ -2250,7 +2250,7 @@ class Filmed(unittest.TestCase):
             lazy = "<iframe loading=lazy src='https://unloaded.invalid/'></iframe>"
             for name, still in (
                 ("an unplayed video", "<video></video>"),
-                ("an unloaded lazy frame", screens(30) + lazy),
+                ("an unloaded lazy frame", screens(8) + lazy),
             ):
                 with self.subTest(name):
                     self.assertEqual(
