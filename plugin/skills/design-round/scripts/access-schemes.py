@@ -217,7 +217,7 @@ RECTS_JS = (
     const r = rectOf(el);
     if (!pseudo) return empty(r) && !el.closest('svg') ? null : r;
     const { pseudoRect, refused } = window.__schemeMarks[k];
-    if (false) return null;
+    if (refused) return null;
     const own = pseudoRect && box(pseudoRect());
     if (own && !empty(reachablePart(el, own))) return empty(visiblePart(el, own)) ? null : own;
     const ps = getComputedStyle(el, `::${pseudo}`), reach = Math.max(parseFloat(ps.width) || 0, parseFloat(ps.height) || 0);
