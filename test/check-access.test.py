@@ -845,6 +845,8 @@ class GeneratedBoxes(unittest.TestCase):
                         ]
                     }
                 }
+            if method == "DOM.getBoxModel":
+                return {"model": {"border": list(quads[0])}}
             return {"quads": [list(q) for q in quads]}
 
         return send
@@ -875,6 +877,17 @@ class GeneratedBoxes(unittest.TestCase):
             self.assertEqual(
                 boxes.generated_boxes(send, [("el", "before")]), [None], method
             )
+
+    def test_a_border_box_is_the_box_models_border_quad(self):
+        send = self.devtools(["before"], [(1, 2, 9, 2, 9, 8, 1, 8)])
+        self.assertEqual(
+            boxes.generated_boxes(send, [("el", "before")], border=True),
+            [[[1, 2, 9, 8]]],
+        )
+        refused = self.devtools(["before"], fails="DOM.getBoxModel")
+        self.assertEqual(
+            boxes.generated_boxes(refused, [("el", "before")], border=True), [None]
+        )
 
     def test_an_expression_that_names_no_element_cannot_be_found(self):
         send = self.devtools(["before"], [(0, 0, 9, 0, 9, 9, 0, 9)])

@@ -645,20 +645,13 @@ SETTINGS_JS = r"""
 
 SIGNATURE_JS = r"""
 () => {
-  const live = document.getAnimations().filter((a) => a.playState === 'running' || a.playState === 'paused');
-  const endless = (a) => a.effect && a.effect.getComputedTiming().iterations === Infinity;
-  for (const a of live) if (!endless(a)) a.finish();
-  const held = live.filter(endless).map((a) => [a, a.currentTime, a.playState]);
-  for (const [a] of held) a.cancel();
+  const release = stillMotion();
   const out = [document.documentElement, ...document.querySelectorAll('body, body *')].map((el) => {
     const s = css(el);
     return [s.color, s.backgroundColor, s.backgroundImage, s.borderTopColor, s.borderRightColor, s.borderBottomColor,
       s.borderLeftColor, s.outlineColor, s.fill, s.stroke, s.boxShadow].join(' ');
   }).join('|');
-  for (const [a, t, state] of held) {
-    a.currentTime = t;
-    if (state === 'running') a.play();
-  }
+  release();
   return out;
 }
 """
@@ -672,27 +665,27 @@ VIEW_JS = r"""
   read.forEach((k) => view.tried.add(k));
   const within = (from, to, edge, size) => from >= edge - slack
     && (to <= edge + size + slack || (to - from > size && from < edge + size));
-  const inView = (el) => {
-    const r = el.getBoundingClientRect();
-    return !underBar(el) && scrollersOf(el).every((s) => {
+  const entries = window[name];
+  const place = (k) => entries[k].pseudoRect?.() ?? entries[k].el.getBoundingClientRect();
+  const inView = (k) => {
+    const el = entries[k].el, r = place(k);
+    return !underBar(el, box(r)) && scrollersOf(el).every((s) => {
       const [left, top, right, bottom] = roomIn(s, el);
       return (!scrollsX(s) || within(r.left, r.right, left, right - left))
         && (!scrollsY(s) || within(r.top, r.bottom, top, bottom - top));
     });
   };
   const toCentre = (from, length, edge, size) => from + Math.min(length, size) / 2 - edge - size / 2;
-  const entries = window[name];
   const at = (k) => scrollersOf(entries[k].el).map((s) => [s.scrollLeft, s.scrollTop]).join();
   const untried = groups.flat().filter((k) => !view.tried.has(k));
   if (!untried.length) return null;
   const moved = new Set(), brought = new Set();
-  const place = (k) => entries[k].el.getBoundingClientRect();
   for (const k of atRest ? [] : untried.sort((a, b) => place(a).left - place(b).left || place(a).top - place(b).top)) {
     const el = entries[k].el, boxes = scrollersOf(el);
     if (boxes.some((s) => moved.has(s))) continue;
     for (const s of boxes) {
       if (!view.was.has(s)) view.was.set(s, [s.scrollLeft, s.scrollTop]);
-      const r = el.getBoundingClientRect(), [left, top, right, bottom] = roomIn(s, el);
+      const r = place(k), [left, top, right, bottom] = roomIn(s, el);
       s.scrollBy({
         left: scrollsX(s) ? toCentre(r.left, r.width, left, right - left) : 0,
         top: scrollsY(s) ? toCentre(r.top, r.height, top, bottom - top) : 0,
@@ -705,7 +698,7 @@ VIEW_JS = r"""
     brought.add(k);
   }
   return groups.map((indexes) => {
-    const judge = indexes.filter((k) => brought.has(k) || (!view.tried.has(k) && inView(entries[k].el)));
+    const judge = indexes.filter((k) => brought.has(k) || (!view.tried.has(k) && inView(k)));
     for (const k of judge) {
       view.seenAt.set(k, (view.seenAt.get(k) ?? new Set()).add(at(k)));
       if (!scrollersOf(entries[k].el).length) view.tried.add(k);
