@@ -716,15 +716,18 @@ MARK_VIEWS_JS = r"""
   const views = (window.__contrastMarkViews = []);
   return groups.map((marks) => marks.flatMap((mark) => {
     const { el } = window.__contrastMarks[mark], node = holderOf(el);
-    const parts = node ? boxfuls(node, box(el.getBoundingClientRect())) : [];
-    return (parts.length ? parts.map((part) => riding(node, part)) : [el]).map((view) => views.push({ el: view, mark }) - 1);
+    // #1106
+    const [l, t, r, b] = box(el.getBoundingClientRect()), stroke = parseFloat(css(el).strokeWidth) || DRAWN_PX;
+    const [across, down] = [[l, r], [t, b]].map(([lo, hi]) => (hi - lo < DRAWN_PX ? [lo - stroke, hi + stroke] : [lo, hi]));
+    const parts = ridden(node, [across[0], down[0], across[1], down[1]]);
+    return (parts.length ? parts : [el]).map((view) => views.push({ el: view, mark }) - 1);
   }));
 }
 """
 IN_FULL_JS = r"""
 (views) => views.filter((k) => {
   const { el } = window.__contrastMarkViews[k];
-  return el instanceof Element || !cutByScroll(el.parentElement, box(el.getBoundingClientRect()));
+  return el instanceof Element || wholeInBox(el);
 })
 """
 SHIFT_JS = r"""
@@ -963,7 +966,7 @@ def _lain_on(region, fills, bare):
     return under
 
 
-def _chart_faults(chart, shots, table, judge):
+def _chart_verdicts(chart, shots, table, judge):
     box = _clip(shots.ground.shape, chart["rect"], CHART_EDGE)
     ground_px = maths.window(shots.ground, box)
     marks = {m["index"]: m for m in chart["marks"]}
@@ -1519,14 +1522,14 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
                     "had marks replaced by the page between its shots, so they were not read"
                 )
                 continue
-            found = _chart_faults(c, shots, table, {mark_of[k] for k in judge})
+            found = _chart_verdicts(c, shots, table, {mark_of[k] for k in judge})
             if found is None:
                 continue
             seen.add(n)
-            painted.update(k for k in judge if mark_of[k] in found)
-            for k, verdict in found.items():
-                if k not in faintest or verdict.ratio < faintest[k].ratio:
-                    faintest[k] = verdict
+            painted.update(view for view in judge if mark_of[view] in found)
+            for mark, verdict in found.items():
+                if mark not in faintest or verdict.ratio < faintest[mark].ratio:
+                    faintest[mark] = verdict
     subjects = {m["index"]: m["subject"] for c in drawn for m in c["marks"]}
     unreached = {mark_of[k] for g in groups for k in g if k not in judged}
     for _, (_, kind, item) in sorted(faintest.items()):

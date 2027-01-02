@@ -15,6 +15,12 @@
   .wrapped { width: 900px; border: 1px solid #555; }
   .wrapped input { width: 898px; border: 0; }
   .white { background: #fff; }
+  .same { width: 900px; padding: 20px 0; background: linear-gradient(to right, #fff 0 600px, #555 600px); }
+  .both { width: 300px; height: 100px; }
+  .both textarea { width: 900px; height: 300px; background: #fafafa; }
+  .snaps { display: flex; scroll-snap-type: x mandatory; }
+  .snaps > * { flex: none; }
+  .stop { width: 1px; scroll-snap-align: start; }
 </style>
 </head>
 <body>
@@ -22,5 +28,8 @@
   <div class="box down"><div><textarea id="low"></textarea></div></div>
   <div class="box"><div class="across"><div class="wrapped"><input id="held-in"></div></div></div>
   <div class="box"><div class="across white"><input id="clean"></div></div>
+  <div class="box"><div class="same"><input id="vanishes"></div></div>
+  <div class="box both"><textarea id="big"></textarea></div>
+  <div class="box snaps"><span class="stop"></span><input id="held"></div>
 </body>
 </html>

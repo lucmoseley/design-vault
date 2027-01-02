@@ -298,6 +298,8 @@ const alongBox = (r, e, along) => {
     : [Math.max(r[1], q[1]), Math.min(r[3], q[3])];
   return [l, t, right, bottom];
 };
+const ridden = (node, r) => (node ? boxfuls(node, r).map((part) => riding(node, part)) : []);
+const wholeInBox = (el) => !cutByScroll(el.parentElement, box(el.getBoundingClientRect()));
 const broughtIn = (r, e) => (scrolls(e) ? alongBox(r, e, slidIn) : clipTo(r, e));
 const reachablePart = (el, r = box(el.getBoundingClientRect())) => visiblePart(el, r, broughtIn);
 // guess, #1083

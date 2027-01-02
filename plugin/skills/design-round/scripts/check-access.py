@@ -567,8 +567,8 @@ MEASURE_JS = (
   // #1106
   const shownAtRest = [];
   for (const c of fields) {
-    const node = holderOf(c.el), parts = node ? boxfuls(node, c.boxes[0].rect) : [];
-    if (parts.length) for (const part of parts) aside.push({ el: riding(node, part), of: c.el, kind: 'control', boxful: true });
+    const parts = ridden(holderOf(c.el), c.boxes[0].rect);
+    if (parts.length) for (const el of parts) aside.push({ el, of: c.el, kind: 'control', boxful: true });
     else if (deferred(c)) aside.push({ el: c.el, of: c.el, kind: 'control' });
     else shownAtRest.push(c);
   }
@@ -577,7 +577,8 @@ MEASURE_JS = (
     const { of, el, boxful } = aside[k], c = boxesOf(of);
     if (!c || !boxful) return c;
     const part = box(el.getBoundingClientRect()), wrapped = [part[0] - WRAP, part[1] - WRAP, part[2] + WRAP, part[3] + WRAP];
-    const boxes = c.boxes.map((b, i) => ({ ...b, rect: meet(b.rect, i ? wrapped : part) }));
+    const own = c.boxes[0].rect, sides = ['left', 'top', 'right', 'bottom'].filter((_, i) => Math.abs(part[i] - own[i]) <= ROUNDED_PX);
+    const boxes = c.boxes.map((b, i) => ({ ...b, rect: meet(b.rect, i ? wrapped : part), sides }));
     boxes[0].group = groupOf(aside[k]);
     return { ...c, boxes };
   };
@@ -587,7 +588,7 @@ MEASURE_JS = (
     const wanted = new Set(picked('text').map((k) => aside[k].of));
     const found = textsIn(document.body, (el) => !wanted.has(el));
     for (const [el, t] of found) t.group = groupOf({ of: el, kind: 'text' });
-    const inFull = (k) => !aside[k].boxful || !cutByScroll(aside[k].el.parentElement, box(aside[k].el.getBoundingClientRect()));
+    const inFull = (k) => !aside[k].boxful || wholeInBox(aside[k].el);
     window.__texts = entriesOf(found);
     const whole = picked('control').map((k) => [k, controlAt(k)]).filter(([k, c]) => c && !middleUnderBar(c)
       && (aside[k].boxful ? inFull(k) : cutToo ? !empty(visiblePart(c.el, c.boxes[0].rect)) : !cutByScroll(c.el, c.boxes[0].rect)));
@@ -1845,7 +1846,7 @@ def judge(got, shots, measured, table):
             "different sizes"
         )
     # #1106
-    unread, faintest = {}, {}
+    unread, faintest, long_edges = {}, {}, {}
     for boxes, behind, still in [
         (found, under_each, view_shots)
         for view, view_shots in views
@@ -1858,13 +1859,35 @@ def judge(got, shots, measured, table):
                 f"{subject} lies on or beside something that moves by itself, so what is behind it cannot be read"
             ] = None
             continue
+        sides = boxes[0].get("sides")
+        if sides == []:
+            continue
         edge = maths.control_edge(shot, behind, boxes)
         if edge is None:
             unread[f"{subject} lies off the screenshot"] = None
+        elif sides is not None:
+            drawn = maths.drawn_sides(shot, behind, boxes)
+            faintest.setdefault(boxes[0]["group"], None)
+            long_edges.setdefault(boxes[0]["group"], []).append(
+                (edge, boxes, behind, shot, drawn)
+            )
         elif edge.box is not None:
-            key = boxes[0].get("group", id(boxes))
-            if key not in faintest or edge.ratio < faintest[key][0].ratio:
-                faintest[key] = edge, boxes
+            faintest[id(boxes)] = edge, boxes
+    for key, parts in long_edges.items():
+        drawn = set().union(*(part[-1] for part in parts))
+        read = []
+        for edge, boxes, behind, shot, _ in parts:
+            if edge.box is None and drawn & set(boxes[0]["sides"]):
+                gone = maths.edge_contrast(
+                    shot, behind[0], boxes[0]["rect"], boxes[0]["sides"]
+                )
+                edge = maths.Edge(boxes[0], gone.ratio, gone.behind)
+            if edge.box is not None:
+                read.append((edge, boxes))
+        if read:
+            faintest[key] = min(read, key=lambda r: r[0].ratio)
+        else:
+            del faintest[key]
     out["vault.control-edges"].unmeasured.extend(unread)
     for edge, boxes in faintest.values():
         subject = boxes[0]["subject"]

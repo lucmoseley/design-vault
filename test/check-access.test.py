@@ -1523,10 +1523,13 @@ class EdgeBoxfuls(Browsed):  # #1106
         page, out, _, _ = judged_page(self.browser, "edge-boxfuls.html", [])
         page.close()
         found = out["vault.control-edges"]
-        self.assertEqual(found.unmeasured, [])
+        self.assertEqual(
+            [w.split(" > ")[-1] for w in found.unmeasured],
+            [f"input#held {contrasts.PARTLY_REACHED}"],
+        )
         self.assertEqual(
             sorted(f["subject"].split(" > ")[-1] for f in found.faults),
-            ["input#far", "input#held-in", "textarea#low"],
+            ["input#far", "input#held-in", "input#vanishes", "textarea#low"],
         )
 
 
