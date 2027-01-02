@@ -1,7 +1,8 @@
-# #1115
+# #1121
 import bisect
 import contextlib
 import datetime
+import functools
 import http.server
 import io
 import itertools
@@ -1039,6 +1040,7 @@ SHARED = None
 RUN_S = 120  # guess, #181
 BOUND_S = 0.2  # guess, #1115
 NO_UNWIND_S = 0.1  # guess, #1115
+HUNG_POLL_S = 0.01  # guess, #1115
 
 
 def shared_launch(args=flow.stepped.ARGS):
@@ -1665,7 +1667,7 @@ class GivenBrowser(unittest.TestCase):
     ):
         self.measured_on_it("canvas.html", 6)
 
-    def test_eased_moves_placed_at_their_real_starts_pass_on_a_given_browser_135_749(
+    def test_eased_moves_placed_at_their_real_starts_pass_135_on_a_given_browser_left_with_no_context_749(
         self,
     ):
         data = self.measured_on_it("smooth.html", 0)
@@ -1696,35 +1698,26 @@ class GivenBrowser(unittest.TestCase):
     def test_a_run_past_its_bound_is_failed_and_the_next_gets_a_fresh_browser_749(
         self,
     ):
-        def evaluate_forever(shared, page):
+        def never(page, shared):
             with runner.chromium(launch=shared):
                 page.evaluate("new Promise(() => {})")
 
-        def never(page):
-            return lambda shared: evaluate_forever(shared, page)
+        def answered(page, shared):
+            try:
+                never(page, shared)
+            except runner.RefusedError:
+                return 5
 
-        def answered(page):
-            def work(shared):
-                try:
-                    evaluate_forever(shared, page)
-                except runner.RefusedError:
-                    return 5
-
-            return work
-
-        def between_calls(page):
-            def work(shared):
-                ends = time.monotonic() + RUN_S
-                while not shared.hung and time.monotonic() < ends:
-                    time.sleep(0.01)
-
-            return work
+        def between_calls(_page, shared):
+            ends = time.monotonic() + RUN_S
+            while not shared.hung and time.monotonic() < ends:
+                time.sleep(HUNG_POLL_S)
 
         for way in (never, answered, between_calls):
             stuck = shared_launch()
-            page = stuck.browser.new_context().new_page()
+            page = bounded(lambda shared: shared.browser.new_context().new_page())
             with self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"):
-                bounded(way(page), BOUND_S)
+                bounded(functools.partial(way, page), BOUND_S)
             self.assertIsNot(shared_launch(), stuck, way.__name__)
             self.assertTrue(shared_launch().browser.is_connected(), way.__name__)
 
@@ -1736,8 +1729,14 @@ class GivenBrowser(unittest.TestCase):
             with runner.chromium(launch=shared):
                 opener.new_page()
 
-        with self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"):
+        with (
+            unittest.mock.patch.object(
+                runner, "kill_drivers", wraps=runner.kill_drivers
+            ) as driver_kill,
+            self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"),
+        ):
             bounded(work, BOUND_S, paused, unwound_s=NO_UNWIND_S)
+        driver_kill.assert_called_once_with()
         self.assertTrue(shared_launch().browser.is_connected())
 
     def test_a_run_past_its_bound_inside_a_contexts_new_page_is_failed_1097(self):

@@ -1,5 +1,6 @@
 import collections
 import functools
+import math
 import os
 import re
 import sys
@@ -704,9 +705,27 @@ VIEW_JS = r"""
       if (!scrollersOf(entries[k].el).length) view.tried.add(k);
     }
     const c = judge.length && indexes.some((k) => scrollersOf(entries[k].el).length) && entries[judge[0]].el.closest('[data-contrast-chart]');
-    return { judge, rect: c ? visiblePart(c, box(c.getBoundingClientRect())) : null };
+    const area = c && box(spanOf([c, ...judge.map((k) => entries[k].el)].map((e) => box(e.getBoundingClientRect()))));
+    return { judge, rect: c ? visiblePart(c, area) : null };
   });
 }
+"""
+# #1106
+MARK_VIEWS_JS = r"""
+(groups) => {
+  const views = (window.__contrastMarkViews = []);
+  return groups.map((marks) => marks.flatMap((mark) => {
+    const { el } = window.__contrastMarks[mark], node = holderOf(el);
+    const parts = node ? boxfuls(node, box(el.getBoundingClientRect())) : [];
+    return (parts.length ? parts.map((part) => riding(node, part)) : [el]).map((view) => views.push({ el: view, mark }) - 1);
+  }));
+}
+"""
+IN_FULL_JS = r"""
+(views) => views.filter((k) => {
+  const { el } = window.__contrastMarkViews[k];
+  return el instanceof Element || !cutByScroll(el.parentElement, box(el.getBoundingClientRect()));
+})
 """
 SHIFT_JS = r"""
 const shiftOf = (boxes) => boxes.reduce((by, s) => {
@@ -898,7 +917,7 @@ def _mark_pixels(ids_px, ground_px, marks):
 
 
 _Beside = collections.namedtuple("_Beside", "touch paint what")
-_Found = collections.namedtuple("_Found", "faults exempt readings shown doubts")
+_Verdict = collections.namedtuple("_Verdict", "ratio kind item")
 
 
 def _lain_on(region, fills, bare):
@@ -961,7 +980,7 @@ def _chart_faults(chart, shots, table, judge):
     left, top, right, bottom = _clip(shots.ground.shape, chart["rect"])
     inside = np.zeros(plain.shape[:2], bool)
     inside[top - box[1] : bottom - box[1], left - box[0] : right - box[0]] = True
-    out, exempt, readings, shown, doubts = [], [], [], [], []
+    found = {}
     for k, mark in marks.items():
         if k not in judge or mark.get("redrawn"):
             continue
@@ -972,7 +991,6 @@ def _chart_faults(chart, shots, table, judge):
             region &= part == (0 if filled else 1)
         if not region.any():
             continue
-        shown.append(k)
         paint = np.array(mark["fill"] if filled else mark["stroke"], dtype=float)
         ground_px = plain
         if not mark.get("unneeded"):
@@ -1027,29 +1045,34 @@ def _chart_faults(chart, shots, table, judge):
                 on = paint[3] * paint[:3] + (1 - paint[3]) * seen
             nexts.append((float(colour_space.contrast(on, seen)), what, seen, on))
         if not nexts:
+            why = None
             if not mark.get("unneeded"):
-                doubts.append(
+                why = (
                     f"{mark['subject']} has neither the chart's ground nor another mark's fill next to it, "
                     "so its contrast was not read"
                 )
+            found[k] = _Verdict(math.inf, "doubt", why)
             continue
         ratio, what, seen, colour = min(nexts, key=lambda t: t[0])
         detail = (
             f"is {ratio:.2f}:1 ({maths.hexed(colour)}) against {what} ({maths.hexed(seen)}) next "
             f"to it; {table.mark:g}:1 needed"
         )
-        if mark.get("unneeded"):
-            if ratio < table.mark:
-                exempt.append({"subject": mark["subject"], "detail": detail})
-        elif ratio < table.mark and mark.get("doubt"):
-            doubts.append(
-                f"{mark['subject']} holds text on a fill that {detail}; it may be a mark or a label chip"
+        entry = {"subject": mark["subject"], "detail": detail}
+        if ratio >= table.mark:
+            reading = PartReading(mark["subject"], "chart mark", ratio)
+            kind, item = (None, None) if mark.get("unneeded") else ("reading", reading)
+        elif mark.get("unneeded"):
+            kind, item = "exempt", entry
+        elif mark.get("doubt"):
+            kind, item = (
+                "doubt",
+                f"{mark['subject']} holds text on a fill that {detail}; it may be a mark or a label chip",
             )
-        elif ratio < table.mark:
-            out.append({"subject": mark["subject"], "detail": detail})
         else:
-            readings.append(PartReading(mark["subject"], "chart mark", ratio))
-    return _Found(out, exempt, readings, shown, doubts)
+            kind, item = "fault", entry
+        found[k] = _Verdict(ratio, kind, item)
+    return found
 
 
 def thin_notes(page, table, texts):
@@ -1464,16 +1487,27 @@ def _chart_shots(page, charts):
 
 def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
     drawn = [c for c in charts if c["marks"]]
-    seen, lost, painted = set(), {}, set()
-    groups = [[m["index"] for m in c["marks"]] for c in drawn]
-    for view in scrolled_views(page, "__contrastMarks", groups, painted):
+    seen, lost, painted, judged = set(), {}, set(), set()
+    # #1106
+    groups = page.evaluate(
+        prelude.labelled_js(MARK_VIEWS_JS),
+        [[m["index"] for m in c["marks"]] for c in drawn],
+    )
+    mark_of = page.evaluate("() => window.__contrastMarkViews.map((v) => v.mark)")
+    faintest = {}
+    for view in scrolled_views(page, "__contrastMarkViews", groups, painted):
         shown = [
-            (n, c if v["rect"] is None else {**c, "rect": v["rect"]}, set(v["judge"]))
+            (n, c if v["rect"] is None else {**c, "rect": v["rect"]}, v["judge"])
             for n, (c, v) in enumerate(zip(drawn, view, strict=True))
             if v["judge"] and n not in lost
         ]
         if not shown:
             continue
+        judged.update(
+            page.evaluate(
+                prelude.labelled_js(IN_FULL_JS), [k for _, _, j in shown for k in j]
+            )
+        )
         shots = _chart_shots(page, [c for _, c, _ in shown])
         attached = page.evaluate(ATTACHED_JS)
         for n, c, judge in shown:
@@ -1485,21 +1519,33 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
                     "had marks replaced by the page between its shots, so they were not read"
                 )
                 continue
-            found = _chart_faults(c, shots, table, judge)
+            found = _chart_faults(c, shots, table, {mark_of[k] for k in judge})
             if found is None:
                 continue
             seen.add(n)
-            chart_q.unmeasured.extend(found.doubts)
-            painted.update(found.shown)
-            chart_q.faults.extend(found.faults)
-            chart_q.exempt.extend(
+            painted.update(k for k in judge if mark_of[k] in found)
+            for k, verdict in found.items():
+                if k not in faintest or verdict.ratio < faintest[k].ratio:
+                    faintest[k] = verdict
+    subjects = {m["index"]: m["subject"] for c in drawn for m in c["marks"]}
+    unreached = {mark_of[k] for g in groups for k in g if k not in judged}
+    for _, (_, kind, item) in sorted(faintest.items()):
+        if kind == "fault":
+            chart_q.faults.append(item)
+        elif kind == "exempt":
+            chart_q.exempt.append(
                 {
-                    "subject": e["subject"],
-                    "detail": f"is exempt as an unneeded mark by --parts unneeded-mark {unneeded!r}, and {e['detail']}",
+                    "subject": item["subject"],
+                    "detail": f"is exempt as an unneeded mark by --parts unneeded-mark {unneeded!r}, and {item['detail']}",
                 }
-                for e in found.exempt
             )
-            readings.extend(found.readings)
+        elif kind == "reading":
+            readings.append(item)
+        elif item:
+            chart_q.unmeasured.append(item)
+    chart_q.unmeasured.extend(
+        f"{subjects[k]} {PARTLY_REACHED}" for k in sorted(unreached & set(faintest))
+    )
     for n, c in enumerate(drawn):
         why = lost.get(n) or (
             None

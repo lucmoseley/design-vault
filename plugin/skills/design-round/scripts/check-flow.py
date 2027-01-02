@@ -884,6 +884,7 @@ if (!clock || typeof clock.runFor !== 'function') {
   throw new Error("check-flow steps Playwright's in-page clock, globalThis.__pwClock.controller.runFor, which this Playwright lacks");
 }
 const real = globalThis.__pwClock.builtins;
+const runPastPageErrors = (ms) => clock.runFor(ms).catch(() => {});
 """
 
 # #696
@@ -917,7 +918,7 @@ CAROUSEL_WATCH_JS = (
   let last = frame(sel);
   for (let i = 0; i < steps; i++) {
     const asked = window.__scrollAsked();
-    await clock.runFor(step);
+    await runPastPageErrors(step);
     if (window.__scrollAsked() !== asked) await scrolled(still);
     finish();
     const now = frame(sel);
@@ -936,7 +937,7 @@ CAROUSEL_BUILT_JS = (
     + r"""
   let got = frame(sel);
   for (let i = 0; i < steps && !(got && got.slides >= 2); i++) {
-    await clock.runFor(step);
+    await runPastPageErrors(step);
     await new Promise((done) => real.setTimeout(done, step));
     got = frame(sel);
   }
@@ -947,7 +948,19 @@ CAROUSEL_BUILT_JS = (
 
 
 # #1111
-ADVANCE_JS = "async (ms) => {" + CLOCK_JS + " await clock.runFor(ms).catch(() => {}); }"
+ADVANCE_JS = "async (ms) => {" + CLOCK_JS + " await runPastPageErrors(ms); }"
+
+HUNG_LOADING = "it hung loading on a stopped clock"
+
+
+def _open_clocked(open_at, instead, **how):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    try:
+        return open_at(clock=True, **how)
+    except PlaywrightTimeout as exc:  # ruling:R1096-1
+        fail_open(exc, instead)  # ruling:R1096-1
+        return None
 
 
 def _clock_steps(sel, ms):
@@ -973,7 +986,12 @@ def carousel_check(open_page, at, values, phone):
     why = records.carousel_widths(width, at.viewport_size["width"], v)
     if why:
         return {"carousel": records.Answer(None, False, why)}
-    page = open_page({"width": width, "height": height}, extra=touch, clock=True)
+    instead = "the carousel is not judged"
+    hung = {"carousel": records.Answer(None, False, HUNG_LOADING)}
+    on_phone = functools.partial(open_page, {"width": width, "height": height})
+    page = _open_clocked(on_phone, instead, extra=touch)
+    if page is None:
+        return hung
     first = _built_frame(page, sel)
     if first is None:
         why = f"the carousel part's selector {sel} matches nothing"
@@ -982,7 +1000,10 @@ def carousel_check(open_page, at, values, phone):
         return {"carousel": records.Answer([], False, None)}
     watch = v["watch"] * 1000
     phone_advances = bool(_watch(page, sel, watch))
-    page = open_page(at.viewport_size, clock=True)
+    wide = functools.partial(open_page, at.viewport_size)
+    page = _open_clocked(wide, instead)
+    if page is None:
+        return hung
     first = _built_frame(page, sel)
     frames = [{"from": 0, "words": first["words"]}] + [
         {"from": t, "words": f["words"]} for t, f in _watch(page, sel, watch)
@@ -1310,14 +1331,12 @@ def motion_base_load(open_page, at, values, phone):
     def opened(**how):
         return open_page(at.viewport_size, init=[motion_access.LOG_INIT], **how)
 
-    from playwright.sync_api import TimeoutError as PlaywrightTimeout
-
     # #1111
-    try:
-        page = opened(extra={"reduced_motion": "reduce"}, clock=True)
+    instead = "the page's scripts are not judged under reduced motion"
+    page = _open_clocked(opened, instead, extra={"reduced_motion": "reduce"})
+    if page:
         advance = functools.partial(page.evaluate, ADVANCE_JS)
-    except PlaywrightTimeout as exc:  # ruling:R1096-1
-        fail_open(exc, "the page's scripts are not judged under reduced motion")
+    else:
         page, advance = opened(extra={"reduced_motion": "reduce"}), None
 
     def last(p):
@@ -1344,9 +1363,7 @@ def motion_base_load(open_page, at, values, phone):
         ]
         if not advance:
             got["scripted"] = []
-            why.append(
-                "its scripts' moves are not judged: it hung loading on a stopped clock"
-            )
+            why.append(f"its scripts' moves are not judged: {HUNG_LOADING}")
         faults = motion_access.base_faults(got)
         seen = got["any"] or bool(faults)
         return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}

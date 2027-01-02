@@ -151,7 +151,8 @@ measure. It measures each question at both:
   scrolled into it, shot and read there, as are the text and edges
   vault.contrast and vault.control-edges read and the controls, state marks and
   fills the other contrast readings take; one no scroll shows cannot be
-  measured. With no chart declared, each canvas,
+  measured. A text, edge or mark longer than its box is read a boxful at a
+  time, an edge or mark judged on its faintest. With no chart declared, each canvas,
   and each outermost SVG holding a polyline or three or more paths, rects, lines, circles,
   ellipses or polygons, longer than an icon and not hidden as decoration,
   cannot be measured, and its reason says no chart was declared;
@@ -563,8 +564,23 @@ MEASURE_JS = (
     const x = (l + r - DRAWN_PX) / 2, y = (t + b - DRAWN_PX) / 2;
     return underBar(el, [x, y, x + DRAWN_PX, y + DRAWN_PX]);
   };
-  for (const c of fields.filter(deferred)) aside.push({ el: c.el, of: c.el, kind: 'control' });
-  const controls = controlsOf(fields.filter((c) => !deferred(c)));
+  // #1106
+  const shownAtRest = [];
+  for (const c of fields) {
+    const node = holderOf(c.el), parts = node ? boxfuls(node, c.boxes[0].rect) : [];
+    if (parts.length) for (const part of parts) aside.push({ el: riding(node, part), of: c.el, kind: 'control', boxful: true });
+    else if (deferred(c)) aside.push({ el: c.el, of: c.el, kind: 'control' });
+    else shownAtRest.push(c);
+  }
+  const controls = controlsOf(shownAtRest);
+  const controlAt = (k) => {
+    const { of, el, boxful } = aside[k], c = boxesOf(of);
+    if (!c || !boxful) return c;
+    const part = box(el.getBoundingClientRect()), wrapped = [part[0] - WRAP, part[1] - WRAP, part[2] + WRAP, part[3] + WRAP];
+    const boxes = c.boxes.map((b, i) => ({ ...b, rect: meet(b.rect, i ? wrapped : part) }));
+    boxes[0].group = groupOf(aside[k]);
+    return { ...c, boxes };
+  };
 
   window.__readAside = ([indexes, cutToo]) => {
     const picked = (kind) => indexes.filter((k) => aside[k].kind === kind);
@@ -573,7 +589,8 @@ MEASURE_JS = (
     for (const [el, t] of found) t.group = groupOf({ of: el, kind: 'text' });
     const inFull = (k) => !aside[k].boxful || !cutByScroll(aside[k].el.parentElement, box(aside[k].el.getBoundingClientRect()));
     window.__texts = entriesOf(found);
-    const whole = picked('control').map((k) => [k, boxesOf(aside[k].of)]).filter(([, c]) => c && !middleUnderBar(c) && (cutToo ? !empty(visiblePart(c.el, c.boxes[0].rect)) : !cutByScroll(c.el, c.boxes[0].rect)));
+    const whole = picked('control').map((k) => [k, controlAt(k)]).filter(([k, c]) => c && !middleUnderBar(c)
+      && (aside[k].boxful ? inFull(k) : cutToo ? !empty(visiblePart(c.el, c.boxes[0].rect)) : !cutByScroll(c.el, c.boxes[0].rect)));
     return {
       texts: [...found.values()],
       controls: controlsOf(whole.map(([, c]) => c)),
@@ -1827,6 +1844,8 @@ def judge(got, shots, measured, table):
             "the page changed size between its edge shots, so each edge was read at the same place in shots of "
             "different sizes"
         )
+    # #1106
+    unread, faintest = {}, {}
     for boxes, behind, still in [
         (found, under_each, view_shots)
         for view, view_shots in views
@@ -1835,16 +1854,21 @@ def judge(got, shots, measured, table):
         shot = still.shot
         subject = boxes[0]["subject"]
         if maths.moved(shot, still.again, maths.reach(boxes[-1]["rect"])):
-            out["vault.control-edges"].unmeasured.append(
+            unread[
                 f"{subject} lies on or beside something that moves by itself, so what is behind it cannot be read"
-            )
+            ] = None
             continue
         edge = maths.control_edge(shot, behind, boxes)
         if edge is None:
-            out["vault.control-edges"].unmeasured.append(
-                f"{subject} lies off the screenshot"
-            )
-        elif edge.box is not None and edge.ratio < table.edge:
+            unread[f"{subject} lies off the screenshot"] = None
+        elif edge.box is not None:
+            key = boxes[0].get("group", id(boxes))
+            if key not in faintest or edge.ratio < faintest[key][0].ratio:
+                faintest[key] = edge, boxes
+    out["vault.control-edges"].unmeasured.extend(unread)
+    for edge, boxes in faintest.values():
+        subject = boxes[0]["subject"]
+        if edge.ratio < table.edge:
             by = (
                 "its edge"
                 if edge.box is boxes[0]
@@ -1856,7 +1880,7 @@ def judge(got, shots, measured, table):
                     "detail": f"shows {by} at {edge.ratio:.2f}:1 at best against {maths.hexed(edge.behind)} behind that; {table.edge:g}:1 needed",
                 }
             )
-        elif edge.box is not None:
+        else:
             readings.append(contrasts.PartReading(subject, "control edge", edge.ratio))
     out["vault.target-size"].faults.extend(got["targetFaults"])
     out["vault.colour-script"].faults.extend(got["linkFaults"])
