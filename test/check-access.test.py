@@ -1360,6 +1360,45 @@ class ScrolledDownContrast(Browsed):  # #1084
         self.assertEqual(self.scrolled, [0] * 7)
 
 
+class ScrolledBodyContrast(Browsed):  # #1100
+    def test_faint_text_and_a_pale_edge_below_the_fold_of_a_scrolling_body(self):
+        access = siblings.load(SCRIPTS, "check-access.py")
+        page = self.browser.new_page()
+        page.goto(fixture_page("contrast-tier01-scrolled-body.html"))
+        got, shots = access.read_texts(page, [])
+        out, _ = access.judge(got, shots, {}, TABLE)
+        scrolled = page.evaluate("() => document.body.scrollTop")
+        page.close()
+        faulted = {
+            q: sorted(f["subject"].split(" > ")[-1] for f in out[q].faults)
+            for q in ("vault.contrast", "vault.control-edges")
+        }
+        self.assertEqual(
+            faulted,
+            {
+                "vault.contrast": [
+                    "p#low-faint",
+                    "p#outside-body",
+                    "span#faint-words",
+                ],
+                "vault.control-edges": ["input#low-pale"],
+            },
+        )
+        self.assertEqual(scrolled, 0)
+
+    def test_a_body_whose_overflow_passes_to_the_viewport_clips_nothing(self):
+        access = siblings.load(SCRIPTS, "check-access.py")
+        page = self.browser.new_page()
+        page.goto(fixture_page("contrast-viewport-body.html"))
+        got, shots = access.read_texts(page, [])
+        out, _ = access.judge(got, shots, {}, TABLE)
+        page.close()
+        self.assertEqual(
+            [f["subject"].split(" > ")[-1] for f in out["vault.contrast"].faults],
+            ["p#past-body"],
+        )
+
+
 class Boxfuls(Browsed):  # #1090
     @classmethod
     def setUpClass(cls):

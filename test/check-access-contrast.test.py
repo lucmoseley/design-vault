@@ -1098,6 +1098,16 @@ class ScrolledDownControls(Faulted):  # #1084
         self.assertEqual(self.scrolled, [0] * 11)
 
 
+class ScrolledBodyControls(Faulted):  # #1100
+    @classmethod
+    def setUpClass(cls):
+        cls.out, cls.read, _ = controls_measured("scrolled-body")
+
+    def test_a_control_and_fill_text_below_the_fold_of_a_scrolling_body_are_read(self):
+        self.assertEqual(self.faulted("vault.contrast-ladder"), ["button#pale-icon"])
+        self.assertEqual(self.faulted("vault.fill-text"), ["span#faint-words"])
+
+
 class ScrolledDownChart(unittest.TestCase):  # #1084
     def test_marks_below_the_fold_are_scrolled_in_and_read(self):
         out, readings = measured(

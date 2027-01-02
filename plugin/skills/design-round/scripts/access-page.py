@@ -198,11 +198,14 @@ const holderOf = (e) => {
   const { position } = css(e);
   if (position === 'fixed') return null;
   let p = e.parentElement;
-  if (position === 'absolute') while (p && p !== document.body && css(p).position === 'static') p = p.parentElement;
+  if (position === 'absolute') while (p && css(p).position === 'static') p = p.parentElement;
   return p;
 };
+// #1100
+const toViewport = (e) => e === document.documentElement || (e === document.body
+  && css(document.documentElement).overflowX === 'visible' && css(document.documentElement).overflowY === 'visible');
 const visiblePart = (el, r, within = clipTo) => {
-  for (let e = el; e && e !== document.body && e !== document.documentElement; e = holderOf(e))
+  for (let e = el; e && !toViewport(e); e = holderOf(e))
     if (clips(css(e))) r = within(r, e);
   return r;
 };
@@ -211,7 +214,7 @@ const scrollsY = (e) => e.scrollHeight > e.clientHeight && /auto|scroll/.test(cs
 const scrolls = (e) => scrollsX(e) || scrollsY(e);
 const scrollersOf = (el) => {
   const out = [];
-  for (let e = el instanceof Element ? holderOf(el) : el.parentElement; e && e !== document.body && e !== document.documentElement; e = holderOf(e))
+  for (let e = el instanceof Element ? holderOf(el) : el.parentElement; e && !toViewport(e); e = holderOf(e))
     if (scrolls(e)) out.push(e);
   return out;
 };

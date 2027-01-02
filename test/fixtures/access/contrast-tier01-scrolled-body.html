@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Text and controls below the fold of a scrolling body</title>
+<style>
+  html { overflow: hidden; }
+  body { height: 300px; overflow-y: auto; margin: 0; background: #ffffff; color: #222222; font: 16px sans-serif; }
+  .down { margin-top: 900px; }
+  .faint { color: #dddddd; }
+  input { width: 120px; padding: 6px; font: inherit; background: #ffffff; border: 1px solid #dddddd; }
+  .bare { border: 0; padding: 0; background: none; }
+  .out { position: absolute; top: 400px; left: 0; margin: 0; }
+</style>
+</head>
+<body>
+<main>
+<p class="out faint" id="outside-body">Faint words outside the body box</p>
+<p class="down faint" id="low-faint">Faint words far down</p>
+<div class="down"><input id="low-pale" aria-label="pale"></div>
+<div class="down"><button class="bare" id="pale-icon" aria-label="pale icon"><svg width="20" height="20"><rect width="20" height="20" fill="#eeeeee"/></svg></button></div>
+<div class="down"><span id="faint-words" style="background:#eeeeee;color:#ffffff">faint words</span></div>
+</main>
+</body>
+</html>
