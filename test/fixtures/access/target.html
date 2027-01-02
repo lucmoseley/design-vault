@@ -6,8 +6,7 @@
      And two short links in a card, with no text in their own line but a paragraph below them: not in a line of
      text, so not exempt, and 4 px apart. And a select given padding, a button given a 12 px font, a date input given
      both in its style attribute and a text field given size=1, stacked and centred with no gap: not at the browser's
-     own size, so not exempt by WCAG's user-agent exception (#188), and still under 24 px tall.
-     And no fault in a tree item under 24 px tall inside its parent item's child group (#1130). -->
+     own size, so not exempt by WCAG's user-agent exception (#188), and still under 24 px tall. -->
 <style>
   body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
   .tools { display: flex; gap: 2px }
@@ -25,3 +24,5 @@
 <div class="card"><a class="in" href="#in">In</a><a class="out" href="#out">Out</a><p>A card's own text, below its links.</p></div>
 <div class="styled"><select class="sort" aria-label="Sort"><option>Newest first</option></select><button class="go">Go</button><input class="day" type="date" aria-label="Arrival" style="padding: 0 2px; font-size: 12px"><input class="one" size="1" aria-label="Beds"></div>
 <ul class="tree" role="tree" aria-label="Rooms"><li role="treeitem" aria-expanded="true" tabindex="0">Upstairs<ul role="group"><li role="treeitem" tabindex="-1">Loft</li></ul></li></ul>
+<ul role="tree" aria-label="Guides"><li role="treeitem" tabindex="-1">Read the <a class="guide" href="#guide">guide</a> first.</li></ul>
+<div role="textbox" aria-label="Note" contenteditable="true">Read the <a class="draft" href="#draft">draft</a> first.</div>

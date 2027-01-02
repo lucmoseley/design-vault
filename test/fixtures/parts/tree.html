@@ -2,7 +2,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>tree</title>
-<!-- #1130 child items in their parent's group, which nests no target -->
 <style>
   body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
 </style>
@@ -17,5 +16,6 @@
       <li role="treeitem" tabindex="-1">Loft</li>
     </ul>
   </li>
-  <li role="treeitem" tabindex="-1">Garden room</li>
+  <li role="treeitem" tabindex="-1"><div class="row">Garden room</div></li>
 </ul>
+<script>document.querySelector('.row').addEventListener('click', () => {});</script>

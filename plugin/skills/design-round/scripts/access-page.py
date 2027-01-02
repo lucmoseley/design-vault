@@ -92,8 +92,8 @@ NAMED_TARGET = ", ".join(
         *(f"[role={role}]" for role in ACTION_ROLES),
     )
 )
-# A tree's child items sit in a group inside their parent item, which nests no
-# target: https://www.w3.org/WAI/ARIA/apg/patterns/treeview/
+# A tree's child items sit in a group inside their parent item:
+# https://www.w3.org/WAI/ARIA/apg/patterns/treeview/
 TREE_JS = r"""
 const inChildGroup = (inner, outer) => {
   if (!inner.matches('[role=treeitem]') || !outer.matches('[role=treeitem]')) return false;
@@ -226,7 +226,10 @@ const inText = (el) => {
   const block = blockOf(el);
   const around = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
   for (let n = around.nextNode(); n; n = around.nextNode()) {
-    if (/\S/.test(n.data) && !n.parentElement.closest(TARGET) && blockOf(n.parentElement) === block) return true;
+    const holder = n.parentElement.closest(TARGET);
+    // A tree item or a text box holds running text, a link in it included.
+    const running = !holder || (holder !== el && holder.contains(el) && holder.matches('[role=treeitem], [role=textbox]'));
+    if (/\S/.test(n.data) && running && blockOf(n.parentElement) === block) return true;
   }
   return false;
 };

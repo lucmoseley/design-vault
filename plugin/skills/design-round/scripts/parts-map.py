@@ -106,7 +106,9 @@ vault.one-target that would have passed answers "not judged".
 It answers vault.one-target. A part fails it where it sits in another
 actable part: in the markup, or with that part's click area on two or more
 of its sides, as for a button flush in a card's corner. A tree item in another
-item's child group does neither against it.
+item's child group does neither against it. An element that only a listener
+acts on, all a tree item holds besides its child group, is the item's own row
+and no second part, where the item has no listener.
 
 Each part gets an id, p1 onwards in document order, that says nothing of what
 it does; gate.js tally compares the critics' vault.affordance answers with it.
@@ -322,7 +324,7 @@ TREE_JS_HERE
   const inScope = (el) => !opened || opened.some((d) => holds(d, el));
   const ACTION = NAMED_TARGET_JSON + ', iframe';
   // The HTML standard bars a descendant with a tabindex from both: https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element
-  const nestedStop = (el) => el.hasAttribute('tabindex') && el.tabIndex >= 0 &&
+  const nestedStop = (el) => !el.matches(ACTION) && el.hasAttribute('tabindex') && el.tabIndex >= 0 &&
     !!el.parentElement.closest('a[href], button, [role=link], [role=button]');
   const isAction = (el) => el.matches(ACTION) || nestedStop(el);
   const CLICKS = REACT_PROPS_JSON;
@@ -342,7 +344,11 @@ TREE_JS_HERE
   const all = [...document.body.querySelectorAll('*')].filter((el) => !el.closest('svg') || el.localName === 'svg');
   const listened = (el) => el !== document.body && (el.__partsMapClick || frameworkClick(el) || EVENTS.some((k) => typeof el['on' + k] === 'function'));
   const delegated = new Set(delegatedPaths.map(atPath));
-  const marked = all.filter((el) => (isAction(el) || listened(el) || delegated.has(el)) && !disabled(el) && shown(el)); // ruling:R925-1
+  const clicked = (el) => listened(el) || delegated.has(el);
+  // A tree item's whole row, clicked in its place, is the item's own target.
+  const isItemRow = (el) => !isAction(el) && el.parentElement.matches('[role=treeitem]') && !clicked(el.parentElement) &&
+    [...el.parentElement.children].every((c) => c === el || c.matches('[role=group]'));
+  const marked = all.filter((el) => (isAction(el) || (clicked(el) && !isItemRow(el))) && !disabled(el) && shown(el)); // ruling:R925-1
   const holdsPart = (el) => marked.some((o) => o !== el && el.contains(o));
   const holdsEveryPart = (el) => marked.every((o) => el.contains(o));
   const actable = new Set(marked.filter((el) => isAction(el) || (!holdsEveryPart(el) && (!holdsPart(el) || showsPointer(el))))); // ruling:R864-1
@@ -364,7 +370,7 @@ TREE_JS_HERE
   const roleOf = (el) => {
     if (el.getAttribute('role')) return el.getAttribute('role');
     const t = el.localName;
-    if (nestedStop(el) && !el.matches(ACTION)) return 'focusable ' + t;
+    if (nestedStop(el)) return 'focusable ' + t;
     if (t === 'a') return el.hasAttribute('href') ? 'link' : 'a';
     if (t === 'input') return { checkbox: 'checkbox', radio: 'radio', range: 'slider', button: 'button', submit: 'button', reset: 'button', image: 'button' }[el.type] || 'textbox';
     return { button: 'button', select: 'combobox', textarea: 'textbox', summary: 'button', iframe: 'iframe' }[t] ||
