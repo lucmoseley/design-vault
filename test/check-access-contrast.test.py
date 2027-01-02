@@ -1330,7 +1330,9 @@ class UnreadPaint(unittest.TestCase):  # #1110
         cls.ratios = {r.subject: r.ratio for r in readings if r.role == "chart mark"}
 
     def named(self):
-        found = (re.match(r"(.+?) in figure\S* (.+), so its", u) for u in self.unmeasured)
+        found = (
+            re.match(r"(.+?) in figure\S* (.+), so its", u) for u in self.unmeasured
+        )
         return sorted((m[1], m[2]) for m in found if m)
 
     def test_every_paint_with_no_fill_or_stroke_is_named_and_no_other(self):
