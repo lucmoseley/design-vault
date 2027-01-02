@@ -673,14 +673,13 @@ UNDER_JS = (
     if (s.bottom !== 'auto' && Math.abs(r.bottom - (innerHeight - parseFloat(s.bottom))) < PX_SLACK) return r.top;
     return s.top === 'auto' ? -Infinity : parseFloat(s.top);
   };
-  const maxScroll = maxScrollDown();
   const stuck = [...document.querySelectorAll('*')].filter((e) => BAR.test(css(e).position) && shown(e))
     .map((e) => { const b = box(e.getBoundingClientRect()); return { e, b, foot: sticksAt(e) + b[3] - b[1] }; })
     .filter(({ b }) => b[3] - b[1] < innerHeight);
   const headOf = (bar, r, top) =>
     Math.max(0, ...stuck.filter(({ e, b, foot }) => e !== bar && b[0] < r[2] && r[0] < b[2] && foot <= top + PX_SLACK).map(({ foot }) => foot));
-  const clears = (bar, rects) => {
-    const b = box(bar.getBoundingClientRect()), top = sticksAt(bar);
+  const clears = (bar, { el, rects }) => {
+    const b = box(bar.getBoundingClientRect()), top = sticksAt(bar), maxScroll = maxScrollDown(el);
     return rects.every((r) => empty(meet(r, b)) || r[3] - top <= Math.min(maxScroll, r[1] - headOf(bar, r, top)));
   };
   const found = window.__texts.map(({ el, rects }) => {
@@ -698,7 +697,7 @@ UNDER_JS = (
     for (let e = el; e; e = e.parentElement) if (BAR.test(css(e).position)) return false;
     return true;
   };
-  const clearable = found.map((bar, i) => bar && scrollsWithPage(window.__texts[i].el) && clears(bar, window.__texts[i].rects) ? bar : null);
+  const clearable = found.map((bar, i) => bar && scrollsWithPage(window.__texts[i].el) && clears(bar, window.__texts[i]) ? bar : null);
   const bars = (window.__bars = [...new Set(clearable.filter(Boolean))]);
   const replaced = [...document.querySelectorAll('video, canvas')].filter((v) => shown(v) && !bars.some((b) => b.contains(v)))
     .map((v) => box(v.getBoundingClientRect()));
@@ -806,7 +805,6 @@ WANTED_JS = (
     if (ACT_EVENTS.some((k) => el['on' + k]) || window.__acts.has(el) || react(el)) return 'acts on a click';
     return null;
   };
-  const extent = pageExtent();
   const wanted = [], shut = new Set();
   for (const el of document.body.querySelectorAll('*')) {
     const why = what(el);
@@ -817,7 +815,7 @@ WANTED_JS = (
       if (css(el).visibility === 'visible') shut.add(shutBy(el));
       continue;
     }
-    if (!onExtent(r, extent)) continue;
+    if (!drawnOnPage(el)) continue;
     wanted.push({ el, why });
   }
   window.__wanted = wanted;

@@ -8,7 +8,8 @@
   body { height: 100vh; overflow-y: auto; margin: 0; background: #ffffff; color: #222222; font: 16px sans-serif; }
   .down { margin-top: 2000px; }
   .bar { position: fixed; left: 0; right: 0; bottom: 0; height: 60px; background: #ffffff; }
-  .under { position: absolute; top: calc(100vh - 40px); left: 8px; margin: 0; }
+  .under { margin: 0 8px; padding-top: calc(100vh - 40px); }
+  .stuck { position: absolute; top: calc(100vh - 40px); left: 600px; margin: 0; }
   .away { position: relative; left: -9999px; color: #dddddd; }
   .away:focus { left: 0; }
   .end { height: 100vh; }
@@ -17,6 +18,7 @@
 <body>
 <main>
 <p class="under" id="under-bar">Words the bar lies over until the page moves</p>
+<p class="stuck" id="stuck">Words no scroll clears</p>
 <div class="down"><a class="away" id="away" href="#away">Shown on focus</a></div>
 <div class="end"></div>
 </main>

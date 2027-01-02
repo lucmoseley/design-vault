@@ -188,8 +188,6 @@ const pointerTargets = (skip) => [...document.querySelectorAll(TARGET)].filter((
 });
 // #421
 const restingStops = () => {
-  const onPage = pageExtent();
-  const drawnOnPage = (el) => !empty(meet(box(el.getBoundingClientRect()), onPage));
   const shownByFocus = (el) => {
     el.focus({ preventScroll: true });
     finished(el.getAnimations({ subtree: true }));
@@ -242,16 +240,20 @@ const scrollingBody = () => {
   const b = document.body;
   return b && !passesToViewport(b) && scrolls(b) ? b : null;
 };
-const pageExtent = () => {
-  const doc = viewportScroller(), b = scrollingBody();
+const bodyCarrying = (el) => {
+  const b = scrollingBody();
+  return b && scrollersOf(el).includes(b) ? b : null;
+};
+const pageExtent = (el) => {
+  const doc = viewportScroller(), b = bodyCarrying(el);
   const own = [-scrollX, -scrollY, doc.scrollWidth - scrollX, doc.scrollHeight - scrollY];
   if (!b) return own;
   const held = alongBox([-Infinity, -Infinity, Infinity, Infinity], b, contentSpan);
   return own.map((edge, i) => (i < 2 ? Math.min : Math.max)(edge, held[i]));
 };
-const onExtent = (r, [left, top, right, bottom]) => r.right > left && r.bottom > top && r.left < right && r.top < bottom;
-const maxScrollDown = () => {
-  const b = scrollingBody();
+const drawnOnPage = (el) => !empty(meet(box(el.getBoundingClientRect()), pageExtent(el)));
+const maxScrollDown = (el) => {
+  const b = bodyCarrying(el);
   return Math.max(0, viewportScroller().scrollHeight - innerHeight) + (b ? b.scrollHeight - b.clientHeight : 0);
 };
 const pageAt = () => {

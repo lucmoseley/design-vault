@@ -1451,7 +1451,7 @@ class ScrolledBodyContrast(Browsed):  # #1100
                 self.assertEqual(unseen, ["#b"])
 
 
-class ScrolledBodyExtent(Browsed):
+class ScrolledBodyExtent(Browsed):  # #1113
     def test_a_link_shown_on_focus_and_words_under_a_bar_are_read_below_a_scrolling_fold(
         self,
     ):
@@ -1462,7 +1462,9 @@ class ScrolledBodyExtent(Browsed):
         self.assertEqual(
             [f["subject"].split(" > ")[-1] for f in contrast.faults], ["a#away"]
         )
-        self.assertEqual(contrast.unmeasured, [])
+        self.assertEqual(
+            [u.split(" ")[0].split(">")[-1] for u in contrast.unmeasured], ["p#stuck"]
+        )
         self.assertEqual(scrolled, 0)
 
 
@@ -2075,7 +2077,7 @@ class Questions(unittest.TestCase):
             ],
         )
 
-    def test_a_quirks_page_with_a_scrolling_body_is_judged_below_its_fold(self):
+    def test_a_quirks_page_with_a_scrolling_body_is_judged_below_its_fold_1113(self):
         found = self.only_fault("scrolled-body-quirks", "vault.keyboard")
         self.assertEqual(
             found,
