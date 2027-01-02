@@ -1787,7 +1787,7 @@ class ClockedLoad(unittest.TestCase):
         from playwright.sync_api import Page
 
         wait = Page.wait_for_timeout
-        # three waits this much longer outlast five advances of the slower timer
+        # guess, #1111
         slowed = unittest.mock.patch.object(
             Page, "wait_for_timeout", lambda page, ms: wait(page, ms + 1500)
         )

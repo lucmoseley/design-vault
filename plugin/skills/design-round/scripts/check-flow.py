@@ -1525,7 +1525,6 @@ def run_records(at, launch=None):
     filmed = [check for check in checks if check in FILMED]
     together = [check for check in checks if check not in FILMED]
 
-    # #1111: the film takes one of the run's extra browsers, or runs first
     slots = (
         runner.extra_slots(1, runner.RECORD_BROWSER_MB)
         if filmed and together and at.jobs > 1

@@ -134,7 +134,7 @@ def sweep_together(pages, cap_ms, clock=time.monotonic):
 
 
 def _settler(page, cap_ms, advance):
-    # #1111: a stepped clock stands still between advances, so a rewrite there never grows old
+    # #1111
     rewrites = advance is None
 
     def settle():
