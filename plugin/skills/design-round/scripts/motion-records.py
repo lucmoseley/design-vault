@@ -437,16 +437,20 @@ def slow_update_faults(got):
     return out
 
 
-def chromaticity(rgb, linear):
+def chromaticity(linear):
     import numpy as np
 
     xyz = linear @ np.array(colour_space.SRGB_TO_XYZ).T
     d = xyz[..., 0] + 15 * xyz[..., 1] + 3 * xyz[..., 2]
     d = np.where(d == 0, 1, d)
-    uv = np.stack([4 * xyz[..., 0] / d, 9 * xyz[..., 1] / d], axis=-1)
+    return np.stack([4 * xyz[..., 0] / d, 9 * xyz[..., 1] / d], axis=-1)
+
+
+def red_share(rgb):
+    import numpy as np
+
     total = rgb.sum(axis=-1)
-    share = np.where(total == 0, 0, rgb[..., 0] / np.where(total == 0, 1, total))
-    return uv, share
+    return np.where(total == 0, 0, rgb[..., 0] / np.where(total == 0, 1, total))
 
 
 # A general flash is a pair of opposing 10% luminance changes with the darker below 0.80: https://www.w3.org/TR/WCAG22/#dfn-general-flash-and-red-flash-thresholds
@@ -495,7 +499,7 @@ def box_sum(mask, h, w):
 def transitions(rgb, v):
     linear = colour_space.lin(rgb)
     lum = colour_space.linear_luminance(linear)
-    uv, share = chromaticity(rgb, linear)
+    uv, share = chromaticity(linear), red_share(rgb)
     return {
         "general": luminance_transitions(lum, v),
         "red": red_transitions(uv, share, v),
