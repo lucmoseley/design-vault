@@ -107,8 +107,9 @@ It answers vault.one-target. A part fails it where it sits in another
 actable part: in the markup, or with that part's click area on two or more
 of its sides, as for a button flush in a card's corner. A tree item in another
 item's child group does neither against it. An element that only a listener
-acts on, all a tree item holds besides its child group, is the item's own row
-and no second part, where the item has no listener.
+acts on is the item's own row, and no second part, where it holds all the
+item's text, child items aside, and the item has no listener and holds no
+other action beside it.
 
 Each part gets an id, p1 onwards in document order, that says nothing of what
 it does; gate.js tally compares the critics' vault.affordance answers with it.
@@ -345,8 +346,16 @@ TREE_JS_HERE
   const listened = (el) => el !== document.body && (el.__partsMapClick || frameworkClick(el) || EVENTS.some((k) => typeof el['on' + k] === 'function'));
   const delegated = new Set(delegatedPaths.map(atPath));
   const clicked = (el) => listened(el) || delegated.has(el);
-  const isItemRow = (el) => !isAction(el) && el.parentElement.matches('[role=treeitem]') && !clicked(el.parentElement) &&
-    [...el.parentElement.children].every((c) => c === el || c.matches('[role=group]'));
+  const isItemRow = (el) => {
+    const item = !isAction(el) && el.parentElement.closest('[role=treeitem]');
+    if (!item || clicked(item)) return false;
+    const beside = (o) => !el.contains(o) && !o.contains(el) && o.closest('[role=treeitem]') === item;
+    if ([...item.querySelectorAll('*')].some((o) => beside(o) && (isAction(o) || clicked(o)))) return false;
+    const words = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+    for (let n = words.nextNode(); n; n = words.nextNode())
+      if (/\S/.test(n.data) && !el.contains(n) && n.parentElement.closest('[role=treeitem]') === item) return false;
+    return true;
+  };
   const marked = all.filter((el) => (isAction(el) || (clicked(el) && !isItemRow(el))) && !disabled(el) && shown(el)); // ruling:R925-1
   const holdsPart = (el) => marked.some((o) => o !== el && el.contains(o));
   const holdsEveryPart = (el) => marked.every((o) => el.contains(o));

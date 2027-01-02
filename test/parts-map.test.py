@@ -930,7 +930,14 @@ class NotNested(unittest.TestCase):
         self.assertTrue(all(d.startswith("is nested inside") for _, d in got), got)
         self.assertEqual(
             [(s.split('"')[1], d.split('"')[1].split()[0]) for s, d in got],
-            [("Book upstairs", "Upstairs"), ("Book dorms", "Dorms")],
+            [
+                ("Book upstairs", "Upstairs"),
+                ("Book dorms", "Dorms"),
+                ("Delete room", "Garden"),
+                ("Open attic", "Open"),
+                ("Cellar", "Cellar"),
+                ("Remove cellar", "Cellar"),
+            ],
             got,
         )
 

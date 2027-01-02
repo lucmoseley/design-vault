@@ -16,5 +16,8 @@
       <li role="treeitem" tabindex="-1">Loft</li>
     </ul>
   </li>
-  <li role="treeitem" tabindex="-1">Garden room</li>
+  <li role="treeitem" tabindex="-1">Garden room <span class="x">Delete room</span></li>
+  <li role="treeitem" tabindex="-1" onclick=""><div class="x">Open attic</div></li>
+  <li role="treeitem" tabindex="-1"><div class="x">Cellar</div><button type="button" aria-label="Remove cellar"></button></li>
 </ul>
+<script>for (const x of document.querySelectorAll('.x')) x.addEventListener('click', () => {});</script>
