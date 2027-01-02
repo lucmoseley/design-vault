@@ -188,8 +188,7 @@ const pointerTargets = (skip) => [...document.querySelectorAll(TARGET)].filter((
 });
 // #421
 const restingStops = () => {
-  const root = document.documentElement;
-  const onPage = [-scrollX, -scrollY, root.scrollWidth - scrollX, root.scrollHeight - scrollY];
+  const onPage = pageExtent();
   const drawnOnPage = (el) => !empty(meet(box(el.getBoundingClientRect()), onPage));
   const shownByFocus = (el) => {
     el.focus({ preventScroll: true });
@@ -238,6 +237,31 @@ const visiblePart = (el, r, within = clipTo) => {
 const scrollsX = (e) => e.scrollWidth > e.clientWidth && /auto|scroll/.test(css(e).overflowX);
 const scrollsY = (e) => e.scrollHeight > e.clientHeight && /auto|scroll/.test(css(e).overflowY);
 const scrolls = (e) => scrollsX(e) || scrollsY(e);
+const viewportScroller = () => document.scrollingElement || document.documentElement;
+const scrollingBody = () => {
+  const b = document.body;
+  return b && !passesToViewport(b) && scrolls(b) ? b : null;
+};
+const pageExtent = () => {
+  const doc = viewportScroller(), b = scrollingBody();
+  const own = [-scrollX, -scrollY, doc.scrollWidth - scrollX, doc.scrollHeight - scrollY];
+  if (!b) return own;
+  const held = alongBox([-Infinity, -Infinity, Infinity, Infinity], b, contentSpan);
+  return own.map((edge, i) => (i < 2 ? Math.min : Math.max)(edge, held[i]));
+};
+const onExtent = (r, [left, top, right, bottom]) => r.right > left && r.bottom > top && r.left < right && r.top < bottom;
+const maxScrollDown = () => {
+  const b = scrollingBody();
+  return Math.max(0, viewportScroller().scrollHeight - innerHeight) + (b ? b.scrollHeight - b.clientHeight : 0);
+};
+const pageAt = () => {
+  const b = scrollingBody();
+  return [scrollX + (b ? b.scrollLeft : 0), scrollY + (b ? b.scrollTop : 0)];
+};
+const scrollPage = (left, top) => {
+  scrollTo({ left, top, behavior: 'instant' });
+  scrollingBody()?.scrollTo({ left: left - scrollX, top: top - scrollY, behavior: 'instant' });
+};
 const scrollersOf = (el) => boxesFrom(el instanceof Element ? holderOf(el) : el.parentElement).filter(scrolls);
 // #1063
 const runsLeft = (cs) => (cs.direction === 'rtl') !== (/flex/.test(cs.display) && cs.flexDirection === 'row-reverse');

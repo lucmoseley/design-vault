@@ -138,8 +138,8 @@ WALKED_JS = (
   const order = [...w.forward].filter((e) => e.ownerDocument === document);
   const out = { skip: { faults: [], unmeasured: [] }, visual: [], scroller: [], roving: [], carousel: [], colours: [] };
   const inside = (outer, e) => outer === e || outer.contains(e);
-  const W = document.documentElement.scrollWidth, H = document.documentElement.scrollHeight;
-  const onPage = (r) => !empty(box(r)) && r.right + scrollX > 0 && r.bottom + scrollY > 0 && r.left + scrollX < W && r.top + scrollY < H;
+  const extent = pageExtent();
+  const onPage = (r) => !empty(box(r)) && onExtent(r, extent);
 
   const main = document.querySelector('main, [role=main]');
   const banner = (e) => !!e.closest('[role=dialog], [role=alertdialog], [aria-modal=true]') ||

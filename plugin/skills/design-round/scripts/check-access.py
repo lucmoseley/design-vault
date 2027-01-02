@@ -673,7 +673,7 @@ UNDER_JS = (
     if (s.bottom !== 'auto' && Math.abs(r.bottom - (innerHeight - parseFloat(s.bottom))) < PX_SLACK) return r.top;
     return s.top === 'auto' ? -Infinity : parseFloat(s.top);
   };
-  const maxScroll = document.scrollingElement.scrollHeight - innerHeight;
+  const maxScroll = maxScrollDown();
   const stuck = [...document.querySelectorAll('*')].filter((e) => BAR.test(css(e).position) && shown(e))
     .map((e) => { const b = box(e.getBoundingClientRect()); return { e, b, foot: sticksAt(e) + b[3] - b[1] }; })
     .filter(({ b }) => b[3] - b[1] < innerHeight);
@@ -806,7 +806,7 @@ WANTED_JS = (
     if (ACT_EVENTS.some((k) => el['on' + k]) || window.__acts.has(el) || react(el)) return 'acts on a click';
     return null;
   };
-  const W = document.documentElement.scrollWidth, H = document.documentElement.scrollHeight;
+  const extent = pageExtent();
   const wanted = [], shut = new Set();
   for (const el of document.body.querySelectorAll('*')) {
     const why = what(el);
@@ -817,7 +817,7 @@ WANTED_JS = (
       if (css(el).visibility === 'visible') shut.add(shutBy(el));
       continue;
     }
-    if (r.right + scrollX <= 0 || r.bottom + scrollY <= 0 || r.left + scrollX >= W || r.top + scrollY >= H) continue;
+    if (!onExtent(r, extent)) continue;
     wanted.push({ el, why });
   }
   window.__wanted = wanted;
@@ -1287,7 +1287,8 @@ async (i) => {
   await settled();
   const r = el.getBoundingClientRect();
   if (r.top < 0 || r.bottom > innerHeight) {
-    scrollTo({ left: scrollX, top: scrollY + r.top, behavior: 'instant' });
+    const [left, top] = pageAt();
+    scrollPage(left, top + r.top);
     await settled();
   }
   return window.__restingTexts(i);
@@ -1329,7 +1330,7 @@ PUT_THERE_BY_SCRIPT_JS = r"""
 
 def drop_focus_at_top(page):
     drive_pointer.blur(page)
-    page.evaluate("() => scrollTo({ left: 0, top: 0, behavior: 'instant' })")
+    page.evaluate(prelude.page_js("() => scrollPage(0, 0)"))
 
 
 def tab_to_first_stop(page):
