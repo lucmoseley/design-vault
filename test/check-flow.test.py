@@ -1038,7 +1038,6 @@ class PageQuiet(unittest.TestCase):
 SHARED = None
 RUN_S = 120  # guess, #181
 BOUND_S = 2  # guess, #1097
-STUCK_UNWIND_S = 2.5  # guess above a measured under-0.3 s unwind, #733
 
 
 def shared_launch(args=flow.stepped.ARGS):
@@ -1057,14 +1056,14 @@ def shared_launch(args=flow.stepped.ARGS):
 child.CLOSED_BY_MAIN.callback(lambda: SHARED and SHARED[0].close())
 
 
-def bounded(work, seconds=RUN_S, args=flow.stepped.ARGS):
+def bounded(work, seconds=RUN_S, args=flow.stepped.ARGS, unwound_s=runner.UNWOUND_S):
     shared = shared_launch(args)
     fired, unwound = threading.Event(), threading.Event()
 
     def stall():
         fired.set()
         shared.hung = True
-        runner.unstick(unwound, runner.UNWOUND_S)
+        runner.unstick(unwound, unwound_s)
 
     timer = threading.Timer(seconds, stall)
     timer.start()
@@ -1730,11 +1729,8 @@ class GivenBrowser(unittest.TestCase):
 
     def fails_inside_new_page(self, work):
         paused = ("--renderer-startup-dialog",)
-        with (
-            unittest.mock.patch.object(runner, "UNWOUND_S", STUCK_UNWIND_S),
-            self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"),
-        ):
-            bounded(work, seconds=BOUND_S, args=paused)
+        with self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"):
+            bounded(work, BOUND_S, paused, unwound_s=child.TEST_UNWOUND_S)
         self.assertTrue(shared_launch().browser.is_connected())
 
     def test_a_run_past_its_bound_inside_a_contexts_new_page_is_failed_1097(self):
