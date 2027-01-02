@@ -1361,42 +1361,38 @@ class ScrolledDownContrast(Browsed):  # #1084
 
 
 class ScrolledBodyContrast(Browsed):  # #1100
-    def test_faint_text_and_a_pale_edge_below_the_fold_of_a_scrolling_body(self):
-        access = siblings.load(SCRIPTS, "check-access.py")
-        page = self.browser.new_page()
-        page.goto(fixture_page("contrast-tier01-scrolled-body.html"))
-        got, shots = access.read_texts(page, [])
-        out, _ = access.judge(got, shots, {}, TABLE)
+    def faulted(self, name, *questions):
+        page, out, _, _ = judged_page(self.browser, name, [])
         scrolled = page.evaluate("() => document.body.scrollTop")
         page.close()
-        faulted = {
-            q: sorted(f["subject"].split(" > ")[-1] for f in out[q].faults)
-            for q in ("vault.contrast", "vault.control-edges")
-        }
-        self.assertEqual(
-            faulted,
-            {
-                "vault.contrast": [
-                    "p#low-faint",
-                    "p#outside-body",
-                    "span#faint-words",
-                ],
-                "vault.control-edges": ["input#low-pale"],
-            },
-        )
+        self.assertEqual([out[q].unmeasured for q in questions], [[] for _ in questions])
         self.assertEqual(scrolled, 0)
+        return [
+            sorted(f["subject"].split(" > ")[-1] for f in out[q].faults)
+            for q in questions
+        ]
 
-    def test_a_body_whose_overflow_passes_to_the_viewport_clips_nothing(self):
-        access = siblings.load(SCRIPTS, "check-access.py")
-        page = self.browser.new_page()
-        page.goto(fixture_page("contrast-viewport-body.html"))
-        got, shots = access.read_texts(page, [])
-        out, _ = access.judge(got, shots, {}, TABLE)
-        page.close()
+    def test_faint_text_and_a_pale_edge_below_the_fold_of_a_scrolling_body_are_faulted(
+        self,
+    ):
         self.assertEqual(
-            [f["subject"].split(" > ")[-1] for f in out["vault.contrast"].faults],
-            ["p#past-body"],
+            self.faulted(
+                "contrast-tier01-scrolled-body.html",
+                "vault.contrast",
+                "vault.control-edges",
+            ),
+            [
+                ["p#low-faint", "p#outside-body", "span#faint-words"],
+                ["input#low-pale"],
+            ],
         )
+
+    def test_text_past_a_body_that_does_not_clip_it_is_faulted(self):
+        for name in ("contrast-viewport-body.html", "contrast-one-axis-body.html"):
+            with self.subTest(name):
+                self.assertEqual(
+                    self.faulted(name, "vault.contrast"), [["p#past-body"]]
+                )
 
 
 class Boxfuls(Browsed):  # #1090
