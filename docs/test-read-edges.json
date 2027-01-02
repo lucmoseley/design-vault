@@ -1185,6 +1185,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/scrolled-body-quirks.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/scrolled-body-resting.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/settling.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
