@@ -435,10 +435,10 @@ def marks_seen(page, marks):
     with _stilled(page):
         _place_pseudos(page, marks, held)
     read = {}
-    for boxful in offview.boxfuls(page, "__schemeMarks", [held], read):
-        (judge,) = boxful.judge
+    for stop in offview.stops(page, "__schemeMarks", [held], read):
+        (judge,) = stop.to_read
         with _stilled(page):
-            if boxful.moved:
+            if stop.moved:
                 _place_pseudos(page, marks, judge)
             found = page.evaluate(prelude.labelled_js(RECTS_JS), [marks, judge])
         placed = {k: at for k, at in zip(judge, found, strict=True) if at}

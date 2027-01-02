@@ -7,6 +7,9 @@ from playwright.sync_api import sync_playwright
 SCRIPTS = os.path.join(
     os.path.dirname(__file__), "..", "plugin", "skills", "design-round", "scripts"
 )
+sys.path.insert(0, os.path.dirname(__file__))
+import child  # noqa: E402
+
 sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
 
@@ -24,7 +27,7 @@ SHIFT = (
 )
 
 
-class Boxfuls(unittest.TestCase):
+class Stops(unittest.TestCase):
     def setUp(self):
         self.play = sync_playwright().start()
         self.addCleanup(self.play.stop)
@@ -37,13 +40,13 @@ class Boxfuls(unittest.TestCase):
 
     def test_every_item_is_judged_and_the_page_put_back(self):
         read, judged, moved, shifts = set(), [], [], []
-        for boxful in offview.boxfuls(self.page, "__list", [[0, 1], [2, 3]], read):
-            first, second = boxful.judge
+        for stop in offview.stops(self.page, "__list", [[0, 1], [2, 3]], read):
+            first, second = stop.to_read
             self.assertLessEqual(set(first), {0, 1})
             self.assertLessEqual(set(second), {2, 3})
             judged += first + second
             read.update(first + second)
-            moved.append(boxful.moved)
+            moved.append(stop.moved)
             shifts.append(self.page.evaluate(prelude.labelled_js(SHIFT))[0])
         self.assertEqual(set(judged), {0, 1, 2, 3})
         self.assertEqual((moved[0], moved[-1]), (False, True))
@@ -62,4 +65,4 @@ class Unreached(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    child.main()

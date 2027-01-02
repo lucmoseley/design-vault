@@ -696,8 +696,8 @@ RECTS_JS = r"""
 
 def _rect_views(page, name, entries, read):  # #1063
     indexes = sorted({e["index"] for e in entries})
-    for boxful in offview.boxfuls(page, name, [indexes], read):
-        (judge,) = boxful.judge
+    for stop in offview.stops(page, name, [indexes], read):
+        (judge,) = stop.to_read
         seen = page.evaluate(prelude.labelled_js(RECTS_JS), [name, judge])
         seen = dict(zip(judge, seen, strict=True))
         yield [{**e, **seen[e["index"]]} for e in entries if seen.get(e["index"])]
@@ -1431,12 +1431,12 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
     )
     mark_of = page.evaluate("() => window.__contrastMarkViews.map((v) => v.mark)")
     faintest = {}
-    for boxful in offview.boxfuls(page, "__contrastMarkViews", groups, painted):
-        areas = page.evaluate(prelude.labelled_js(AREAS_JS), [groups, boxful.judge])
+    for stop in offview.stops(page, "__contrastMarkViews", groups, painted):
+        areas = page.evaluate(prelude.labelled_js(AREAS_JS), [groups, stop.to_read])
         shown = [
             (n, c if area is None else {**c, "rect": area}, judge)
             for n, (c, judge, area) in enumerate(
-                zip(drawn, boxful.judge, areas, strict=True)
+                zip(drawn, stop.to_read, areas, strict=True)
             )
             if judge and n not in lost
         ]
@@ -1483,7 +1483,8 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
         elif item:
             chart_q.unmeasured.append(item)
     chart_q.unmeasured.extend(
-        f"{subjects[k]} {missed[k]}" for k in sorted(set(missed) & set(faintest))
+        f"{subjects[k]} {offview.PARTLY_REACHED}"
+        for k in sorted(set(missed) & set(faintest))
     )
     for n, c in enumerate(drawn):
         why = lost.get(n) or (

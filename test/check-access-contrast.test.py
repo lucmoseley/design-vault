@@ -1185,6 +1185,20 @@ class BoxfulChartMarks(unittest.TestCase):  # #1106
         )
 
 
+class SnappedChartMarks(unittest.TestCase):  # #1129
+    def test_a_mark_read_only_in_part_is_not_reported_as_unread(self):
+        out, _ = measured(
+            "contrast-tier01-snapped-chart.html", {"chart": "figure"}, {"carousel"}
+        )
+        self.assertEqual(
+            [w.split(" > ")[-1] for w in out["vault.chart-contrast"].unmeasured],
+            [
+                f"rect#mid {offview.PARTLY_REACHED}",
+                f"rect#pale {offview.PARTLY_REACHED}",
+            ],
+        )
+
+
 class MovingCharts(unittest.TestCase):  # #848
     @classmethod
     def setUpClass(cls):

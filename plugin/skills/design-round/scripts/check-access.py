@@ -1967,8 +1967,8 @@ def read_aside(page, pseudos):  # #1083
     every = list(range(len(named)))
 
     def batches():
-        for boxful in offview.boxfuls(page, "__aside", [every], read):
-            (judge,) = boxful.judge
+        for stop in offview.stops(page, "__aside", [every], read):
+            (judge,) = stop.to_read
             yield judge, False
         yield [k for k in every if k not in read], True
 

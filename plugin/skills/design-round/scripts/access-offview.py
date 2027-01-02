@@ -9,7 +9,7 @@ SCROLL_SLACK = 0.5  # guess, #1061
 UNREACHED = "could not be scrolled into view, so it was not read"
 PARTLY_REACHED = "could not all be scrolled into view, so the rest was not read"
 
-Boxful = collections.namedtuple("Boxful", "judge moved")
+Stop = collections.namedtuple("Stop", "to_read moved")
 
 # #1061
 VIEW_JS = r"""
@@ -59,7 +59,7 @@ VIEW_JS = r"""
     }
     return judge;
   });
-  return { judge: judged, moved: view.was.size > 0 };
+  return { to_read: judged, moved: view.was.size > 0 };
 }
 """
 SHIFT_JS = r"""
@@ -76,11 +76,11 @@ UNVIEW_JS = """
 """
 
 
-def boxfuls(page, registry, groups, read):
+def stops(page, registry, groups, read):
     while view := page.evaluate(
         prelude.labelled_js(VIEW_JS), [registry, groups, list(read), SCROLL_SLACK]
     ):
-        yield Boxful(**view)
+        yield Stop(**view)
     page.evaluate(UNVIEW_JS)
 
 
