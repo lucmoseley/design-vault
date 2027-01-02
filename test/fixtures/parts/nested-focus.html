@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>nested-focus</title>
+<!-- #1130 a focusable span in a button and in a link, and the same out of tab order -->
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  span[tabindex] { display: inline-block; margin-left: 24px }
+</style>
+<p><button type="button">Save <span tabindex="0">help</span></button></p>
+<p><a href="#nested-focus">Prices <span tabindex="0">info</span></a></p>
+<p><span role="button" tabindex="0">Send <span tabindex="0">why</span></span></p>
+<p><button type="button">Keep <span tabindex="-1">hint</span></button></p>
+<p><a href="#nested-focus">Rooms <span tabindex="-1">note</span></a></p>
+<div id="nested-focus"></div>

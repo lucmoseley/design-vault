@@ -59,6 +59,15 @@ MOVE_ON_JS = r"""(() => {
 })()"""
 
 
+def set_clock(context, start, *, paused=False, lead_s=0):
+    """Install the context's clock `lead_s` before `start`, paused at `start`
+    where asked, with MOVE_ON_JS, which does nothing unless added after it."""
+    context.clock.install(time=start - lead_s)
+    if paused:
+        context.clock.pause_at(start)
+    context.add_init_script(MOVE_ON_JS)
+
+
 class Stepped:
     def __init__(self, context):
         context.add_init_script(MOVE_ON_JS)

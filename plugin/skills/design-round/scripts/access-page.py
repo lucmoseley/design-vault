@@ -61,10 +61,54 @@ const openRoots = () => {
 };
 """
 
+# The widget roles a visitor operates. gridcell, tabpanel, progressbar and
+# separator hold or report, and a grid cell may hold a button.
+ACTION_ROLES = (
+    "button",
+    "link",
+    "checkbox",
+    "radio",
+    "switch",
+    "tab",
+    "menuitem",
+    "menuitemcheckbox",
+    "menuitemradio",
+    "option",
+    "treeitem",
+    "combobox",
+    "slider",
+    "spinbutton",
+    "scrollbar",
+    "textbox",
+    "searchbox",
+)
+NAMED_TARGET = ", ".join(
+    (
+        "a[href]",
+        "button",
+        "input:not([type=hidden])",
+        "select",
+        "textarea",
+        "summary",
+        "[onclick]",
+        *(f"[role={role}]" for role in ACTION_ROLES),
+    )
+)
+# A tree's child items sit in a group inside their parent item, which nests no
+# target: https://www.w3.org/WAI/ARIA/apg/patterns/treeview/
+TREE_JS = r"""
+const inChildGroup = (inner, outer) => {
+  if (!inner.matches('[role=treeitem]') || !outer.matches('[role=treeitem]')) return false;
+  const group = inner.parentElement.closest('[role=group]');
+  return !!group && group !== outer && outer.contains(group);
+};
+"""
+
 CUE_JS = (
     details.HOLDS_JS
     + page_reading.LUM_JS
     + ROOTS_JS
+    + TREE_JS
     + r"""
 const inScope = (node) => !window.__scope || window.__scope.some((d) => holds(d, node));
 const css = (el) => getComputedStyle(el);
@@ -114,9 +158,7 @@ const cued = (a) => {
 };
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const DATED = /^(date|datetime-local|month|week|time)$/;
-const NAMED_TARGET = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
-  '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
-  '[role=option]';
+const NAMED_TARGET = NAMED_TARGET_JSON;
 const TARGET = NAMED_TARGET + ', [tabindex]:not([tabindex="-1"])';
 // checkVisibility() is false for an element with no box, display: contents included, though that one draws what it holds:
 // https://drafts.csswg.org/cssom-view-1/#dom-element-checkvisibility
@@ -373,7 +415,7 @@ const riding = (el, r) => {
     return new DOMRect(r[0] + now[0] - was[0], r[1] + now[1] - was[1], r[2] - r[0], r[3] - r[1]);
   });
 };
-"""
+""".replace("NAMED_TARGET_JSON", json.dumps(NAMED_TARGET))
 )
 
 

@@ -2,6 +2,7 @@
 import contextlib
 import itertools
 import os
+import pathlib
 import sys
 import time
 import unittest
@@ -35,6 +36,10 @@ def late(call):
         return call(*args, **kwargs)
 
     return slowed
+
+SCRIPTS = pathlib.Path(
+    os.path.dirname(__file__), "..", "plugin", "skills", "design-round", "scripts"
+)
 
 
 class Wait(unittest.TestCase):
@@ -82,6 +87,21 @@ class Wait(unittest.TestCase):
         times = self.fired(FRAMES, 1000)
         self.assertGreaterEqual(len(times), 17, times)
         self.assertEqual({b - a for a, b in itertools.pairwise(times)}, {50}, times)
+
+
+class OneWayToSetAClock(unittest.TestCase):
+    def test_1130_only_the_shared_function_installs_a_design_round_clock(self):
+        setters = [
+            f"{script.name}:{number}"
+            for script in sorted(SCRIPTS.rglob("*"))
+            if script.suffix in (".py", ".js", ".mjs", ".mts", ".ts")
+            and "node_modules" not in script.parts
+            for number, line in enumerate(script.read_text().splitlines(), 1)
+            if "clock.install" in line
+        ]
+        self.assertEqual(
+            [s.split(":")[0] for s in setters], ["stepped.py"], setters
+        )
 
 
 if __name__ == "__main__":
