@@ -1302,6 +1302,46 @@ class Painted(unittest.TestCase):  # #1108
         self.assertEqual(found["answers"]["vault.contrast"]["faults"], [])
 
 
+class UnreadPaint(unittest.TestCase):  # #1110
+    @classmethod
+    def setUpClass(cls):
+        out, readings = measured(
+            "contrast-tier01-unread.html",
+            {"chart": ".chart", "unneeded-mark": ".band"},
+        )
+        found = out["vault.chart-contrast"]
+        cls.faults = [f["subject"] for f in found.faults]
+        cls.unmeasured = found.unmeasured
+        cls.ratios = {r.subject: r.ratio for r in readings if r.role == "chart mark"}
+
+    def named(self):
+        return sorted(u.split(" in figure")[0] for u in self.unmeasured)
+
+    def test_every_paint_with_no_fill_or_stroke_is_named_and_no_other(self):
+        self.assertEqual(
+            self.named(),
+            sorted(
+                [
+                    "polyline#marked",
+                    "image#picture",
+                    "div#boxed",
+                    "div#before::before",
+                    "div#after::after",
+                    "div#icon::before",
+                    "figure#own::before",
+                    "progress#done",
+                    "meter#level",
+                    "div#shadow",
+                ]
+            ),
+        )
+
+    def test_a_line_lying_wholly_on_a_bar_is_read_against_the_bar(self):
+        self.assertIn("polyline#faint-over", self.faults)
+        self.assertNotIn("polyline#clear-over", self.faults)
+        self.assertIn("polyline#clear-over", self.ratios)
+
+
 class Unneeded(unittest.TestCase):  # #507
     def chart(self, key):
         code, out, err, found = DONE[key]

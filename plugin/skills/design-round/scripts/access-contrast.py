@@ -348,7 +348,7 @@ MARK_JS = (
     const inline = (u, within) => {
       if (u.closest('defs, clipPath, mask, marker, pattern, symbol')) return;
       const href = u.href.baseVal, t = href.startsWith('#') ? document.getElementById(href.slice(1)) : null;
-      if (!t || t.matches('symbol, svg') || within.includes(t)) { if (shown(u)) unread.push(label(u)); return; }
+      if (!t || t.matches('symbol, svg') || within.includes(t)) { if (shown(u)) unread.push(u); return; }
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), cs = css(u);
       for (const a of u.attributes) if (!/^(x|y|href|xlink:href)$/.test(a.name)) g.setAttribute(a.name, a.value);
       for (const p of USE_PAINT) g.style.setProperty(p, cs.getPropertyValue(p));
@@ -365,6 +365,24 @@ MARK_JS = (
     || SIDES.some((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`]));
   const container = (m) => [...m.querySelectorAll('*')].some((e) => e.matches('svg') || paintsBox(css(e)));
   const withAlpha = (c, a) => [...c.slice(0, 3), c[3] * a];
+  const boxShows = (cs) => paintsBox(cs) || shadowed(cs.boxShadow)
+    || (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0 && painted(cs.outlineColor));
+  const pseudoPaints = (m) => ['::before', '::after'].filter((p) => {
+    const cs = getComputedStyle(m, p);
+    return !/^(none|normal)$/.test(cs.content) && cs.display !== 'none' && cs.visibility === 'visible'
+      && parseFloat(cs.opacity) > 0 && (/url\(/.test(cs.content) || boxShows(cs));
+  });
+  const marked = (m, cs) => m.matches('path, line, polyline, polygon') && [cs.markerStart, cs.markerMid, cs.markerEnd]
+    .some((v) => document.getElementById((/#([^"')]+)/.exec(v) || [])[1])?.matches('marker:not(:empty)'));
+  const otherPaint = (m, cs) => {
+    if (m.matches('image')) return 'draws an image';
+    if (m.matches('progress, meter, video, iframe, object, embed')) return 'is drawn by the browser';
+    if (m.closest('svg') && m.closest('foreignObject') && m.localName !== 'foreignObject' && !m.closest('foreignObject svg'))
+      return boxShows(cs) ? 'paints a box inside a foreignObject' : null;
+    if (marked(m, cs)) return 'draws markers';
+    if (!m.closest('svg') && !container(m) && !paintsBox(cs) && boxShows(cs)) return 'is painted by a shadow or outline';
+    return null;
+  };
   const seen = (paint) => (paint && paint[3] === 0 ? null : paint);
   const enclosesArea = (m, cs) => {
     if (m.localName === 'line') return false;
@@ -385,15 +403,24 @@ MARK_JS = (
       chartsOut.push({ subject: label(c), why: 'is drawn on a canvas or as an image, so its marks have no paint to read', marks: [], used: false, unneededFound: unneeded.some((s) => c.querySelector(s)) });
       continue;
     }
-    const used = !!c.querySelector('use'), unread = inlineUses(c), marks = [], patterned = [];
+    const used = !!c.querySelector('use'), marks = [], patterned = [];
+    const unread = inlineUses(c).map((u) => `${label(u)} in ${label(c)} draws a symbol, a whole svg or another file`);
     let unneededFound = false;
     const isUnneeded = (m) => { for (let e = m; e && e !== c; e = e.parentElement) if (unneeded.some((s) => e.matches(s))) return true; return false; };
-    for (const m of c.querySelectorAll('*')) {
-      if (!shown(m)) continue;
+    const leaveUnread = (m, subject, why) => {
+      if (isUnneeded(m)) unneededFound = true;
+      else unread.push(`${subject} in ${label(c)} ${why}`);
+    };
+    for (const m of [c, ...c.querySelectorAll('*')]) {
+      if (!shown(m) || m.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
+      for (const p of pseudoPaints(m)) leaveUnread(m, `${label(m)}${p}`, 'is a painted pseudo-element');
+      if (m === c) continue;
       const cs = css(m), o = opacity(m);
+      const other = otherPaint(m, cs);
+      if (other) leaveUnread(m, label(m), other);
       let fill = null, stroke = null;
       if (m.closest('svg')) {
-        if (!m.matches(SHAPES) || m.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
+        if (!m.matches(SHAPES)) continue;
         if (cs.fill !== 'none' && enclosesArea(m, cs)) fill = solid(cs.fill) ? withAlpha(rgba(cs.fill), parseFloat(cs.fillOpacity) * o) : 'pattern';
         if (cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0) stroke = solid(cs.stroke) ? withAlpha(rgba(cs.stroke), parseFloat(cs.strokeOpacity) * o) : 'pattern';
       } else {
@@ -911,7 +938,7 @@ def _chart_faults(chart, shots, table, judge):
             ratios = colour_space.contrast(colour, ground_px[bare])
             i = int(np.argmin(ratios))
             nexts.append((float(ratios[i]), "the chart's ground", ground_px[bare][i]))
-        if filled:
+        if filled or not nexts:
             for j in np.unique(owner[edge & (owner >= 0)]):
                 other = marks.get(int(j))
                 for p in (0, 1):
@@ -935,6 +962,10 @@ def _chart_faults(chart, shots, table, judge):
                         (float(colour_space.contrast(colour, seen)), what, seen)
                     )
         if not nexts:
+            doubts.append(
+                f"{mark['subject']} has neither the chart's ground nor another mark's fill next to it, "
+                "so its contrast was not read"
+            )
             continue
         ratio, what, seen = min(nexts, key=lambda t: t[0])
         detail = (
@@ -1501,10 +1532,9 @@ def measure(page, table, *, parts, absent, texts, fresh):
             chart_q.unmeasured.append(f"{c['subject']} {c['why']}")
         if not (c["why"] or c["marks"] or c["patterned"] or c["unread"]):
             chart_q.unmeasured.append(f"{c['subject']} {NOTHING_READ}")
-        for m in c.get("unread", []):
-            chart_q.unmeasured.append(
-                f"{m} in {c['subject']} draws a symbol, a whole svg or another file, so its paint was not read"
-            )
+        chart_q.unmeasured.extend(
+            f"{left}, so its paint was not read" for left in c.get("unread", [])
+        )
         for m in c.get("patterned", []):
             chart_q.unmeasured.append(
                 f"{m} in {c['subject']} is painted with a gradient or pattern, so its colour is not one"
