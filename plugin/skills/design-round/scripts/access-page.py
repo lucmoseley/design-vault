@@ -246,14 +246,13 @@ const cutByScroll = (el, r) => {
   const seen = sizeOf(visiblePart(el, r));
   return sizeOf(reachablePart(el, r)).some((s, i) => s - seen[i] > ROUNDED_PX);
 };
-const stickyBars = (s, el) => {
-  const node = el instanceof Node ? el : el.parentElement;
-  return [...s.querySelectorAll('*')].filter((b) => css(b).position === 'sticky' && shown(b) && !b.contains(node));
-};
-const underBar = (el, r = box(el.getBoundingClientRect())) => {
-  const node = el instanceof Node ? el : el.parentElement;
-  return scrollersOf(el).some((s) => stickyBars(s, el).some((b) => !node.contains(b) && !empty(meet(r, box(b.getBoundingClientRect())))));
-};
+const nodeOf = (el) => (el instanceof Node ? el : el.parentElement);
+const stickyBars = (s, el) => [...s.querySelectorAll('*')].filter((b) => {
+  const cs = css(b);
+  return cs.position === 'sticky' && !(parseInt(cs.zIndex, 10) < 0) && shown(b) && !b.contains(nodeOf(el));
+});
+const underBar = (el, r = box(el.getBoundingClientRect())) => scrollersOf(el).some((s) => stickyBars(s, el)
+  .some((b) => !nodeOf(el).contains(b) && !empty(meet(r, visiblePart(b, box(b.getBoundingClientRect()))))));
 const roomIn = (s, el) => {
   const b = s.getBoundingClientRect();
   const own = [b.left + s.clientLeft, b.top + s.clientTop, b.left + s.clientLeft + s.clientWidth, b.top + s.clientTop + s.clientHeight];
@@ -296,7 +295,8 @@ const boxfuls = (el, r, drawn = [r]) => {
   return down.flatMap(([t, b]) => across.map(([l, right]) => [l, t, right, b]))
     .filter((part) => drawn.some((d) => !empty(meet(part, d))) && !empty(reachablePart(el, part)));
 };
-const overflows = (el, r) => cutByScroll(el, r) || underBar(el, r) || boxfuls(el, r).length > 0;
+const outOfView = (el, r) => cutByScroll(el, r) || underBar(el, r);
+const needsScroll = (el, r) => outOfView(el, r) || boxfuls(el, r).length > 0;
 const standIn = (el, rect) => ({ parentElement: el, closest: (s) => el.closest(s), getBoundingClientRect: rect });
 const spanOf = (rects) => {
   const [l, t, r, b] = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...rects.map((q) => q[i])));

@@ -2720,16 +2720,31 @@ class Questions(unittest.TestCase):
             ],
         )
 
-    def test_a_field_and_text_under_a_boxs_sticky_foot_at_load_are_scrolled_clear_and_faulted_1099(
+    def test_what_lies_under_a_boxs_sticky_bar_at_load_is_scrolled_clear_and_faulted_1099(
         self,
     ):
-        contrast = DONE["under-foot"][3]["answers"]["vault.contrast"]
+        code, stdout, stderr, found = DONE["under-foot"]
+        self.assertEqual(code, 1, stdout + stderr)
+        contrast = found["answers"]["vault.contrast"]
         self.assertEqual(contrast["unmeasured"], [])
         self.assertEqual(
-            [f["subject"] for f in contrast["faults"]], ["p#para", "input#field"]
+            [(f["subject"], f["detail"]) for f in contrast["faults"]],
+            [
+                (s, "is 1.67:1 against #ffffff behind it; 4.5:1 needed (#c8c8c8 text, 16 px)")
+                for s in ("p#para", "input#field")
+            ],
         )
-        edges = DONE["under-foot"][3]["answers"]["vault.control-edges"]["faults"]
-        self.assertEqual([f["subject"] for f in edges], ["input#field"])
+        edges = found["answers"]["vault.control-edges"]
+        self.assertEqual(
+            [f["subject"] for f in edges["faults"]],
+            ["input#field", "textarea#tall", "input#behind", "input#past"],
+        )
+        self.assertEqual(
+            [u["reason"] for u in edges["unmeasured"]],
+            ["input#trapped could not be scrolled into view, so it was not read"],
+        )
+        for f in (*contrast["faults"], *edges["faults"]):
+            self.assertIn(f"{f['subject']} {f['detail']}", stdout)
 
     def hidden(self, name):
         said = re.compile(

@@ -13,6 +13,17 @@
       .foot { position: sticky; bottom: 0; height: 60px; margin-top: -60px; background: #fff; }
       input { font: inherit; padding: 0; color: #c8c8c8; background: #fff; border: 1px solid #f4f4f4; }
       #para { color: #c8c8c8; }
+      .box .wide { display: block; width: 200px; margin: 0; padding: 0; box-sizing: border-box; }
+      .high { height: 400px; }
+      .head, .sill { position: sticky; height: 64px; background: #fff; }
+      .head { top: 0; }
+      .sill { bottom: 0; }
+      .drop { position: sticky; top: 0; height: 200px; margin-bottom: -200px; z-index: -1; background: #fff; }
+      .apart { isolation: isolate; }
+      .inner { height: 40px; overflow: auto; }
+      .column { position: sticky; top: 0; height: 600px; width: 200px; }
+      .low { height: 100px; }
+      .lid { position: sticky; bottom: 0; height: 60px; margin-top: -30px; background: #fff; }
     </style>
   </head>
   <body>
@@ -29,6 +40,30 @@
         <p id="para">A pale line</p>
         <div class="below"></div>
         <div class="foot">The second foot</div>
+      </div>
+      <div class="box high" tabindex="0">
+        <div class="head"></div>
+        <div class="below"></div>
+        <textarea id="tall" class="wide" aria-label="Note" style="height: 300px; border: 1px solid #f4f4f4"></textarea>
+        <div class="below"></div>
+        <div class="sill"></div>
+      </div>
+      <div class="box apart" tabindex="0">
+        <div class="drop"></div>
+        <div class="below"></div>
+        <input id="behind" class="wide" aria-label="Town" style="border: 1px solid #f4f4f4" />
+        <div class="below"></div>
+      </div>
+      <div class="box" tabindex="0">
+        <div class="inner"><div class="column">Row</div></div>
+        <div class="above"></div>
+        <input id="past" class="wide" aria-label="Street" style="border: 1px solid #f4f4f4" />
+        <div class="below"></div>
+      </div>
+      <div class="box low" tabindex="0">
+        <div class="below"></div>
+        <input id="trapped" class="wide" aria-label="Code" style="border: 1px solid #f4f4f4" />
+        <div class="lid"></div>
       </div>
     </main>
   </body>

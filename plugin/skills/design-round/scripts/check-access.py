@@ -447,7 +447,7 @@ MEASURE_JS = (
       range.selectNodeContents(n);
       if (setAside?.has(el)) continue;
       const drawn = [...range.getClientRects()].map((r) => box(r));
-      if (setAside && drawn.some((r) => overflows(el, r))) {
+      if (setAside && drawn.some((r) => needsScroll(el, r))) {
         setAside.set(el, textRects(el));
         texts.delete(el);
         continue;
@@ -477,7 +477,7 @@ MEASURE_JS = (
       const hint = !/\S/.test(value) && /\S/.test(el.placeholder || '');
       if (!hint && !/\S/.test(value)) continue;
       const cs = css(el), ts = hint ? getComputedStyle(el, '::placeholder') : cs;
-      if (setAside && overflows(el, writingBox(el))) {
+      if (setAside && needsScroll(el, writingBox(el))) {
         setAside.set(el, [writingBox(el)]);
         continue;
       }
@@ -545,9 +545,13 @@ MEASURE_JS = (
     return found.map((c) => c.boxes);
   };
   const fields = [...document.querySelectorAll(`input, textarea, select, ${ROLES}`)].map(boxesOf).filter(Boolean);
-  const cutOff = (c) => cutByScroll(c.el, c.boxes[0].rect) || underBar(c.el, c.boxes[0].rect);
-  for (const c of fields.filter(cutOff)) aside.push({ el: c.el, of: c.el, kind: 'control' });
-  const controls = controlsOf(fields.filter((c) => !cutOff(c)));
+  const deferred = (c) => outOfView(c.el, c.boxes[0].rect);
+  const middleUnderBar = ({ el, boxes: [{ rect: [l, t, r, b] }] }) => {
+    const x = (l + r - DRAWN_PX) / 2, y = (t + b - DRAWN_PX) / 2;
+    return underBar(el, [x, y, x + DRAWN_PX, y + DRAWN_PX]);
+  };
+  for (const c of fields.filter(deferred)) aside.push({ el: c.el, of: c.el, kind: 'control' });
+  const controls = controlsOf(fields.filter((c) => !deferred(c)));
 
   window.__readAside = ([indexes, cutToo]) => {
     const picked = (kind) => indexes.filter((k) => aside[k].kind === kind);
@@ -556,7 +560,7 @@ MEASURE_JS = (
     for (const [el, t] of found) t.group = groupOf({ of: el, kind: 'text' });
     const inFull = (k) => !aside[k].boxful || !cutByScroll(aside[k].el.parentElement, box(aside[k].el.getBoundingClientRect()));
     window.__texts = entriesOf(found);
-    const whole = picked('control').map((k) => [k, boxesOf(aside[k].of)]).filter(([, c]) => c && (cutToo ? !empty(visiblePart(c.el, c.boxes[0].rect)) : !cutOff(c)));
+    const whole = picked('control').map((k) => [k, boxesOf(aside[k].of)]).filter(([, c]) => c && !middleUnderBar(c) && (cutToo ? !empty(visiblePart(c.el, c.boxes[0].rect)) : !cutByScroll(c.el, c.boxes[0].rect)));
     return {
       texts: [...found.values()],
       controls: controlsOf(whole.map(([, c]) => c)),
@@ -630,7 +634,7 @@ GENERATED_JS = r"""
   return window.__generated.flatMap((g, i) => {
     g.rects = boxes[i] === null ? [] : boxes[i].map((r) => visiblePart(g.el, r)).filter((r) => !empty(r));
     if (wanted && !wanted.includes(i)) return [];
-    if (!wanted && boxes[i]?.some((r) => overflows(g.el, r))) {
+    if (!wanted && boxes[i]?.some((r) => needsScroll(g.el, r))) {
       window.__setOffGenerated(i, g.el, boxes[i]);
       return [];
     }
