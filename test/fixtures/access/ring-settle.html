@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ring settle</title>
+<!-- #1116: every focus look here changes 30 s late, so a look read as focus leaves still wears it. -->
+<style>
+  body { margin: 0; padding: 24px; background: #fff; color: #222; font: 20px sans-serif }
+  input, button { font: inherit; padding: 8px 16px; border: 3px solid #ddd; background: #fff; color: #222; outline: none; transition: border-color 0s 30s, box-shadow 0s 30s }
+  #eased:focus-visible { border-color: #b3261e }
+  #typed:focus { border-color: #b3261e }
+  #pressed:focus { box-shadow: 0 0 0 3px #b3261e }
+  #arrives:focus { color: #222 }
+  #arrives.in { box-shadow: 0 0 0 3px #555 }
+</style></head><body><main>
+<p><label>Name <input id="eased" type="search"></label></p>
+<p><label>Town <input id="typed" type="text"></label></p>
+<p><button id="pressed">Send</button></p>
+<!-- Its shadow is on the way in as the page loads, so a look read at rest must wait for it. -->
+<p><button id="arrives">Stay</button></p>
+<script>const late = document.getElementById('arrives'); late.offsetWidth; late.classList.add('in');</script>
+</main></body></html>

@@ -104,9 +104,12 @@ const cued = (a) => {
 };
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const DATED = /^(date|datetime-local|month|week|time)$/;
-const TARGET = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
+const NAMED_TARGET = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
   '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
-  '[role=option], [tabindex]:not([tabindex="-1"])';
+  '[role=option]';
+const TARGET = NAMED_TARGET + ', [tabindex]:not([tabindex="-1"])';
+const handlesClick = (el) => ACT_EVENTS.some((k) => el['on' + k]) || window.__acts.has(el) ||
+  Object.keys(el).some((x) => x.startsWith('__reactProps$') && REACT_PROPS.some((p) => el[x] && el[x][p]));
 // checkVisibility() is false for an element with no box, display: contents included, though that one draws what it holds:
 // https://drafts.csswg.org/cssom-view-1/#dom-element-checkvisibility
 const shown = (node) => {
