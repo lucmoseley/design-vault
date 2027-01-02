@@ -986,7 +986,7 @@ DONE = child.Fetched(lambda name: started(name).result(), ahead=FUTURES)
 
 
 def start_runs():
-    longest = ("fault", "clean")
+    longest = ("fault", "clean") if child.SELECTED else ("fault", "clean", PAUSE_RUN)
     rest = [n for n in runs() if n not in longest]
     for name in child.wanted((*longest, *rest)):
         started(name)
