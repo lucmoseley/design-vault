@@ -1763,6 +1763,14 @@ class SweptAnswers(unittest.TestCase):
         self.assertIs(flow.SWEPT[-1], flow.loop_end_load)
 
 
+SPIN = "const from = performance.now(); while (performance.now() - from < 100) {}"
+
+
+def quick_load():
+    # guess, #1111
+    return unittest.mock.patch.object(flow.runner, "LOAD_TIMEOUT_MS", 3000)
+
+
 class ClockedLoad(unittest.TestCase):
     def read(self, browser, script, style=""):
         page = f"<style>{style}</style><p>On</p><script>{script}</script>"
@@ -1805,14 +1813,9 @@ class ClockedLoad(unittest.TestCase):
         self.assertEqual((len(got.faults), got.unmet), (1, None))
 
     def test_a_page_that_hangs_on_a_stopped_clock_keeps_its_style_faults_1111(self):
-        spin = (
-            "const from = performance.now(); while (performance.now() - from < 100) {}"
-        )
         moving = "p { transition: transform 1s; } p:hover { transform: scale(2); }"
-        # guess, #1111
-        quick = unittest.mock.patch.object(flow.runner, "LOAD_TIMEOUT_MS", 3000)
-        with flow.runner.chromium() as browser, quick:
-            got = self.read(browser, self.moving_every(200) + spin, moving)
+        with flow.runner.chromium() as browser, quick_load():
+            got = self.read(browser, self.moving_every(200) + SPIN, moving)
         self.assertEqual(len(got.faults), 1)
         self.assertIn("hung loading on a stopped clock", got.unmet)
 
@@ -1854,16 +1857,11 @@ class ClockedLoad(unittest.TestCase):
         self.assertTrue(got.faults)
 
     def test_a_carousel_page_that_hangs_on_a_stopped_clock_is_not_judged_1118(self):
-        spin = (
-            "const from = performance.now(); while (performance.now() - from < 100) {}"
-        )
         slides = "document.querySelector('.c').innerHTML = '<p>One</p><p>Two</p>';"
-        # guess, #1111
-        quick = unittest.mock.patch.object(flow.runner, "LOAD_TIMEOUT_MS", 3000)
-        with flow.runner.chromium() as browser, quick:
+        with flow.runner.chromium() as browser, quick_load():
             for when in ("true", "innerWidth >= 600"):
                 with self.subTest(hangs_where=when):
-                    got = self.carousel(browser, f"{slides} if ({when}) {{ {spin} }}")
+                    got = self.carousel(browser, f"{slides} if ({when}) {{ {SPIN} }}")
                     self.assertIsNone(got.faults)
                     self.assertIn("hung loading on a stopped clock", got.unmet)
 
