@@ -64,6 +64,7 @@ ADJ_PX = 2  # guess, #501
 RING_REACH = maths.BLEND_PX + RING_PX
 CHART_EDGE = 1
 BAND_PX = 8  # guess, #1108; ruling:R1108-1
+ON_FILL_SHARE = 0.25  # guess, #1112; ruling:R1112-1
 SCROLL_SLACK = 0.5  # guess, #1061
 ID_BLUE = 167  # guess, #501
 FILL_SIDE = 2048  # guess, #505
@@ -949,32 +950,36 @@ def _chart_faults(chart, shots, table, judge):
             nexts.append(
                 (float(ratios[i]), "the chart's ground", ground_px[bare][i], colour)
             )
-        if filled or not nexts:  # ruling:R1110-1
-            for j in np.unique(owner[edge & (owner >= 0)]):
-                other = marks.get(int(j))
-                for p in (0, 1):
-                    touch = edge & (owner == j) & (part == p)
-                    if touch.sum() < ADJ_PX or other is None:
-                        continue
-                    if p == 0 and j != k:
-                        paint_j, what = other["fill"], other["subject"]
-                    elif p == 1 and (j == k or other["bounded"]):
-                        paint_j = other["stroke"]
-                        what = (
-                            "its own border"
-                            if j == k
-                            else f"the border of {other['subject']}"
-                        )
-                    else:
-                        continue
-                    pj = np.array(paint_j, dtype=float)
-                    seen = pj[3] * pj[:3] + (1 - pj[3]) * behind
-                    on = colour
-                    if not filled:
-                        on = paint[3] * paint[:3] + (1 - paint[3]) * seen
-                    nexts.append(
-                        (float(colour_space.contrast(on, seen)), what, seen, on)
+        beside = []
+        for j in np.unique(owner[edge & (owner >= 0)]):
+            other = marks.get(int(j))
+            for p in (0, 1):
+                touch = edge & (owner == j) & (part == p)
+                if touch.sum() < ADJ_PX or other is None:
+                    continue
+                if p == 0 and j != k:
+                    paint_j, what = other["fill"], other["subject"]
+                elif p == 1 and (j == k or other["bounded"]):
+                    paint_j = other["stroke"]
+                    what = (
+                        "its own border"
+                        if j == k
+                        else f"the border of {other['subject']}"
                     )
+                else:
+                    continue
+                beside.append((int(touch.sum()), paint_j, what))
+        if not filled and nexts:  # ruling:R1112-1
+            beside = [b for b in beside if b[1] != mark["stroke"]]
+            if sum(b[0] for b in beside) < ON_FILL_SHARE * edge.sum():
+                beside = []
+        for _, paint_j, what in beside:  # ruling:R1110-1
+            pj = np.array(paint_j, dtype=float)
+            seen = pj[3] * pj[:3] + (1 - pj[3]) * behind
+            on = colour
+            if not filled:
+                on = paint[3] * paint[:3] + (1 - paint[3]) * seen
+            nexts.append((float(colour_space.contrast(on, seen)), what, seen, on))
         if not nexts:
             if not mark.get("unneeded"):
                 doubts.append(

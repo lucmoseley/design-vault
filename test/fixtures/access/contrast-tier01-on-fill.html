@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>contrast tier 0 and 1 a line on a fill whose ends show ground</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #111; background: #fff }
+  figure { margin: 0 0 16px; width: 300px }
+  svg { display: block }
+</style>
+<figure class="chart">
+  <svg width="300" height="60">
+    <rect x="10" y="10" width="280" height="40" fill="#222"/>
+    <rect x="10" y="52" width="100" height="8" fill="#222"/>
+    <line id="on-bar" x1="10" y1="30" x2="290" y2="30" stroke="#333" stroke-width="2"/>
+  </svg>
+</figure>
+<figure class="chart">
+  <svg width="300" height="60">
+    <rect x="10" y="0" width="280" height="30" fill="#222"/>
+    <rect x="10" y="30" width="280" height="30" fill="#555"/>
+    <line id="on-seam" x1="10" y1="30" x2="290" y2="30" stroke="#333" stroke-width="2"/>
+  </svg>
+</figure>
+<figure class="chart">
+  <svg width="300" height="60">
+    <rect x="40" y="10" width="30" height="50" fill="#222"/>
+    <rect x="100" y="10" width="30" height="50" fill="#222"/>
+    <rect x="160" y="10" width="30" height="50" fill="#222"/>
+    <rect x="220" y="10" width="30" height="50" fill="#222"/>
+    <line id="over-bars" x1="10" y1="30" x2="290" y2="30" stroke="#333" stroke-width="2"/>
+  </svg>
+</figure>
+<figure class="chart">
+  <svg width="300" height="60">
+    <line id="to-dot" x1="10" y1="30" x2="150" y2="30" stroke="#333" stroke-width="2"/>
+    <circle cx="150" cy="30" r="6" fill="#222"/>
+  </svg>
+</figure>
+<figure class="chart">
+  <svg width="300" height="60">
+    <rect x="30" y="22" width="40" height="16" fill="#333"/>
+    <rect x="100" y="22" width="40" height="16" fill="#333"/>
+    <rect x="170" y="22" width="40" height="16" fill="#333"/>
+    <rect x="240" y="22" width="40" height="16" fill="#333"/>
+    <line id="through-own" x1="10" y1="30" x2="290" y2="30" stroke="#333" stroke-width="2"/>
+  </svg>
+</figure>
+</html>
