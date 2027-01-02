@@ -1365,7 +1365,9 @@ class ScrolledBodyContrast(Browsed):  # #1100
         page, out, _, _ = judged_page(self.browser, name, [])
         scrolled = page.evaluate("() => document.body.scrollTop")
         page.close()
-        self.assertEqual([out[q].unmeasured for q in questions], [[] for _ in questions])
+        self.assertEqual(
+            [out[q].unmeasured for q in questions], [[] for _ in questions]
+        )
         self.assertEqual(scrolled, 0)
         return [
             sorted(f["subject"].split(" > ")[-1] for f in out[q].faults)
