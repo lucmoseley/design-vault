@@ -119,7 +119,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 
 ### vault.chart-contrast
 - applies-when: web-surface; every mark in the chart the parts declaration names, drawn in SVG or HTML: each line, bar, point, slice and gridline, leaving out the marks the declaration names `unneeded-mark`, which it lists as exempt where they fall under 3:1
-- question: Does each mark in the declared chart contrast 3:1 with the colours next to it: a filled mark with the chart's ground, its own border and each filled mark it touches, a line with the ground alone?
+- question: Does each mark in the declared chart contrast 3:1 with the colours next to it: a filled mark with the chart's ground, its own border and each filled mark it touches, a line with the ground and with the filled marks it lies on?
 - answered-by: script
 - writes: chart mark contrast
 - yields-to: none
