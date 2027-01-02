@@ -230,3 +230,5 @@
 {"id":"R1108-1","issue":1108,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1108#issuecomment-8295322545","governs":[]}
 {"id":"R1110-1","issue":1110,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1110#issuecomment-8295539159","governs":["plugin/skills/design-round/scripts/access-contrast.py"]}
 {"id":"R1112-1","issue":1112,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1112#issuecomment-8298247103","governs":["plugin/skills/design-round/scripts/access-contrast.py"]}
+{"id":"R1114-1","issue":1114,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1114#issuecomment-8297977920","governs":[]}
+{"id":"R1114-2","issue":1114,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1114#issuecomment-8297978470","governs":[]}
