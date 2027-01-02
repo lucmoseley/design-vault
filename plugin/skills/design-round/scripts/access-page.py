@@ -132,6 +132,19 @@ const meet = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2
 // guess, #501
 const DRAWN_PX = 2;
 const empty = (r) => r[2] - r[0] < DRAWN_PX || r[3] - r[1] < DRAWN_PX;
+const stillMotion = () => {
+  const live = document.getAnimations().filter((a) => a.playState === 'running' || a.playState === 'paused');
+  const endless = (a) => a.effect && a.effect.getComputedTiming().iterations === Infinity;
+  for (const a of live) if (!endless(a)) a.finish();
+  const held = live.filter(endless).map((a) => [a, a.currentTime, a.playState]);
+  for (const [a] of held) a.cancel();
+  return () => {
+    for (const [a, t, state] of held) {
+      a.currentTime = t;
+      if (state === 'running') a.play();
+    }
+  };
+};
 const onScreen = (el) => shown(el) && !empty(box(el.getBoundingClientRect()));
 const clips = (cs) => cs.overflowX !== 'visible' || cs.overflowY !== 'visible' || cs.clipPath !== 'none' || cs.clip !== 'auto';
 const contentBox = (el) => {

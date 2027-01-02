@@ -103,8 +103,9 @@ must sit inside @media (update: fast), and no script animation may run once
 matchMedia says the screen updates slowly (vault.slow-update). Every style rule
 that moves something must sit where only prefers-reduced-motion: no-preference
 turns it on, and with reduce set no script may move anything on load or on
-scroll, read on a clock the check moves by a set amount, so a timed move counts
-the same on any machine; a transition of `all`, or of a moving property listed beside colours,
+scroll, where a script's timed move counts only if it repeats 5 times within the
+set page time of that load, 100 ms a scroll stop and a dwell of 1 to 5 s; a
+transition of `all`, or of a moving property listed beside colours,
 counts only where a rule for a state of the same element moves it or the page
 moves it on load or scroll (vault.motion-base). In the flash check's films no
 part, however small, may flicker faster than its rate past its luminance or
@@ -945,6 +946,10 @@ CAROUSEL_BUILT_JS = (
 )
 
 
+# #1111
+ADVANCE_JS = "async (ms) => {" + CLOCK_JS + " await clock.runFor(ms).catch(() => {}); }"
+
+
 def _clock_steps(sel, ms):
     return [sel, math.ceil(ms / CLOCK_STEP_MS), CLOCK_STEP_MS]
 
@@ -1305,8 +1310,15 @@ def motion_base_load(open_page, at, values, phone):
     def opened(**how):
         return open_page(at.viewport_size, init=[motion_access.LOG_INIT], **how)
 
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
     # #1111
-    page = opened(extra={"reduced_motion": "reduce"}, clock=True)
+    try:
+        page = opened(extra={"reduced_motion": "reduce"}, clock=True)
+        advance = functools.partial(page.evaluate, ADVANCE_JS)
+    except PlaywrightTimeout as exc:  # ruling:R1096-1
+        fail_open(exc, "the page's scripts are not judged under reduced motion")
+        page, advance = opened(extra={"reduced_motion": "reduce"}), None
 
     def last(p):
         return p.evaluate(
@@ -1330,11 +1342,16 @@ def motion_base_load(open_page, at, values, phone):
             )
             if names
         ]
+        if not advance:
+            got["scripted"] = []
+            why.append(
+                "its scripts' moves are not judged: it hung loading on a stopped clock"
+            )
         faults = motion_access.base_faults(got)
         seen = got["any"] or bool(faults)
         return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}
 
-    return FirstLoad(page, lambda p: None, last, answer, page.clock.run_for)
+    return FirstLoad(page, lambda p: None, last, answer, advance)
 
 
 class BadSelectorError(Exception):
@@ -1499,6 +1516,24 @@ def grouped(checks):
     return ([functools.partial(swept_answers, checks=swept)] if swept else []) + rest
 
 
+def film_beside(film, others, jobs, take):
+    slots = take(1, runner.RECORD_BROWSER_MB) if film and jobs > 1 else []
+
+    def filming_in_its_slot():
+        try:
+            return film()
+        finally:
+            for slot in slots:
+                slot.close()
+
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        filming = pool.submit(filming_in_its_slot) if film else None
+        if filming and not slots:
+            filming.result()
+        answered = others(jobs - len(slots))
+    return (filming.result() if filming else []) + answered
+
+
 def run_records(at, launch=None):
     phone = (conditions.PHONE_WIDTH, conditions.HEIGHTS[0], conditions.PHONE)
     values = {line.mode: line.value for line in at.lines}
@@ -1525,34 +1560,27 @@ def run_records(at, launch=None):
     filmed = [check for check in checks if check in FILMED]
     together = [check for check in checks if check not in FILMED]
 
-    slots = (
-        runner.extra_slots(1, runner.RECORD_BROWSER_MB)
-        if filmed and together and at.jobs > 1
-        else []
-    )
-
     def film():
-        try:
-            with conditions.chromium(at, args=stepped.ARGS) as browser:
-                return share(browser, filmed, lambda: None)
-        finally:
-            for slot in slots:
-                slot.close()
+        with conditions.chromium(at, args=stepped.ARGS) as browser:
+            return share(browser, filmed, lambda: None)
 
-    with concurrent.futures.ThreadPoolExecutor(1) as pool:
-        filming = pool.submit(film) if filmed else None
-        if filming and not slots:
-            filming.result()
+    def others(jobs):
         with conditions.chromium(at, launch=launch) as browser:
-            answered = runner.spread_records(
+            return runner.spread_records(
                 browser,
                 grouped(together),
                 share,
-                jobs=at.jobs - len(slots),
+                jobs=jobs,
                 args=launch.args if launch else (),
                 tick=progress.Progress("flow").tick,
             )
-    for got in (filming.result() if filming else []) + answered:
+
+    for got in film_beside(
+        film if filmed else None,
+        others,
+        at.jobs if together else 1,
+        runner.extra_slots,
+    ):
         out.update(got)
     return out
 
