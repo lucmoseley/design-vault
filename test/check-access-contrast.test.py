@@ -1164,6 +1164,20 @@ class UnreadControls(unittest.TestCase):  # #1063
         )
 
 
+class BoxfulChartMarks(unittest.TestCase):  # #1106
+    def test_a_mark_that_turns_faint_past_its_boxs_first_width_is_faulted_once(self):
+        out, readings = measured(
+            "contrast-tier01-boxfuls-chart.html", {"chart": "figure"}, {"carousel"}
+        )
+        found = out["vault.chart-contrast"]
+        self.assertEqual(found.unmeasured, [])
+        self.assertEqual(
+            sorted(f["subject"].split(" > ")[-1] for f in found.faults),
+            ["rect#far", "rect#low"],
+        )
+        self.assertEqual([r.subject.split(" > ")[-1] for r in readings], ["rect#clean"])
+
+
 class MovingCharts(unittest.TestCase):  # #848
     @classmethod
     def setUpClass(cls):

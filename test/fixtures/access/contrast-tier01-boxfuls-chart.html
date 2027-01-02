@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chart marks longer than their scrolling box</title>
+<style>
+  body { margin: 0; background: #ffffff; font: 16px sans-serif; }
+  .box { width: 300px; margin: 12px; overflow: auto; }
+  .down { height: 100px; }
+  figure { margin: 0; }
+  svg { display: block; }
+  .across svg { background: linear-gradient(to right, #ffffff 0 600px, #333333 600px); }
+  .down svg { background: linear-gradient(#ffffff 0 200px, #333333 200px); }
+</style>
+</head>
+<body>
+<main>
+<div class="box across"><figure><svg width="900" height="60"><rect id="far" x="10" y="10" width="880" height="40" fill="#555555"/></svg></figure></div>
+<div class="box down"><figure><svg width="200" height="300"><rect id="low" x="10" y="10" width="40" height="280" fill="#555555"/></svg></figure></div>
+<div class="box across"><figure><svg width="900" height="60" style="background: #ffffff"><rect id="clean" x="10" y="10" width="880" height="40" fill="#555555"/></svg></figure></div>
+</main>
+</body>
+</html>

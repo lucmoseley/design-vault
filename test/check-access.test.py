@@ -1514,6 +1514,18 @@ class Boxfuls(Browsed):  # #1090
         self.assertEqual(self.scrolled, [0] * 12)
 
 
+class EdgeBoxfuls(Browsed):  # #1106
+    def test_an_edge_that_turns_faint_past_its_boxs_first_width_is_faulted_once(self):
+        page, out, _, _ = judged_page(self.browser, "edge-boxfuls.html", [])
+        page.close()
+        found = out["vault.control-edges"]
+        self.assertEqual(found.unmeasured, [])
+        self.assertEqual(
+            sorted(f["subject"].split(" > ")[-1] for f in found.faults),
+            ["input#far", "input#held-in", "textarea#low"],
+        )
+
+
 class HeldPhases(Browsed):  # #772
     LOOPS = """
 () => {

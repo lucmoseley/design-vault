@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Control edges longer than their scrolling box</title>
+<style>
+  body { margin: 0; padding: 20px; background: #fff; font: 16px sans-serif; }
+  .box { width: 300px; overflow: auto; margin-bottom: 12px; }
+  .across { width: 900px; background: linear-gradient(to right, #fff 0 600px, #333 600px); }
+  .down { height: 100px; }
+  .down div { height: 300px; background: linear-gradient(#fff 0 200px, #333 200px); }
+  input, textarea { display: block; box-sizing: border-box; margin: 0; padding: 0; border: 1px solid #555; background: transparent; font: inherit; resize: none; }
+  input { width: 900px; height: 30px; }
+  textarea { width: 200px; height: 300px; }
+  .wrapped { width: 900px; border: 1px solid #555; }
+  .wrapped input { width: 898px; border: 0; }
+  .white { background: #fff; }
+</style>
+</head>
+<body>
+  <div class="box"><div class="across"><input id="far"></div></div>
+  <div class="box down"><div><textarea id="low"></textarea></div></div>
+  <div class="box"><div class="across"><div class="wrapped"><input id="held-in"></div></div></div>
+  <div class="box"><div class="across white"><input id="clean"></div></div>
+</body>
+</html>
