@@ -1730,7 +1730,6 @@ class SweptAnswers(unittest.TestCase):
     def test_a_page_left_waiting_is_read_no_more_1066(self):
         class Page:
             waited = False
-            clock = types.SimpleNamespace(run_for=lambda ms: None)
 
             def evaluate(self, js, arg=None):
                 if self.waited:
@@ -1765,12 +1764,8 @@ class SweptAnswers(unittest.TestCase):
 
 
 class ClockedLoad(unittest.TestCase):
-    def moved_on_a_timer(self, browser, every_ms):
-        page = (
-            "<p>On</p><script>let n = 0; setInterval(() => {"
-            " document.querySelector('p').style.transform = `translateX(${++n}px)`;"
-            f" }}, {every_ms});</script>"
-        )
+    def read(self, browser, script, style=""):
+        page = f"<style>{style}</style><p>On</p><script>{script}</script>"
         at = types.SimpleNamespace(
             url=f"data:text/html,{page}",
             timeout=flow.runner.LOAD_TIMEOUT_MS,
@@ -1779,7 +1774,14 @@ class ClockedLoad(unittest.TestCase):
         got = flow.swept_answers(
             flow.Opener(browser, at), at, {}, None, checks=[flow.motion_base_load]
         )
-        return len(got["motion-base"].faults)
+        return got["motion-base"]
+
+    def moving_every(self, ms):
+        return (
+            "let n = 0; setInterval(() => {"
+            " document.querySelector('p').style.transform = `translateX(${++n}px)`;"
+            f" }}, {ms});"
+        )
 
     def test_a_timed_move_is_judged_by_the_set_clock_however_long_the_read_takes_1111(
         self,
@@ -1791,68 +1793,60 @@ class ClockedLoad(unittest.TestCase):
         slowed = unittest.mock.patch.object(
             Page, "wait_for_timeout", lambda page, ms: wait(page, ms + 1500)
         )
-        with flow.runner.chromium() as browser, slowed:
-            self.assertEqual(self.moved_on_a_timer(browser, 500), 0)
-            self.assertEqual(self.moved_on_a_timer(browser, 200), 1)
+        with flow.runner.chromium() as browser:
+            self.assertEqual(
+                len(self.read(browser, self.moving_every(200)).faults), 1
+            )
+            with slowed:
+                self.assertEqual(self.read(browser, self.moving_every(500)).faults, [])
+
+    def test_a_page_whose_own_timer_throws_is_still_read_1111(self):
+        broken = "setTimeout(() => { null.x }, 50);"
+        with flow.runner.chromium() as browser:
+            got = self.read(browser, broken + self.moving_every(200))
+        self.assertEqual((len(got.faults), got.unmet), (1, None))
+
+    def test_a_page_that_hangs_on_a_stopped_clock_keeps_its_style_faults_1111(self):
+        spin = "const from = performance.now(); while (performance.now() - from < 100) {}"
+        moving = "p { transition: transform 1s; } p:hover { transform: scale(2); }"
+        # guess, #1111
+        quick = unittest.mock.patch.object(flow.runner, "LOAD_TIMEOUT_MS", 3000)
+        with flow.runner.chromium() as browser, quick:
+            got = self.read(browser, self.moving_every(200) + spin, moving)
+        self.assertEqual(len(got.faults), 1)
+        self.assertIn("hung loading on a stopped clock", got.unmet)
 
 
 class FilmOrder(unittest.TestCase):
     def ran(self, *, jobs, free, film_waits_s):
-        log, jobs_left, other_ran = [], [], threading.Event()
+        log, other_ran = [], threading.Event()
 
-        def film(open_page, at, values, phone):
+        def film():
             log.append("film starts")
             other_ran.wait(film_waits_s)
             log.append("film ends")
-            return {}
+            return []
 
-        def other(open_page, at, values, phone):
-            log.append("other runs")
+        def others(jobs):
+            log.append(f"others run on {jobs}")
             other_ran.set()
-            return {}
+            return []
 
-        def spread(browser, items, work, *, jobs, **how):
-            jobs_left.append(jobs)
-            return [work(browser, [item], lambda: None)[0] for item in items]
-
-        at = types.SimpleNamespace(
-            lines=[
-                types.SimpleNamespace(mode=mode, value=None)
-                for mode in ("flash", "native-scroll")
-            ],
-            parts={},
-            jobs=jobs,
-        )
-        opener = types.SimpleNamespace(close=lambda: None)
-        with (
-            unittest.mock.patch.dict(flow.RUNS, flash=film, **{"native-scroll": other}),
-            unittest.mock.patch.object(flow, "FILMED", {film}),
-            unittest.mock.patch.object(flow, "Opener", lambda *a: opener),
-            unittest.mock.patch.object(
-                flow.conditions, "chromium", lambda *a, **k: contextlib.nullcontext()
-            ),
-            unittest.mock.patch.object(
-                flow.runner,
-                "extra_slots",
-                lambda wanted, mb: [io.StringIO()][:free],
-            ),
-            unittest.mock.patch.object(flow.runner, "spread_records", spread),
-        ):
-            flow.run_records(at)
-        return log, jobs_left
+        flow.film_beside(film, others, jobs, lambda *_: [io.StringIO()][:free])
+        return log
 
     def test_with_a_free_slot_the_film_and_the_other_checks_overlap_1111(self):
-        self.assertEqual(
-            self.ran(jobs=3, free=1, film_waits_s=10),
-            (["film starts", "other runs", "film ends"], [2]),
-        )
+        # guess, #1111
+        got = self.ran(jobs=3, free=1, film_waits_s=10)
+        self.assertEqual(got, ["film starts", "others run on 2", "film ends"])
 
     def test_with_no_slot_or_one_job_the_film_ends_first_1111(self):
         for jobs, free in ((3, 0), (1, 1)):
             with self.subTest(jobs=jobs, free=free):
+                # guess, #1111
+                got = self.ran(jobs=jobs, free=free, film_waits_s=0.5)
                 self.assertEqual(
-                    self.ran(jobs=jobs, free=free, film_waits_s=0.5),
-                    (["film starts", "film ends", "other runs"], [jobs]),
+                    got, ["film starts", "film ends", f"others run on {jobs}"]
                 )
 
 
