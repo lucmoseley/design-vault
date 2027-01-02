@@ -103,7 +103,8 @@ must sit inside @media (update: fast), and no script animation may run once
 matchMedia says the screen updates slowly (vault.slow-update). Every style rule
 that moves something must sit where only prefers-reduced-motion: no-preference
 turns it on, and with reduce set no script may move anything on load or on
-scroll; a transition of `all`, or of a moving property listed beside colours,
+scroll, read on a clock the check moves by a set amount, so a timed move counts
+the same on any machine; a transition of `all`, or of a moving property listed beside colours,
 counts only where a rule for a state of the same element moves it or the page
 moves it on load or scroll (vault.motion-base). In the flash check's films no
 part, however small, may flicker faster than its rate past its luminance or
@@ -1295,14 +1296,17 @@ def slow_update_check(open_page, at, values, phone):
     return {"slow-update": records.Answer(faults, got["any"], None)}
 
 
-FirstLoad = collections.namedtuple("FirstLoad", "page read last answer")
+FirstLoad = collections.namedtuple(
+    "FirstLoad", "page read last answer advance", defaults=(None,)
+)
 
 
 def motion_base_load(open_page, at, values, phone):
     def opened(**how):
         return open_page(at.viewport_size, init=[motion_access.LOG_INIT], **how)
 
-    page = opened(extra={"reduced_motion": "reduce"})
+    # #1111
+    page = opened(extra={"reduced_motion": "reduce"}, clock=True)
 
     def last(p):
         return p.evaluate(
@@ -1330,7 +1334,7 @@ def motion_base_load(open_page, at, values, phone):
         seen = got["any"] or bool(faults)
         return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}
 
-    return FirstLoad(page, lambda p: None, last, answer)
+    return FirstLoad(page, lambda p: None, last, answer, page.clock.run_for)
 
 
 class BadSelectorError(Exception):
@@ -1471,9 +1475,9 @@ def swept_answers(open_page, at, values, phone, *, checks):
 
     def loads():
         for check, opener in zip(checks, openers, strict=True):
-            page, read, last, answer = check(opener, at, values, phone)
+            page, read, last, answer, advance = check(opener, at, values, phone)
             answers.append(answer)
-            yield page, read, last
+            yield page, read, last, advance
 
     got = {}
     try:
@@ -1521,25 +1525,36 @@ def run_records(at, launch=None):
     filmed = [check for check in checks if check in FILMED]
     together = [check for check in checks if check not in FILMED]
 
-    def film():
-        with conditions.chromium(at, args=stepped.ARGS) as browser:
-            return share(browser, filmed, lambda: None)
+    # #1111: the film takes one of the run's extra browsers, or runs first
+    slots = (
+        runner.extra_slots(1, runner.RECORD_BROWSER_MB)
+        if filmed and together and at.jobs > 1
+        else []
+    )
 
-    answered = []
-    if filmed:
-        with concurrent.futures.ThreadPoolExecutor(1) as pool:
-            answered = pool.submit(film).result()
-    with conditions.chromium(at, launch=launch) as browser:
-        answered += runner.spread_records(
-            browser,
-            grouped(together),
-            share,
-            jobs=at.jobs,
-            args=launch.args if launch else (),
-            tick=progress.Progress("flow").tick,
-        )
-        for got in answered:
-            out.update(got)
+    def film():
+        try:
+            with conditions.chromium(at, args=stepped.ARGS) as browser:
+                return share(browser, filmed, lambda: None)
+        finally:
+            for slot in slots:
+                slot.close()
+
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        filming = pool.submit(film) if filmed else None
+        if filming and not slots:
+            filming.result()
+        with conditions.chromium(at, launch=launch) as browser:
+            answered = runner.spread_records(
+                browser,
+                grouped(together),
+                share,
+                jobs=at.jobs - len(slots),
+                args=launch.args if launch else (),
+                tick=progress.Progress("flow").tick,
+            )
+    for got in (filming.result() if filming else []) + answered:
+        out.update(got)
     return out
 
 
