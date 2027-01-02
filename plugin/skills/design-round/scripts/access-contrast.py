@@ -520,7 +520,8 @@ RESTORE_JS = r"""
     if (el.getAttribute('style') !== style) el.setAttribute('style', style);
   };
 """
-MARKS_JS = r"""
+MARKS_JS = (
+    r"""
 (mode) => {
 RESTORE_JS
   const id = (n) => `rgb(${(n + 1) & 255}, ${((n + 1) >> 8) & 255}, ID_BLUE)`;
@@ -541,7 +542,10 @@ RESTORE_JS
     else { set('background-image', 'none'); set('box-shadow', 'none'); }
   });
 }
-""".replace("ID_BLUE", str(ID_BLUE)).replace("RESTORE_JS", RESTORE_JS).replace("BAND_PX", str(BAND_PX))
+""".replace("ID_BLUE", str(ID_BLUE))
+    .replace("RESTORE_JS", RESTORE_JS)
+    .replace("BAND_PX", str(BAND_PX))
+)
 # #848
 PIN_JS = r"""
 () => {
