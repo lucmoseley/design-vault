@@ -84,7 +84,8 @@ measure. It measures each question at both:
   other undersized one's centre within 24 px. A box holding the part that only
   takes focus, matched by its tabindex alone, is no target beside it; one with
   a click, press or touch handler of its own (React's included) is, body's
-  listeners, which delegate, aside. Exempt are links set in running
+  listeners, which delegate, aside. Nor is a tree item beside an item in its
+  child group. Exempt are links set in running
   text, a Tab stop hidden at rest in a box under 2 px each way or off the
   page until focus brings it on, and, by WCAG's user-agent exception, a
   form control at the size the browser gives a copy of it in a blank frame;
@@ -642,7 +643,7 @@ MEASURE_JS = (
   const focusOnly = (el) => !el.matches(NAMED_TARGET) && (el === document.body || !handlesClick(el));
   for (const t of targets) {
     if (!t.small || t.exempt || !inScope(t.el)) continue;
-    const near = targets.find((o) => o !== t && !(o.el.contains(t.el) && focusOnly(o.el)) && !under(o, t) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
+    const near = targets.find((o) => o !== t && !(o.el.contains(t.el) && (focusOnly(o.el) || inChildGroup(t.el, o.el))) && !under(o, t) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
     if (near) targetFaults.push({ subject: label(t.el), detail: `is ${Math.round(t.r.width)}x${Math.round(t.r.height)} px, and a ${MIN_TARGET} px circle on it reaches ${label(near.el)}` });
   }
 

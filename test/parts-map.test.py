@@ -70,6 +70,12 @@ RUNS = (
     "delegated-guard-clears",
     "delegated-guard-appends",
     "delegated-two-listeners",
+    "widget-roles",
+    "tree",
+    "tree-buttons",
+    "nested-focus",
+    "scroll-region",
+    "busy-routes",
 )
 SERVED = ("held", "late", "tall", "idle-listener", "delegated-guard-socket")
 PARALLEL = 4  # guess, #863
@@ -889,6 +895,72 @@ class Usage(unittest.TestCase):
         )
         self.assertEqual(r.returncode, 2)
         self.assertIn("the following arguments are required: --out", r.stderr)
+
+
+class NotNested(unittest.TestCase):
+    def read(self, name):
+        code, out, err, found, _ = DONE[name]
+        self.assertIn(code, (0, 1), out + err)
+        return found
+
+    def test_1130_each_widget_role_a_visitor_operates_is_actable(self):
+        parts = by_text(self.read("widget-roles"))
+        self.assertEqual(
+            {text: p["actable"] for text, p in parts.items()},
+            {
+                f"A {role}": True
+                for role in (
+                    "menuitemradio",
+                    "menuitemcheckbox",
+                    "treeitem",
+                    "spinbutton",
+                    "searchbox",
+                    "scrollbar",
+                )
+            },
+        )
+
+    def test_1130_a_tree_s_child_items_nest_no_target(self):
+        found = self.read("tree")
+        self.assertEqual(len(found["parts"]), 5)
+        self.assertEqual(faults(found), [])
+
+    def test_1130_a_button_in_a_tree_item_s_row_is_nested_in_it(self):
+        got = [(s, d) for s, d, _ in faults(self.read("tree-buttons"))]
+        self.assertTrue(all(d.startswith("is nested inside") for _, d in got), got)
+        self.assertEqual(
+            [(s.split('"')[1], d.split('"')[1].split()[0]) for s, d in got],
+            [
+                ("Book upstairs", "Upstairs"),
+                ("Book dorms", "Dorms"),
+                ("Delete room", "Garden"),
+                ("Open attic", "Open"),
+                ("Cellar", "Cellar"),
+                ("Remove cellar", "Cellar"),
+            ],
+            got,
+        )
+
+    def test_1130_a_tab_stop_in_a_link_or_button_is_a_part_nested_in_it(self):
+        found = self.read("nested-focus")
+        self.assertEqual(
+            [s.split("(")[1] for s, _, _ in faults(found)],
+            [f'focusable span, "{text}")' for text in ("help", "info", "why")],
+        )
+        texts = by_text(found)
+        self.assertNotIn("hint", texts)
+        self.assertNotIn("note", texts)
+
+    def test_1130_a_focusable_scrolling_region_is_no_part(self):
+        found = self.read("scroll-region")
+        self.assertEqual(faults(found), [])
+        self.assertEqual([p["text"] for p in found["parts"]], ["All the rules"])
+
+    def test_1130_a_page_that_busy_waits_on_the_clock_is_answered(self):
+        parts = self.read("busy-routes")["parts"]
+        self.assertEqual(
+            {p["text"]: p["dead"] for p in parts}, {"Food": None, "Gone": "#gone"}
+        )
 
 
 if __name__ == "__main__":

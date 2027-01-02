@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>busy-routes</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+</style>
+<nav><a href="#food">Food</a> <a href="#gone">Gone</a></nav>
+<p id="shown">Today</p>
+<script>
+  addEventListener('hashchange', () => {
+    if (location.hash === '#food') document.getElementById('shown').textContent = 'Breakfast at eight';
+  });
+  setInterval(() => { const t = performance.now(); while (performance.now() - t < 60); }, 500);
+</script>

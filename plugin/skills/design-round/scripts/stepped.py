@@ -59,6 +59,14 @@ MOVE_ON_JS = r"""(() => {
 })()"""
 
 
+def set_clock(context, start, *, paused=False, lead_s=0):
+    # MOVE_ON_JS goes after the install, which would replace it: https://playwright.dev/python/docs/clock
+    context.clock.install(time=start - lead_s)
+    if paused:
+        context.clock.pause_at(start)
+    context.add_init_script(MOVE_ON_JS)
+
+
 class Stepped:
     def __init__(self, context):
         context.add_init_script(MOVE_ON_JS)

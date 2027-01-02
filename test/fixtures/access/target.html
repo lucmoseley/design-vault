@@ -15,9 +15,14 @@
   .styled > select { padding: 0 2px }
   .styled > button { font-size: 12px }
   .tools button { appearance: none; border: 0; padding: 0; width: 20px; height: 20px; background: #222 }
+  .tree li { margin-bottom: 30px; height: auto; font-size: 12px; line-height: 16px }
+  .tree ul { margin-top: 30px }
   @media (forced-colors: active) { .tools button { border: 1px solid } }
 </style>
 <p>Two small tools side by side.</p>
 <div class="tools"><button class="bold" aria-label="Bold"></button><button class="italic" aria-label="Italic"></button></div>
 <div class="card"><a class="in" href="#in">In</a><a class="out" href="#out">Out</a><p>A card's own text, below its links.</p></div>
 <div class="styled"><select class="sort" aria-label="Sort"><option>Newest first</option></select><button class="go">Go</button><input class="day" type="date" aria-label="Arrival" style="padding: 0 2px; font-size: 12px"><input class="one" size="1" aria-label="Beds"></div>
+<ul class="tree" role="tree" aria-label="Rooms"><li role="treeitem" aria-expanded="true" tabindex="0">Upstairs<ul role="group"><li role="treeitem" tabindex="-1">Loft</li></ul></li></ul>
+<ul role="tree" aria-label="Guides"><li role="treeitem" tabindex="-1">Read the <a class="guide" href="#guide">guide</a> first.</li></ul>
+<div role="textbox" aria-label="Note" contenteditable="true">Read the <a class="draft" href="#draft">draft</a> first.</div>

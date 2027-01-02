@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>tree</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+</style>
+<ul role="tree" aria-label="Rooms">
+  <li role="treeitem" aria-expanded="true" tabindex="0"><span>Upstairs</span>
+    <ul role="group">
+      <li role="treeitem" aria-expanded="true" tabindex="-1"><span>Dorms</span>
+        <ul role="group">
+          <li role="treeitem" tabindex="-1">Sea dorm</li>
+        </ul>
+      </li>
+      <li role="treeitem" tabindex="-1">Loft</li>
+    </ul>
+  </li>
+  <li role="treeitem" tabindex="-1"><div><svg aria-hidden="true" width="8" height="8"></svg><div class="row">Garden room</div></div></li>
+</ul>
+<script>document.querySelector('.row').addEventListener('click', () => {});</script>

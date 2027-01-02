@@ -17,6 +17,7 @@ from check_state import (
     SCRIPT,
     run_line,
     state,
+    written,
 )
 
 CLEAN = FIXTURES / "tier01-clean.html"
@@ -360,6 +361,41 @@ class TheRulesExemptions(unittest.TestCase):
             EXEMPT, "vault.key-shortcuts | single-key | turned off by hotkey"
         )
         self.assertEqual(code, 1, printed)
+
+
+# guess, #1130: a run on a page that does not hang takes seconds
+BUSY_TIMEOUT_S = 600
+
+
+class BusyWaitingPage(unittest.TestCase):
+    def test_1130_the_timed_read_answers_a_page_that_busy_waits_on_the_clock(self):
+        with written(
+            "<!doctype html><title>busy</title><h1>Busy</h1><script>"
+            "setInterval(() => { const t = performance.now();"
+            " while (performance.now() - t < 60); }, 500);</script>"
+        ) as page:
+            code, printed, err = run_line(
+                page,
+                "vault.time-limit | time-limit | warn ms >= 20000; horizon ms 60000",
+                timeout=BUSY_TIMEOUT_S,
+            )
+        self.assertEqual(code, 0, printed + err)
+        self.assertIn("vault.time-limit: no match", printed)
+
+    def test_1130_a_busy_waiting_page_that_leaves_itself_still_fails(self):
+        with written(
+            "<!doctype html><title>busy</title><h1>Busy</h1><script>"
+            "setInterval(() => { const t = performance.now();"
+            " while (performance.now() - t < 60); }, 500);"
+            "setTimeout(() => location.reload(), 30000);</script>"
+        ) as page:
+            code, printed, err = run_line(
+                page,
+                "vault.time-limit | time-limit | warn ms >= 20000; horizon ms 60000",
+                timeout=BUSY_TIMEOUT_S,
+            )
+        self.assertEqual(code, 1, printed + err)
+        self.assertIn("leaves itself 30 s after load", printed)
 
 
 if __name__ == "__main__":
