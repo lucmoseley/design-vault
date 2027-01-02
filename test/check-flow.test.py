@@ -10,6 +10,7 @@ import math
 import os
 import pathlib
 import random
+import signal
 import socket
 import subprocess
 import sys
@@ -39,6 +40,7 @@ CURVES = os.path.join(
 FIXTURES = os.path.join(HERE, "fixtures", "flow")
 SCRIPTS = os.path.dirname(SCRIPT)
 sys.path.insert(0, SCRIPTS)
+import proc_tree  # noqa: E402
 import siblings  # noqa: E402
 
 flow = siblings.load(SCRIPTS, "check-flow.py")
@@ -1061,7 +1063,17 @@ def bounded(work, seconds=RUN_S, args=flow.stepped.ARGS):
 
     def stall():
         fired.set()
+        shared.hung = True
+        drivers = [
+            pid
+            for pid in proc_tree.descendants(os.getpid())
+            if "run-driver" in proc_tree.process_args(pid)
+        ]
         runner.kill_browsers()
+        # #1097
+        for pid in drivers:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
 
     timer = threading.Timer(seconds, stall)
     timer.start()
@@ -1075,6 +1087,7 @@ def bounded(work, seconds=RUN_S, args=flow.stepped.ARGS):
         raise
     finally:
         timer.cancel()
+        timer.join()
     if fired.is_set():
         raise AssertionError(f"ran past {seconds} s, so its browser was killed")
     return got
@@ -1713,11 +1726,29 @@ class GivenBrowser(unittest.TestCase):
             except runner.RefusedError:
                 return 5
 
-        for work in (never, answered):
+        def between_calls(shared):
+            time.sleep(2)
+
+        for work in (never, answered, between_calls):
             stuck = shared_launch()
             with self.assertRaisesRegex(AssertionError, "ran past 1 s"):
                 bounded(work, seconds=1)
             self.assertIsNot(shared_launch(), stuck, work.__name__)
+            self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
+
+    def test_a_run_past_its_bound_inside_new_page_is_failed_1097(self):
+        def in_a_context(shared):
+            with runner.chromium(launch=shared) as browser:
+                browser.new_context().new_page()
+
+        def on_the_browser(shared):
+            with runner.chromium(launch=shared) as browser:
+                browser.new_page()
+
+        paused = ("--renderer-startup-dialog",)
+        for work in (in_a_context, on_the_browser):
+            with self.assertRaisesRegex(AssertionError, "ran past 2 s"):
+                bounded(work, seconds=2, args=paused)
             self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
 
     def test_a_crash_a_run_prints_is_raised_for_the_rerun_to_see_749(self):

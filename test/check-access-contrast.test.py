@@ -101,6 +101,10 @@ def runners():
                 "unneeded-schemes", **{"chart": ".chart", "unneeded-mark": ".grid"}
             ),
         ),
+        "painted": lambda: run(
+            "painted",
+            parts=declared("painted", chart=".chart", **{"unneeded-mark": ".band"}),
+        ),
         "fault": lambda: run("fault"),
         "clean": lambda: run("clean"),
         "refused": lambda: run("fault", key="refused", refused=True),
@@ -1218,6 +1222,84 @@ class MovingCharts(unittest.TestCase):  # #848
     ):
         self.assertNotIn("line#foot", self.faults)
         self.assertAlmostEqual(self.ratios["line#foot"], 4.48, places=2)
+
+
+class Painted(unittest.TestCase):  # #1108
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+
+        url = pathlib.Path(FIXTURES, "contrast-tier01-painted.html").resolve().as_uri()
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto(url)
+                cls.before = page.content()
+                out, readings = contrasts.measure(
+                    page,
+                    TABLE,
+                    parts={"chart": ".chart", "unneeded-mark": ".band"},
+                    absent={"carousel"},
+                    texts=None,
+                    fresh=None,
+                )
+                cls.after = page.content().replace(' style=""', "")
+            finally:
+                browser.close()
+        found = out["vault.chart-contrast"]
+        cls.faults = [f["subject"] for f in found.faults]
+        cls.exempt = [f["subject"] for f in found.exempt]
+        cls.unmeasured = found.unmeasured
+        cls.ratios = {r.subject: r.ratio for r in readings if r.role == "chart mark"}
+
+    def named(self, part):
+        return [u for u in self.unmeasured if part in u]
+
+    def test_a_needed_line_is_read_against_the_unneeded_band_under_it(self):
+        self.assertIn("line#line-lost", self.faults)
+        self.assertNotIn("line#line-clear", self.faults)
+        self.assertAlmostEqual(self.ratios["line#line-clear"], 9.91, places=2)
+
+    def test_a_band_over_a_line_or_a_thin_gridline_under_it_is_not_its_ground(self):
+        for line in ("line#line-covered", "line#line-crossing"):
+            self.assertIn(line, self.ratios)
+            self.assertNotIn(line, self.faults)
+
+    def test_a_line_ending_at_its_own_colour_s_glyph_or_chip_is_no_fault(self):
+        for line in ("line#line-to-glyph", "line#line-to-chip"):
+            self.assertIn(line, self.ratios)
+            self.assertNotIn(line, self.faults)
+
+    def test_faint_use_points_fault_as_the_shapes_they_draw(self):
+        self.assertEqual(self.faults.count("circle#dot"), 3)
+
+    def test_faint_html_bars_holding_values_cannot_be_measured_until_declared(self):
+        for bar in ("div#bar-text ", "div#bar-child "):
+            self.assertEqual(len(self.named(bar)), 1)
+        self.assertEqual(self.named("div#bar-declared"), [])
+        self.assertIn("div#bar-declared", self.exempt)
+
+    def test_a_chart_with_nothing_read_cannot_be_measured(self):
+        self.assertEqual(
+            self.named("figure#nothing"),
+            [f"figure#nothing {contrasts.NOTHING_READ}"],
+        )
+
+    def test_a_use_the_reader_cannot_resolve_or_redraw_cannot_be_measured(self):
+        for use in ("use#from-symbol", "use#from-file"):
+            self.assertEqual(len(self.named(use)), 1)
+        self.assertEqual(
+            self.named("figure#redrawn"), [f"figure#redrawn {contrasts.REDRAWN}"]
+        )
+
+    def test_the_page_gets_its_own_elements_back(self):
+        self.assertEqual(self.after, self.before)
+
+    def test_text_under_a_textarea_s_resize_grip_is_no_fault(self):
+        code, out, err, found = DONE["painted"]
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(found["answers"]["vault.contrast"]["faults"], [])
 
 
 class Unneeded(unittest.TestCase):  # #507
