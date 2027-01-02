@@ -227,7 +227,6 @@ RECTS_JS = (
 """
 )
 
-# #1104: a pseudo-element's box, kept as an offset from its element's so that it follows the scroll
 BOXES_JS = r"""
 (found) => {
   for (const [k, quads] of found) {

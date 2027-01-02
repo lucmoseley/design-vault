@@ -307,7 +307,14 @@ class Faults(unittest.TestCase):
 
     def test_a_mark_scrolled_out_of_view_is_scrolled_to_and_read(self):  # #1085
         found = faults("scrolled", FORCED)
-        icons = ("side-icon", "down-icon", "covered-icon", "side-long::after", "down-long::after", "away::after")  # ::after: #1104
+        icons = (
+            "side-icon",
+            "down-icon",
+            "covered-icon",
+            "side-long::after",
+            "down-long::after",
+            "away::after",
+        )
         plants = (*icons, "side-tab", "side-tick")
         self.assertEqual(set(found), {*plants, "side-labelled"})
         for plant in icons:
@@ -315,7 +322,7 @@ class Faults(unittest.TestCase):
         for plant in ("side-tab", "side-tick", "side-labelled"):
             self.assertIn("is a state drawn at", found[plant])
         unread = [u["reason"] for u in DONE["scrolled"][2][FORCED]["unmeasured"]]
-        self.assertEqual(len(unread), 1, unread)  # its own scrolling box hides it
+        self.assertEqual(len(unread), 1, unread)
         self.assertIn("button#own-scroller::after could not be read", unread[0])
 
     def test_a_state_and_an_opt_out_are_named_as_such(self):
