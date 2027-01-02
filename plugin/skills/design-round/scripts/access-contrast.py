@@ -341,29 +341,10 @@ MARK_JS = (
 
   const chartsOut = [];
   window.__contrastMarks = [];
-  window.__contrastUses = [];
-  const USE_PAINT = ['fill', 'stroke', 'stroke-width', 'fill-opacity', 'stroke-opacity', 'opacity', 'color', 'visibility', 'display'];
-  const inlineUses = (root) => {
-    const unread = [];
-    const inline = (u, within) => {
-      if (u.closest('defs, clipPath, mask, marker, pattern, symbol')) return;
-      const href = u.href.baseVal, t = href.startsWith('#') ? document.getElementById(href.slice(1)) : null;
-      if (!t || t.matches('symbol, svg') || within.includes(t)) { if (shown(u)) unread.push(label(u)); return; }
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), cs = css(u);
-      for (const a of u.attributes) if (!/^(x|y|href|xlink:href)$/.test(a.name)) g.setAttribute(a.name, a.value);
-      for (const p of USE_PAINT) g.style.setProperty(p, cs.getPropertyValue(p));
-      g.setAttribute('transform', `${u.getAttribute('transform') || ''} translate(${u.x.baseVal.value} ${u.y.baseVal.value})`);
-      g.append(t.cloneNode(true));
-      u.replaceWith(g);
-      window.__contrastUses.push([g, u]);
-      for (const inner of g.querySelectorAll('use')) inline(inner, [...within, t]);
-    };
-    for (const u of root.querySelectorAll('use')) inline(u, []);
-    return unread;
-  };
+  const named = (m) => m.closest('[data-contrast-use]')?.contrastName ?? window.__contrastNames?.get(m) ?? label(m);
   const paintsBox = (cs) => cs.backgroundImage !== 'none' || painted(cs.backgroundColor)
     || SIDES.some((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`]));
-  const container = (m) => [...m.querySelectorAll('*')].some((e) => e.matches('svg') || paintsBox(css(e)));
+  const container = (m) => [...m.querySelectorAll('*')].some((e) => shown(e) && opacity(e) > 0 && (e.matches('svg') || paintsBox(css(e))));
   const withAlpha = (c, a) => [...c.slice(0, 3), c[3] * a];
   const seen = (paint) => (paint && paint[3] === 0 ? null : paint);
   const enclosesArea = (m, cs) => {
@@ -382,12 +363,13 @@ MARK_JS = (
   for (const sel of charts) for (const c of document.querySelectorAll(sel)) {
     if (!shown(c) || !inScope(c)) continue;
     if (c.matches('canvas, img') || c.querySelector('canvas, img')) {
-      chartsOut.push({ subject: label(c), why: 'is drawn on a canvas or as an image, so its marks have no paint to read', marks: [], used: false, unneededFound: unneeded.some((s) => c.querySelector(s)) });
+      chartsOut.push({ subject: label(c), why: 'is drawn on a canvas or as an image, so its marks have no paint to read', marks: [], used: -1, unneededFound: unneeded.some((s) => c.querySelector(s)) });
       continue;
     }
-    const used = !!c.querySelector('use'), unread = inlineUses(c), marks = [], patterned = [];
+    const used = window.__contrastUsedCharts?.indexOf(c) ?? -1, marks = [], patterned = [];
+    const unread = [...c.querySelectorAll('use')].filter((u) => !u.closest('defs, clipPath, mask, marker, pattern, symbol') && shown(u)).map(named);
     let unneededFound = false;
-    const isUnneeded = (m) => { for (let e = m; e && e !== c; e = e.parentElement) if (unneeded.some((s) => e.matches(s))) return true; return false; };
+    const isUnneeded = (m) => { for (let e = m; e && e !== c; e = e.parentElement) if (e.contrastUnneeded || unneeded.some((s) => e.matches(s))) return true; return false; };
     for (const m of c.querySelectorAll('*')) {
       if (!shown(m)) continue;
       const cs = css(m), o = opacity(m);
@@ -409,8 +391,9 @@ MARK_JS = (
       if (!fill && !stroke) continue;
       const off = isUnneeded(m);
       unneededFound ||= off;
-      if (fill === 'pattern' || stroke === 'pattern') { patterned.push({ subject: label(m), rect: box(m.getBoundingClientRect()) }); continue; }
-      marks.push({ el: m, subject: label(m), fill, stroke, bounded, unneeded: off, doubt: !m.closest('svg') && /\S/.test(m.textContent), rect: box(m.getBoundingClientRect()) });
+      const doubt = !m.closest('svg') && /\S/.test(m.textContent);
+      if (fill === 'pattern' || stroke === 'pattern') { if (!(off && doubt)) patterned.push({ subject: named(m), rect: box(m.getBoundingClientRect()) }); continue; }
+      marks.push({ el: m, subject: named(m), copied: !!m.closest('[data-contrast-use]'), fill, stroke, bounded, unneeded: off, doubt, rect: box(m.getBoundingClientRect()) });
     }
     const held = marks.length > 1 ? marks : patterned;
     const holdsAll = (k) => held.length > 0 && held.every((o) => o === marks[k] ||
@@ -421,7 +404,7 @@ MARK_JS = (
     const first = window.__contrastMarks.length;
     window.__contrastMarks.push(...kept.map((m) => ({ el: m.el, fill: !!m.fill, stroke: !!m.stroke, unneeded: m.unneeded })));
     chartsOut.push({ subject: label(c), why: null, rect: box(c.getBoundingClientRect()), patterned: patterned.map((m) => m.subject), unneededFound,
-      marks: kept.map((m, k) => ({ index: first + k, subject: m.subject, fill: m.fill, stroke: m.stroke, bounded: m.bounded, unneeded: m.unneeded, doubt: m.doubt })), unread, used });
+      marks: kept.map((m, k) => ({ index: first + k, subject: m.subject, fill: m.fill, stroke: m.stroke, bounded: m.bounded, unneeded: m.unneeded, doubt: m.doubt, copied: m.copied })), unread, used });
   }
   const strayCharts = [];
   if (undeclared.chart) for (const el of document.querySelectorAll('canvas, svg')) {
@@ -531,8 +514,8 @@ RESTORE_JS
     m.declared = m.el.style.cssText;
     const s = m.el.style, set = (p, v) => s.setProperty(p, v, 'important');
     const r = m.el.getBoundingClientRect();
-    if (mode === 'ground' && m.unneeded && m.fill && Math.min(r.width, r.height) >= BAND_PX) return;
-    if (mode === 'hide' || mode === 'ground' || (mode === 'needed' && m.unneeded)) return set('visibility', 'hidden');
+    if (mode === 'bands' && m.unneeded && m.fill && Math.min(r.width, r.height) >= BAND_PX) return;
+    if (mode === 'hide' || mode === 'bands' || (mode === 'needed' && m.unneeded)) return set('visibility', 'hidden');
     const svg = !!m.el.closest('svg');
     if (m.fill) set(svg ? 'fill' : 'background-color', id(2 * k));
     if (m.stroke) set(svg ? 'stroke' : 'border-color', id(2 * k + 1));
@@ -570,13 +553,47 @@ UNPIN_JS = r"""
 () => {
 RESTORE_JS
   for (const { el, style, declared } of window.__contrastPinned) restore(el, style, declared);
-  for (const [g, u] of window.__contrastUses) g.replaceWith(u);
 }
 """.replace("RESTORE_JS", RESTORE_JS)
 USE_CHARTS_JS = r"""
-(charts) => charts.flatMap((s) => { try { return [...document.querySelectorAll(s)]; } catch (e) { return []; } })
-  .filter((c) => shown(c) && inScope(c) && !c.matches('canvas, img') && !c.querySelector('canvas, img') && c.querySelector('use'))
-  .map((c) => box(c.getBoundingClientRect()))
+(charts) => {
+  window.__contrastUsedCharts = charts.flatMap((s) => { try { return [...document.querySelectorAll(s)]; } catch (e) { return []; } })
+    .filter((c) => shown(c) && inScope(c) && !c.matches('canvas, img') && !c.querySelector('canvas, img') && c.querySelector('use'));
+  return window.__contrastUsedCharts.map((c) => box(c.getBoundingClientRect()));
+}
+"""
+INLINE_JS = r"""
+(unneeded) => {
+  const PAINT = ['fill', 'stroke', 'stroke-width', 'fill-opacity', 'stroke-opacity', 'opacity', 'color', 'visibility', 'display'];
+  window.__contrastUses = [];
+  window.__contrastNames = new Map(window.__contrastUsedCharts.flatMap((c) => [c, ...c.querySelectorAll('*')]).map((e) => [e, label(e)]));
+  const exempt = (u) => unneeded.some((s) => { try { return u.matches(s); } catch (e) { return false; } });
+  const inline = (u, within, from) => {
+    if (!u.isConnected || u.closest('defs, clipPath, mask, marker, pattern, symbol')) return;
+    const href = u.href.baseVal, t = href.startsWith('#') ? document.getElementById(href.slice(1)) : null;
+    if (!t || t.matches('symbol, svg') || within.includes(t)) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), cs = css(u);
+    for (const a of u.attributes) if (!/^(x|y|href|xlink:href)$/.test(a.name)) g.setAttribute(a.name, a.value);
+    for (const p of PAINT) g.style.setProperty(p, cs.getPropertyValue(p));
+    g.setAttribute('transform', `${u.getAttribute('transform') || ''} translate(${u.x.baseVal.value} ${u.y.baseVal.value})`);
+    g.setAttribute('data-contrast-use', '');
+    g.contrastName = from ?? window.__contrastNames.get(u);
+    g.contrastUnneeded = exempt(u);
+    g.append(t.cloneNode(true));
+    u.replaceWith(g);
+    window.__contrastUses.push([g, u]);
+    for (const inner of g.querySelectorAll('use')) inline(inner, [...within, t], g.contrastName);
+  };
+  for (const c of window.__contrastUsedCharts) for (const u of c.querySelectorAll('use')) inline(u, []);
+}
+"""
+UNINLINE_JS = r"""
+() => {
+  for (const [g, u] of window.__contrastUses ?? []) g.replaceWith(u);
+  delete window.__contrastUses;
+  delete window.__contrastNames;
+  delete window.__contrastUsedCharts;
+}
 """
 ATTACHED_JS = "() => window.__contrastMarks.map((m) => m.el.isConnected)"
 CHART_CSS = "[data-contrast-chart], [data-contrast-chart] * { opacity: 1 !important; }"
@@ -867,6 +884,9 @@ def _mark_pixels(ids_px, ground_px, marks):
     return owner, part
 
 
+_Found = collections.namedtuple("_Found", "faults exempt readings shown doubts")
+
+
 def _chart_faults(chart, shots, table, judge):
     box = _clip(shots.ground.shape, chart["rect"], CHART_EDGE)
     ground_px = maths.window(shots.ground, box)
@@ -877,13 +897,16 @@ def _chart_faults(chart, shots, table, judge):
     )
     if marks and not any((owner >= 0).any() for owner, _ in (every, needed)):
         return None
-    grounds = ground_px.astype(float), maths.window(shots.bands, box).astype(float)
+    plain = ground_px.astype(float)
+    banded_ground = maths.window(shots.bands, box).astype(float)
+    banded = (plain != banded_ground).any(axis=-1)
+    soft = _dilate(banded, maths.BLEND_PX) & _dilate(~banded, maths.BLEND_PX)
     left, top, right, bottom = _clip(shots.ground.shape, chart["rect"])
-    inside = np.zeros(grounds[0].shape[:2], bool)
+    inside = np.zeros(plain.shape[:2], bool)
     inside[top - box[1] : bottom - box[1], left - box[0] : right - box[0]] = True
     out, exempt, readings, shown, doubts = [], [], [], [], []
     for k, mark in marks.items():
-        if k not in judge:
+        if k not in judge or mark.get("redrawn"):
             continue
         owner, part = every if mark.get("unneeded") else needed
         filled = mark["fill"] is not None
@@ -894,11 +917,10 @@ def _chart_faults(chart, shots, table, judge):
             continue
         shown.append(k)
         paint = np.array(mark["fill"] if filled else mark["stroke"], dtype=float)
-        ground_px = grounds[0]
+        ground_px = plain
         if not mark.get("unneeded"):
-            banded = (grounds[0] != grounds[1]).any(axis=-1)
             on = banded & _dilate(region & banded & (every[0] == k), CHART_EDGE)
-            ground_px = np.where(on[..., None], grounds[1], grounds[0])
+            ground_px = np.where(on[..., None], banded_ground, plain)
         behind = np.median(ground_px[region], axis=0)
         colour = paint[3] * paint[:3] + (1 - paint[3]) * behind
         edge = _dilate(region, CHART_EDGE) & ~region
@@ -907,6 +929,8 @@ def _chart_faults(chart, shots, table, judge):
         # #848
         if (bare & inside).sum() >= ADJ_PX:
             bare &= inside
+        if not mark.get("unneeded") and (bare & ~soft).sum() >= ADJ_PX:
+            bare &= ~soft
         if bare.sum() >= ADJ_PX:
             ratios = colour_space.contrast(colour, ground_px[bare])
             i = int(np.argmin(ratios))
@@ -952,7 +976,7 @@ def _chart_faults(chart, shots, table, judge):
             out.append({"subject": mark["subject"], "detail": detail})
         else:
             readings.append(PartReading(mark["subject"], "chart mark", ratio))
-    return out, exempt, readings, shown, doubts
+    return _Found(out, exempt, readings, shown, doubts)
 
 
 def thin_notes(page, table, texts):
@@ -1040,13 +1064,10 @@ def fill_faults(phased, table):
 
 def mark_parts(page, parts, absent):
     page.evaluate(STRIP_JS)
-    charts = [parts["chart"]] if "chart" in parts else []
-    used = page.evaluate(prelude.labelled_js(USE_CHARTS_JS), charts)
-    before = shoot(page, used) if used else None
-    got = page.evaluate(
+    return page.evaluate(
         prelude.labelled_js(MARK_JS),
         {
-            "charts": charts,
+            "charts": [parts["chart"]] if "chart" in parts else [],
             "carousels": [parts["carousel"]] if "carousel" in parts else [],
             "unneeded": [parts["unneeded-mark"]] if "unneeded-mark" in parts else [],
             "undeclared": {
@@ -1056,17 +1077,29 @@ def mark_parts(page, parts, absent):
             "STRAY_CHART_MARKS": STRAY_CHART_MARKS,
         },
     )
-    if before is not None and "bad" not in got:
-        after = shoot(page, used)
-        inlined = [c for c in got["charts"] if c["used"]]
-        for c, rect in zip(inlined, used, strict=True):
-            if not _alike(before, after, maths.around(rect, 0)):
-                c.update(why=REDRAWN, marks=[], patterned=[], unread=[])
+
+
+def _mark_inlined(page, parts, absent):
+    charts = [parts["chart"]] if "chart" in parts else []
+    used = page.evaluate(prelude.labelled_js(USE_CHARTS_JS), charts)
+    before = shoot(page, used) if used else None
+    page.evaluate(
+        prelude.labelled_js(INLINE_JS),
+        [parts["unneeded-mark"]] if "unneeded-mark" in parts else [],
+    )
+    got = mark_parts(page, parts, absent)
+    if before is None or "bad" in got:
+        return got
+    after = shoot(page, used)
+    for c in got["charts"]:
+        if c["used"] < 0:
+            continue
+        rect = maths.around(used[c["used"]], 0)
+        if not np.array_equal(before.window(rect), after.window(rect)):
+            c["redrawn"] = True
+            for m in c["marks"]:
+                m["redrawn"] = m["copied"]
     return got
-
-
-def _alike(before, after, rect):
-    return np.array_equal(before.window(rect), after.window(rect))
 
 
 Shots = collections.namedtuple("Shots", "drawn glyph boxed taken")
@@ -1125,7 +1158,7 @@ def _sighting(c, shots, where):
 UNREACHED = "could not be scrolled into view, so it was not read"
 PARTLY_REACHED = "could not all be scrolled into view, so the rest was not read"
 RESIZED = "changed the page's size between its shots, so it was not read"
-REDRAWN = "draws a <use> that its shapes alone do not redraw alike, so its marks were not read"
+REDRAWN = "draws a <use> that its shapes alone do not redraw alike, so the marks it draws by <use> were not read"
 NOTHING_READ = "holds no paint the check can read as a mark, so nothing was judged"
 
 
@@ -1352,7 +1385,7 @@ def _chart_shots(page, charts):
             if any(m["unneeded"] for c in charts for m in c["marks"]):
                 needed = shot("needed")
         ground = shot("hide")
-        bands = shot("ground") if needed is not every else ground
+        bands = shot("bands") if needed is not every else ground
         return _ChartShots(every, needed, ground, bands)
 
 
@@ -1383,18 +1416,17 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
             if found is None:
                 continue
             seen.add(n)
-            faults, exempt, read, marked, doubts = found
-            chart_q.unmeasured.extend(doubts)
-            painted.update(marked)
-            chart_q.faults.extend(faults)
+            chart_q.unmeasured.extend(found.doubts)
+            painted.update(found.shown)
+            chart_q.faults.extend(found.faults)
             chart_q.exempt.extend(
                 {
                     "subject": e["subject"],
                     "detail": f"is exempt as an unneeded mark by --parts unneeded-mark {unneeded!r}, and {e['detail']}",
                 }
-                for e in exempt
+                for e in found.exempt
             )
-            readings.extend(read)
+            readings.extend(found.readings)
     for n, c in enumerate(drawn):
         why = lost.get(n) or (
             None
@@ -1408,7 +1440,7 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
 def measure(page, table, *, parts, absent, texts, fresh):
     readings, on_photo = [], []
     out = {qid: answering.unjudged() for qid in (*QUESTIONS, "vault.carousel-focus")}
-    got = mark_parts(page, parts, absent)
+    got = _mark_inlined(page, parts, absent)
     if "bad" in got:
         return got, readings
     photo, ladder, fills, chart_q, forced = (
@@ -1499,6 +1531,8 @@ def measure(page, table, *, parts, absent, texts, fresh):
     for c in got["charts"]:
         if c["why"]:
             chart_q.unmeasured.append(f"{c['subject']} {c['why']}")
+        if c.get("redrawn"):
+            chart_q.unmeasured.append(f"{c['subject']} {REDRAWN}")
         if not (c["why"] or c["marks"] or c["patterned"] or c["unread"]):
             chart_q.unmeasured.append(f"{c['subject']} {NOTHING_READ}")
         for m in c.get("unread", []):
@@ -1519,6 +1553,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
     )
 
     page.evaluate(prelude.labelled_js(UNPIN_JS))
+    page.evaluate(UNINLINE_JS)
 
     if got["forced"]:
         page.emulate_media(forced_colors="active")

@@ -45,6 +45,7 @@
   .book { border: 1px solid transparent; background: #1a5fb4; color: #fff; height: 44px; padding: 0 16px; font: inherit }
   @media (prefers-color-scheme: dark) { #theme-ok { background: #222; color: #eee } #search-ok path { fill: #666 } }
   @media (prefers-contrast: more) { #menu-ok path { fill: #555 } .book { background: #0f4c97 } }
+  .note { width: 64px; height: 20px; font: 20px/20px monospace; color: #111; background: #fff; padding: 0; border: 1px solid #767676; overflow: hidden }
 </style>
 <div class="photo">
   <p>White text on a dark panel</p>
@@ -101,4 +102,5 @@
     pips.forEach((b, i) => b.addEventListener('click', () => show(i)));
   }
 </script>
+<textarea class="note" aria-label="note">MMMMMMMM</textarea>
 </html>
