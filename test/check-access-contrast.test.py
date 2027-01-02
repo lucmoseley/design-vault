@@ -30,6 +30,7 @@ sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
 
 contrasts = siblings.load(SCRIPTS, "access-contrast.py")
+offview = siblings.load(SCRIPTS, "access-offview.py")
 with open(contrasts.TABLE, encoding="utf8") as fh:
     TABLE_TEXT = fh.read()
 TABLE = contrasts.parse_table(TABLE_TEXT)
@@ -1133,7 +1134,7 @@ class UnreadControls(unittest.TestCase):  # #1063
     def test_a_control_no_view_shows_is_reported(self):
         out, read, _ = controls_measured("unreached")
         self.assertEqual(read, [])
-        unreached = contrasts.UNREACHED
+        unreached = offview.UNREACHED
         self.assertEqual(
             named(out["vault.contrast-ladder"].unmeasured),
             [f"button#stuck-icon {unreached}", f"input#stuck-tick {unreached}"],
@@ -1172,7 +1173,7 @@ class BoxfulChartMarks(unittest.TestCase):  # #1106
         found = out["vault.chart-contrast"]
         self.assertEqual(
             [w.split(" > ")[-1] for w in found.unmeasured],
-            [f"rect#held {contrasts.PARTLY_REACHED}"],
+            [f"rect#held {offview.PARTLY_REACHED}"],
         )
         self.assertEqual(
             sorted(f["subject"].split(" > ")[-1] for f in found.faults),
@@ -1181,6 +1182,20 @@ class BoxfulChartMarks(unittest.TestCase):  # #1106
         self.assertEqual(
             sorted(r.subject.split(" > ")[-1] for r in readings),
             ["rect#clean", "rect#held"],
+        )
+
+
+class SnappedChartMarks(unittest.TestCase):  # #1129
+    def test_a_mark_read_only_in_part_is_not_reported_as_unread(self):
+        out, _ = measured(
+            "contrast-tier01-snapped-chart.html", {"chart": "figure"}, {"carousel"}
+        )
+        self.assertEqual(
+            [w.split(" > ")[-1] for w in out["vault.chart-contrast"].unmeasured],
+            [
+                f"rect#mid {offview.PARTLY_REACHED}",
+                f"rect#pale {offview.PARTLY_REACHED}",
+            ],
         )
 
 
