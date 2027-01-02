@@ -646,18 +646,12 @@ VIEW_JS = r"""
   read.forEach((k) => view.tried.add(k));
   const within = (from, to, edge, size) => from >= edge - slack
     && (to <= edge + size + slack || (to - from > size && from < edge + size));
-  const bars = new Map();
-  const underBar = (el, s) => {
-    if (!bars.has(s)) bars.set(s, [...s.querySelectorAll('*')].filter((b) => css(b).position === 'sticky' && shown(b)));
-    const node = el instanceof Node ? el : el.parentElement, r = box(el.getBoundingClientRect());
-    return bars.get(s).some((b) => !b.contains(node) && !node.contains(b) && !empty(meet(r, box(b.getBoundingClientRect()))));
-  };
   const inView = (el) => {
     const r = el.getBoundingClientRect();
-    return scrollersOf(el).every((s) => {
+    return !underBar(el) && scrollersOf(el).every((s) => {
       const [left, top, right, bottom] = roomIn(s, el);
       return (!scrollsX(s) || within(r.left, r.right, left, right - left))
-        && (!scrollsY(s) || within(r.top, r.bottom, top, bottom - top)) && !underBar(el, s);
+        && (!scrollsY(s) || within(r.top, r.bottom, top, bottom - top));
     });
   };
   const toCentre = (from, length, edge, size) => from + Math.min(length, size) / 2 - edge - size / 2;

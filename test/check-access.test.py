@@ -78,6 +78,7 @@ RUNS = (
     "growing",
     "covered",
     "trapped",
+    "under-foot",
     "veil",
     "veiled",
     "modal",
@@ -2718,6 +2719,17 @@ class Questions(unittest.TestCase):
                 ("main > p.orders:nth-of-type(3)", "footer"),
             ],
         )
+
+    def test_a_field_and_text_under_a_boxs_sticky_foot_at_load_are_scrolled_clear_and_faulted_1099(
+        self,
+    ):
+        contrast = DONE["under-foot"][3]["answers"]["vault.contrast"]
+        self.assertEqual(contrast["unmeasured"], [])
+        self.assertEqual(
+            [f["subject"] for f in contrast["faults"]], ["p#para", "input#field"]
+        )
+        edges = DONE["under-foot"][3]["answers"]["vault.control-edges"]["faults"]
+        self.assertEqual([f["subject"] for f in edges], ["input#field"])
 
     def hidden(self, name):
         said = re.compile(

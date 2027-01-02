@@ -244,8 +244,16 @@ const cutByScroll = (el, r) => {
   const seen = sizeOf(visiblePart(el, r));
   return sizeOf(reachablePart(el, r)).some((s, i) => s - seen[i] > ROUNDED_PX);
 };
+const stickyBars = (s, el) => {
+  const node = el instanceof Node ? el : el.parentElement;
+  return [...s.querySelectorAll('*')].filter((b) => css(b).position === 'sticky' && shown(b) && !b.contains(node));
+};
+const underBar = (el, r = box(el.getBoundingClientRect())) => {
+  const node = el instanceof Node ? el : el.parentElement;
+  return scrollersOf(el).some((s) => stickyBars(s, el).some((b) => !node.contains(b) && !empty(meet(r, box(b.getBoundingClientRect())))));
+};
 const roomIn = (s, el) => {
-  const b = s.getBoundingClientRect(), node = el instanceof Node ? el : el.parentElement;
+  const b = s.getBoundingClientRect();
   const own = [b.left + s.clientLeft, b.top + s.clientTop, b.left + s.clientLeft + s.clientWidth, b.top + s.clientTop + s.clientHeight];
   let past = false;
   const room = visiblePart(s, own, (q, a) => {
@@ -253,10 +261,8 @@ const roomIn = (s, el) => {
     return past || a === s ? q : clipTo(q, a);
   });
   const clear = [...room];
-  for (const bar of s.querySelectorAll('*')) {
-    const cs = css(bar);
-    if (cs.position !== 'sticky' || !shown(bar) || bar.contains(node)) continue;
-    const r = bar.getBoundingClientRect();
+  for (const bar of stickyBars(s, el)) {
+    const cs = css(bar), r = bar.getBoundingClientRect();
     if (cs.top !== 'auto') clear[1] = Math.max(clear[1], own[1] + parseFloat(cs.top) + r.height);
     if (cs.bottom !== 'auto') clear[3] = Math.min(clear[3], own[3] - parseFloat(cs.bottom) - r.height);
     if (cs.left !== 'auto') clear[0] = Math.max(clear[0], own[0] + parseFloat(cs.left) + r.width);
@@ -288,7 +294,7 @@ const boxfuls = (el, r, drawn = [r]) => {
   return down.flatMap(([t, b]) => across.map(([l, right]) => [l, t, right, b]))
     .filter((part) => drawn.some((d) => !empty(meet(part, d))) && !empty(reachablePart(el, part)));
 };
-const overflows = (el, r) => cutByScroll(el, r) || boxfuls(el, r).length > 0;
+const overflows = (el, r) => cutByScroll(el, r) || underBar(el, r) || boxfuls(el, r).length > 0;
 const standIn = (el, rect) => ({ parentElement: el, closest: (s) => el.closest(s), getBoundingClientRect: rect });
 const spanOf = (rects) => {
   const [l, t, r, b] = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...rects.map((q) => q[i])));

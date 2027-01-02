@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Under a sticky foot</title>
+    <style>
+      body { margin: 0; font: 16px/20px sans-serif; color: #111; background: #fff; }
+      .box { height: 200px; overflow-y: auto; margin: 16px; }
+      .box p, .box input { display: block; margin: 0; height: 20px; }
+      .above { height: 165px; }
+      .below { height: 300px; }
+      .foot { position: sticky; bottom: 0; height: 60px; margin-top: -60px; background: #fff; }
+      input { font: inherit; padding: 0; color: #c8c8c8; background: #fff; border: 1px solid #f4f4f4; }
+      #para { color: #c8c8c8; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Under a sticky foot</h1>
+      <div class="box" tabindex="0">
+        <div class="above">Above the field.</div>
+        <input id="field" aria-label="Name" value="Pale name" />
+        <div class="below"></div>
+        <div class="foot">The first foot</div>
+      </div>
+      <div class="box" tabindex="0">
+        <div class="above">Above the line.</div>
+        <p id="para">A pale line</p>
+        <div class="below"></div>
+        <div class="foot">The second foot</div>
+      </div>
+    </main>
+  </body>
+</html>

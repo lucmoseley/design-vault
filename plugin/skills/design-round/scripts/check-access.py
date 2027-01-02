@@ -541,7 +541,7 @@ MEASURE_JS = (
     return found.map((c) => c.boxes);
   };
   const fields = [...document.querySelectorAll(`input, textarea, select, ${ROLES}`)].map(boxesOf).filter(Boolean);
-  const cutOff = (c) => cutByScroll(c.el, c.boxes[0].rect);
+  const cutOff = (c) => cutByScroll(c.el, c.boxes[0].rect) || underBar(c.el, c.boxes[0].rect);
   for (const c of fields.filter(cutOff)) aside.push({ el: c.el, of: c.el, kind: 'control' });
   const controls = controlsOf(fields.filter((c) => !cutOff(c)));
 
