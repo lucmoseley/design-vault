@@ -1,4 +1,4 @@
-# #1103
+# #1115
 import bisect
 import contextlib
 import datetime
@@ -1038,6 +1038,7 @@ class PageQuiet(unittest.TestCase):
 SHARED = None
 RUN_S = 120  # guess, #181
 BOUND_S = 2  # guess, #1097
+STUCK_UNWIND_S = 2.5  # guess above a measured under-0.3 s unwind, #733
 
 
 def shared_launch(args=flow.stepped.ARGS):
@@ -1360,7 +1361,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([e["label"] for e in data["elements"]], ["div#waapi"])
 
     def test_eased_moves_placed_at_their_real_starts_pass_135(self):
-        proc, data, _ = run("smooth.html", process=True)
+        proc, data, _ = run("smooth.html")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(data["pauses"], [])
         self.assertEqual(data["jolts"], [])
@@ -1727,20 +1728,28 @@ class GivenBrowser(unittest.TestCase):
             self.assertIsNot(shared_launch(), stuck, work.__name__)
             self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
 
-    def test_a_run_past_its_bound_inside_new_page_is_failed_1097(self):
+    def fails_inside_new_page(self, work):
+        paused = ("--renderer-startup-dialog",)
+        with (
+            unittest.mock.patch.object(runner, "UNWOUND_S", STUCK_UNWIND_S),
+            self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"),
+        ):
+            bounded(work, seconds=BOUND_S, args=paused)
+        self.assertTrue(shared_launch().browser.is_connected())
+
+    def test_a_run_past_its_bound_inside_a_contexts_new_page_is_failed_1097(self):
         def in_a_context(shared):
             with runner.chromium(launch=shared) as browser:
                 browser.new_context().new_page()
 
+        self.fails_inside_new_page(in_a_context)
+
+    def test_a_run_past_its_bound_inside_the_browsers_new_page_is_failed_1097(self):
         def on_the_browser(shared):
             with runner.chromium(launch=shared) as browser:
                 browser.new_page()
 
-        paused = ("--renderer-startup-dialog",)
-        for work in (in_a_context, on_the_browser):
-            with self.assertRaisesRegex(AssertionError, f"ran past {BOUND_S} s"):
-                bounded(work, seconds=BOUND_S, args=paused)
-            self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
+        self.fails_inside_new_page(on_the_browser)
 
     def test_a_crash_a_run_prints_is_raised_for_the_rerun_to_see_749(self):
         def crashed(argv, launch):
@@ -1756,7 +1765,7 @@ class GivenBrowser(unittest.TestCase):
 
 class Arguments(unittest.TestCase):
     def test_a_viewport_that_is_not_w_by_h_is_a_usage_error(self):
-        proc, data, _ = run("still.html", "--viewport", "1280", process=True)
+        proc, data, _ = run("still.html", "--viewport", "1280")
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertIn("--viewport wants WxH, e.g. 1920x945 — got '1280'", proc.stderr)
         self.assertIsNone(data)
@@ -1768,10 +1777,7 @@ class EarlierRun(unittest.TestCase):
             for name in outputs:
                 with open(os.path.join(out, name), "w", encoding="utf8") as fh:
                     fh.write("{}")
-            proc = child.run(
-                [sys.executable, SCRIPT, page, "--out", out, *extra],
-                timeout=RUN_S,
-            )
+            proc = in_process([page, "--out", out, *extra])
             self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
             self.assertIn(why, proc.stdout + proc.stderr)
             self.assertEqual(
