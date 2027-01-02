@@ -232,3 +232,4 @@
 {"id":"R1112-1","issue":1112,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1112#issuecomment-8298247103","governs":["plugin/skills/design-round/scripts/access-contrast.py"]}
 {"id":"R1114-1","issue":1114,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1114#issuecomment-8297977920","governs":[]}
 {"id":"R1114-2","issue":1114,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1114#issuecomment-8297978470","governs":[]}
+{"id":"R1112-2","issue":1112,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1112#issuecomment-8298472728","governs":["plugin/skills/design-round/scripts/access-contrast.py"],"supersedes":["R1112-1"]}

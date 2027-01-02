@@ -1406,7 +1406,18 @@ class LineOnFill(unittest.TestCase):  # #1112
             self.assertIn("1.26:1", self.faults.get(line, ""), line)
 
     def test_a_fill_at_one_end_or_of_the_line_s_own_paint_is_not_its_ground(self):
-        for line in ("line#to-dot", "line#through-own"):
+        for line in (
+            "line#to-dot",
+            "line#through-own",
+            "line#bars-to-dot",
+            "line#dumbbell",
+            "line#across-one-bar",
+        ):
+            self.assertIn(line, self.ratios)
+            self.assertNotIn(line, self.faults)
+
+    def test_a_fill_along_one_side_of_a_line_is_not_its_ground(self):
+        for line in ("line#axis-under-bars", "line#top-of-area"):
             self.assertIn(line, self.ratios)
             self.assertNotIn(line, self.faults)
 
