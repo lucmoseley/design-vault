@@ -21,6 +21,7 @@ ARGS = (
 )
 FRAME_MS = 1000 / pace.FPS
 SKEW_US = 500  # measured: at 0, jittered times at step edges moved flips, #1096
+TICK_US = 100  # measured: off this step, animation times differ by run, #1120
 FETCH_WAIT_S = 5  # guess, #1095 ruling:R1095-1
 PROBE_S = runner.UNANSWERED_S - 2 * FETCH_WAIT_S - 2  # guess, #1095 ruling:R1095-1
 STUCK = (
@@ -62,7 +63,7 @@ class Stepped:
             self.frame()
 
     def ticks(self, skew_us):
-        since_us = round(self.frames * FRAME_MS * 1000) + skew_us
+        since_us = round((self.frames * FRAME_MS * 1000 + skew_us) / TICK_US) * TICK_US
         return (self.base_us + since_us + 0.5) / 1000
 
     def frame(self):
