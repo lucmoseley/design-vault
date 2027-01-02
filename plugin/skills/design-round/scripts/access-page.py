@@ -52,9 +52,19 @@ REACT_PROPS = (
 )
 DATE_PARTS = 6  # measured 6 Tab stops in a datetime-local, #501
 
+ROOTS_JS = r"""
+const openRoots = () => {
+  const roots = [document];
+  for (let i = 0; i < roots.length; i++)
+    for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+  return roots;
+};
+"""
+
 CUE_JS = (
     details.HOLDS_JS
     + page_reading.LUM_JS
+    + ROOTS_JS
     + r"""
 const inScope = (node) => !window.__scope || window.__scope.some((d) => holds(d, node));
 const css = (el) => getComputedStyle(el);
@@ -104,9 +114,10 @@ const cued = (a) => {
 };
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const DATED = /^(date|datetime-local|month|week|time)$/;
-const TARGET = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
+const NAMED_TARGET = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
   '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
-  '[role=option], [tabindex]:not([tabindex="-1"])';
+  '[role=option]';
+const TARGET = NAMED_TARGET + ', [tabindex]:not([tabindex="-1"])';
 // checkVisibility() is false for an element with no box, display: contents included, though that one draws what it holds:
 // https://drafts.csswg.org/cssom-view-1/#dom-element-checkvisibility
 const shown = (node) => {
@@ -163,7 +174,7 @@ const finished = (animations) => {
   }
 };
 const settled = async () => {
-  finished(document.getAnimations());
+  finished(openRoots().flatMap((r) => r.getAnimations()));
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
 const blockOf = (el) => {
@@ -287,6 +298,8 @@ const alongBox = (r, e, along) => {
     : [Math.max(r[1], q[1]), Math.min(r[3], q[3])];
   return [l, t, right, bottom];
 };
+const ridden = (node, r) => (node ? boxfuls(node, r).map((part) => riding(node, part)) : []);
+const wholeInBox = (el) => !cutByScroll(el.parentElement, box(el.getBoundingClientRect()));
 const broughtIn = (r, e) => (scrolls(e) ? alongBox(r, e, slidIn) : clipTo(r, e));
 const reachablePart = (el, r = box(el.getBoundingClientRect())) => visiblePart(el, r, broughtIn);
 // guess, #1083
@@ -389,12 +402,11 @@ def labelled_js(body):
 
 
 PHASES = (0, 0.25, 0.5, 0.75)  # guess, #685
-LOOPS_JS = r"""
-() => {
-  const roots = [document];
-  for (let i = 0; i < roots.length; i++)
-    for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
-  window.__phased = [...new Set(roots.flatMap((r) => r.getAnimations()))]
+LOOPS_JS = (
+    "() => {"
+    + ROOTS_JS
+    + r"""
+  window.__phased = [...new Set(openRoots().flatMap((r) => r.getAnimations()))]
     .filter((a) => a.effect && a.playState === 'running' && a.effect.getComputedTiming().endTime === Infinity)
     .map((a) => [a, a.playbackRate, a.currentTime, a.effect.getTiming().easing]);
   const COLOUR = /colou?r|background|fill|stroke|opacity|filter|shadow|^--/i;
@@ -405,6 +417,7 @@ LOOPS_JS = r"""
   return { count: window.__phased.length, offsets };
 }
 """
+)
 # animations="disabled" skips a playbackRate 0 animation:
 # https://github.com/microsoft/playwright/blob/v1.66.1/packages/playwright-core/src/server/screenshotter.ts
 PHASE_JS = r"""

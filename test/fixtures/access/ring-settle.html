@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ring settle</title>
+<style>
+  body { margin: 0; padding: 24px; background: #fff; color: #222; font: 20px sans-serif }
+  input, button { font: inherit; padding: 8px 16px; border: 3px solid #ddd; background: #fff; color: #222; outline: none; transition: border-color 0s 30s, box-shadow 0s 30s }
+  #eased:focus-visible { border-color: #b3261e }
+  #typed:focus { border-color: #b3261e }
+  #pressed:focus { box-shadow: 0 0 0 3px #b3261e }
+  #arrives:focus { color: #222 }
+  #arrives:focus-visible { outline: 3px solid #b3261e; outline-offset: 5px }
+  #arrives.in { box-shadow: 0 0 0 3px #555 }
+</style></head><body><main>
+<p><label>Name <input id="eased" type="search"></label></p>
+<p><label>Town <input id="typed" type="text"></label></p>
+<p><button id="arrives">Stay</button></p>
+<script>const late = document.getElementById('arrives'); late.offsetWidth; late.classList.add('in');</script>
+<p><button id="pressed">Send</button></p>
+<div id="host"></div>
+<script>document.getElementById('host').attachShadow({ mode: 'open' }).innerHTML = '<style>input { font: inherit; border: 3px solid #ddd; outline: none; transition: border-color 0s 30s } input:focus { border-color: #b3261e }</style><label>Road <input id="shaded" type="text"></label>';</script>
+</main></body></html>
