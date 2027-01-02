@@ -37,9 +37,10 @@ measure. It measures each question at both:
   a box over it dims, a veil or wash, shown by shooting it again with the box
   lifted off, is read at the share of its colour that gets through; where none
   of its glyphs show it is listed under cannot measure, naming the box, for a
-  critic to look. Text that moves between those shots, text whose box meets
-  another text's, and text behind a shown [aria-modal=true] are read without
-  this, as is text behind an open modal dialog, which no hit test reaches. On a
+  critic to look. Text whose box meets another text's is not shot that way:
+  where a box over it paints, it is listed under cannot measure, naming the
+  box. Otherwise it, text that moves between those shots and text behind a
+  shown [aria-modal=true] are read without this, as is text behind an open modal dialog, which no hit test reaches. On a
   page whose size changes between those shots, even when they are taken
   again, each text's whole box is read, and a note says so. A
   line in the text's own colour crossing it, up to 3 px thick, such as a rule
@@ -80,7 +81,10 @@ measure. It measures each question at both:
 - vault.target-size: every link, button, form control or element with a
   click handler or a tab stop is measured. One under 24x24 px passes only by
   WCAG's spacing exception: no other target within 12 px of its centre, and no
-  other undersized one's centre within 24 px. Exempt are links set in running
+  other undersized one's centre within 24 px. A box holding the part that only
+  takes focus, matched by its tabindex alone, is no target beside it; one with
+  a click, press or touch handler of its own (React's included) is, body's
+  listeners, which delegate, aside. Exempt are links set in running
   text, a Tab stop hidden at rest in a box under 2 px each way or off the
   page until focus brings it on, and, by WCAG's user-agent exception, a
   form control at the size the browser gives a copy of it in a blank frame;
@@ -184,8 +188,9 @@ measure. It measures each question at both:
   indicator, which must cover a 1 px line along the part's longer side. A
   control hidden for a screen reader is judged on its label, or else the
   nearest wrapper that shows. A part with something opaque over it at every
-  one of nine points is hidden under that, named by its fixed or sticky box,
-  whatever its ring shows. Back with Shift+Tab, only that is judged, as a
+  one of nine points, each asked of the part's own root, a shadow root's
+  included, is hidden under that, named by its fixed or sticky box, whatever
+  its ring shows. Back with Shift+Tab, only that is judged, as a
   sticky header hides a part scrolled to the window's top. A change of colour
   alone counts: whether colour is the only signal is the colour questions'.
   Focus inside a frame whose page this one can read is walked there and judged
@@ -261,7 +266,8 @@ measure. It measures each question at both:
 - vault.ring-outline: at each forward stop, where focus changes how the part,
   its label or a wrapper is drawn, an outline must be among the changes, or a
   transparent outline drawn on focus behind a shadow ring; a change of
-  box-shadow, border or background alone fails;
+  box-shadow, border or background alone fails. The blurred look is read once
+  the page's transitions end, as the focused one is;
 - vault.focus-colour-kept: every focus ring is drawn in one colour, and no
   link's text, nor any button's or selected, current, pressed or checked
   item's fill or edge, is drawn in it, black, white and greys (channels
@@ -273,7 +279,7 @@ measure. It measures each question at both:
   for each class list where a style sheet cannot be read), clicked with the
   mouse with its click kept from the page, must draw no outline or shadow it
   did not draw at rest, and a text field, one of each class list, clicked into
-  must draw some change.
+  must draw some change, each look read once the page's transitions end.
 
 Each closed <details> whose <summary> a person could click is then opened, on
 a load of its own, one nested in another after it, a `name` group one member at
@@ -398,8 +404,14 @@ WATCH_MS = 1000  # guess, #164
 PAUSE_WINDOW = (prelude.LONG_MS, prelude.LONG_MS + keys.ROTATE_MS)  # #628
 WALK_SLACK = 20  # guess, #501
 
+CLICKS_JS = r"""
+const handlesClick = (el) => ACT_EVENTS.some((k) => el['on' + k]) || window.__acts.has(el) ||
+  Object.keys(el).some((x) => x.startsWith('__reactProps$') && REACT_PROPS.some((p) => el[x] && el[x][p]));
+"""
+
 MEASURE_JS = (
-    page_reading.LABEL_JS
+    CLICKS_JS
+    + page_reading.LABEL_JS
     + r"""
 (LOGOTYPES) => {
   const bad = badSelectors(LOGOTYPES);
@@ -626,9 +638,10 @@ MEASURE_JS = (
     const x = Math.min(Math.max(t.cx, o.r.left), o.r.right), y = Math.min(Math.max(t.cy, o.r.top), o.r.bottom);
     return window.__scope.some((d) => panelOf(d).some((r) => r.left <= x && x <= r.right && r.top <= y && y <= r.bottom));
   };
+  const focusOnly = (el) => !el.matches(NAMED_TARGET) && (el === document.body || !handlesClick(el));
   for (const t of targets) {
     if (!t.small || t.exempt || !inScope(t.el)) continue;
-    const near = targets.find((o) => o !== t && !under(o, t) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
+    const near = targets.find((o) => o !== t && !(o.el.contains(t.el) && focusOnly(o.el)) && !under(o, t) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
     if (near) targetFaults.push({ subject: label(t.el), detail: `is ${Math.round(t.r.width)}x${Math.round(t.r.height)} px, and a ${MIN_TARGET} px circle on it reaches ${label(near.el)}` });
   }
 
@@ -743,14 +756,18 @@ LIES_OVER_JS = (
   const generated = (el, p) => window.__generated.some((g) => g.el === el && g.pseudo === p);
   const at = [scrollX, scrollY];
   const go = (left, top) => scrollTo({ left, top, behavior: 'instant' });
+  window.__over = [];
   const found = window.__texts.map(({ el, rects }, i) => {
-    if (modal && !modal.contains(el)) return null;
-    let first = null, painting = null;
+    if (modal && !modal.contains(el)) return [null, null, []];
+    let first = null, painting = null, over = null;
+    const pseudos = [];
     const lift = (mark, name, draws) => {
       mark[0].setAttribute(mark[1], '');
       first = first || name;
       if (draws) painting = painting || name;
     };
+    const seen = (hit) => hit.checkVisibility({ opacityProperty: true });
+    const holds = (e, x, y) => [...e.getClientRects()].some((c) => c.left <= x && x <= c.right && c.top <= y && y <= c.bottom);
     for (const rect of rects) {
       const now = () => [rect[0] + at[0] - scrollX, rect[1] + at[1] - scrollY, rect[2] + at[0] - scrollX, rect[3] + at[1] - scrollY];
       go(...at);
@@ -766,15 +783,21 @@ LIES_OVER_JS = (
           const bar = barOf(hit, el);
           if (bar && cleared[i] && window.__bars.includes(bar)) continue;
           const name = (p) => (bar ? label(bar) : label(hit, p));
-          if (!hit.contains(el) && (paints(hit) || !window.__texts.some((t) => hit.contains(t.el)))) lift([hit, 'data-vault-over'], name(), paints(hit));
+          if (!hit.contains(el) && (paints(hit) || !window.__texts.some((t) => hit.contains(t.el)))) {
+            lift([hit, 'data-vault-over'], name(), paints(hit));
+            if (paints(hit) && seen(hit) && holds(hit, r[0] + fx * (r[2] - r[0]), (r[1] + r[3]) / 2)) over = over || name();
+          }
           for (const p of ['::before', '::after']) {
             const s = getComputedStyle(hit, p);
-            if (!/^(none|normal)$/.test(s.content) && !generated(hit, p)) lift([hit, `data-vault-${p.slice(2)}`], name(p), paint(s));
+            if (/^(none|normal)$/.test(s.content) || generated(hit, p)) continue;
+            lift([hit, `data-vault-${p.slice(2)}`], name(p), paint(s));
+            const onTop = /^(absolute|fixed)$/.test(s.position) && !(parseInt(s.zIndex, 10) < 0);
+            if (onTop && paint(s) && +s.opacity > 0 && seen(hit)) pseudos.push([window.__over.push(hit) - 1, p.slice(2), name(p)]);
           }
         }
       }
     }
-    return painting || first;
+    return [painting || first, over, pseudos];
   });
   go(...at);
   release();
@@ -808,19 +831,19 @@ LISTEN_JS = r"""
 """.replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 
 WANTED_JS = (
-    page_reading.LABEL_JS
+    CLICKS_JS
+    + page_reading.LABEL_JS
     + r"""
 () => {
   const NATIVE = 'a[href], area[href], button, input:not([type=hidden]), select, textarea, summary, iframe, ' +
     'audio[controls], video[controls], [contenteditable=""], [contenteditable=true]';
   const ROLE = /^(button|link|checkbox|radio|switch|tab|menuitem|menuitemcheckbox|menuitemradio|option|slider|spinbutton|combobox|textbox|searchbox|treeitem)$/;
-  const react = (el) => { const k = Object.keys(el).find((x) => x.startsWith('__reactProps$')); return !!k && REACT_PROPS.some((p) => el[k] && el[k][p]); };
   const NAMES = { a: 'is a link', area: 'is a link', button: 'is a button', summary: 'opens a disclosure', iframe: 'is a frame' };
   const what = (el) => {
     if (el.matches(NATIVE)) return NAMES[el.localName] || (el.isContentEditable ? 'is editable text' : `is a ${el.localName} control`);
     const role = el.getAttribute('role');
     if (role && ROLE.test(role)) return `has role=${role}`;
-    if (ACT_EVENTS.some((k) => el['on' + k]) || window.__acts.has(el) || react(el)) return 'acts on a click';
+    if (handlesClick(el)) return 'acts on a click';
     return null;
   };
   const wanted = [], shut = new Set();
@@ -847,9 +870,10 @@ WANTED_JS = (
 
 COVER_JS = r"""
 const coverOf = (shows, part) => {
-  const own = (hit) => hit === shows || shows.contains(hit) || hit.contains(shows);
+  const holds = (a, b) => { for (let e = b; e; e = e.parentNode || e.host) if (e === a) return true; return false; };
+  const own = (hit) => shows.contains(hit);
   const opaque = (hit) => {
-    for (let e = hit; e && !e.contains(shows); e = e.parentElement) {
+    for (let e = hit; e && !holds(e, shows); e = e.parentElement) {
       const cs = css(e);
       if (rgba(cs.backgroundColor)[3] >= OPAQUE || cs.backgroundImage !== 'none' || /^(img|video|canvas|svg)$/.test(e.localName)) return true;
     }
@@ -858,7 +882,7 @@ const coverOf = (shows, part) => {
   let cover = null, covered = true;
   // guess, #164
   for (const fx of [1 / 6, 1 / 2, 5 / 6]) for (const fy of [1 / 6, 1 / 2, 5 / 6]) {
-    const hit = document.elementFromPoint(part[0] + fx * (part[2] - part[0]), part[1] + fy * (part[3] - part[1]));
+    const hit = shows.getRootNode().elementFromPoint(part[0] + fx * (part[2] - part[0]), part[1] + fy * (part[3] - part[1]));
     if (!hit || own(hit) || !opaque(hit)) { covered = false; continue; }
     cover = cover || hit;
   }
@@ -1971,12 +1995,29 @@ def read_aside(page, pseudos):  # #1083
     return views, [{**a, "partly": g in partly} for g, a in missed.items()]
 
 
+def pseudo_over(page, text, pseudos):
+    if not pseudos:
+        return None
+    boxes = pseudo_boxes.page_boxes(
+        page, [(f"window.__over[{i}]", pseudo) for i, pseudo, _ in pseudos]
+    )
+    for (_, _, name), rects in zip(pseudos, boxes, strict=True):
+        if rects and maths.overlapped(text, [{"rects": rects}]):
+            return name
+    return None
+
+
 def lies_over(page, texts, barred):
     covers = page.evaluate(
         prelude.page_js(LIES_OVER_JS), [bool(t["under"]) for t in texts]
     )
-    for text, cover in zip(texts, covers, strict=True):
+    for text, (cover, painted_by, pseudos) in zip(texts, covers, strict=True):
         text["cover"] = cover
+        if text["why"] or not maths.overlapped(text, texts):
+            continue
+        painted_by = painted_by or pseudo_over(page, text, pseudos)
+        if painted_by:
+            text["why"] = f"lies under {painted_by}, and its box meets another text's"
     over = [
         t
         for t in texts

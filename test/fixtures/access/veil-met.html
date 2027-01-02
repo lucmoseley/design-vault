@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>veil met</title>
+<style>
+  body { margin: 0; background: #fff; color: #222; font: 20px/24px sans-serif }
+  section { position: relative; height: 90px; padding: 8px 24px }
+  p { margin: 0 }
+  .second { margin: -6px 0 0 60px }
+  .veil { position: absolute; inset: 0; background: #fff; opacity: .8; pointer-events: none }
+  .gone { opacity: 0 }
+  .hover::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0 }
+  .after::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: .8 }
+  .mark { background: #ff9 }
+  .stretch { position: absolute; left: 500px; top: 60px; background: #036; color: #fff; padding: 4px 8px; border: 2px solid #036 }
+  .stretch::after { content: ""; position: fixed; inset: 0 }
+  .corner { position: relative }
+  .corner::before { content: ""; position: absolute; right: 0; top: 0; width: 40px; height: 6px; background: #222 }
+  .self::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: .8 }
+  .self { position: relative }
+  .inner span { position: absolute; inset: 0; background: #fff; opacity: .8 }
+  .inner { position: relative }
+  .behind { position: relative; z-index: 0 }
+  .behind::before { content: ""; position: absolute; inset: 0; background: #ff9; z-index: -1 }
+  .dot::before { content: ""; display: inline-block; width: 40px; height: 8px; margin-right: -40px; background: #ddd }
+</style></head><body><main>
+<section><p class="under">Words under a veil</p><p class="second under">that meet these</p><div class="veil"></div></section>
+<section class="after"><p class="under-after">Words under a drawn veil</p><p class="second under-after">that meet these too</p></section>
+<section><p class="bare">Words with nothing over</p><p class="second bare">and their neighbour</p></section>
+<section><p class="unseen">Words under an unseen box</p><p class="second unseen">and their neighbour</p><div class="veil gone"></div></section>
+<section class="hover"><p class="faded">Words under a faded overlay</p><p class="second faded">and their neighbour</p></section>
+<section><p class="own dot">Words <span class="mark">with a marked part</span></p><p class="second own">and their neighbour</p></section>
+<section><p class="carded">Words on a linked card</p><p class="second carded">and their neighbour</p><a class="stretch" href="#a">Read</a></section>
+<section><p class="cornered corner">Words by a corner mark</p><p class="second cornered">and their neighbour</p></section>
+<section><p class="self">Words under their own veil</p><p class="second">that meet these</p></section>
+<section><p class="behind">Words over their own tint</p><p class="second">and their neighbour</p></section>
+<section><p class="inner">Words under a veil of their own<span></span></p><p class="second">that meet these</p></section>
+</main></body></html>

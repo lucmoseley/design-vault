@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>target holds</title>
+<style>
+  body { margin: 0; padding: 24px; background: #fff; color: #222; font: 16px sans-serif }
+  div { margin: 40px 0; padding: 20px; height: 40px; overflow: auto }
+  a { display: inline-block; width: 16px; height: 16px; background: #222 }
+</style></head><body tabindex="0"><main>
+<div class="bare"><a id="in-body" href="#a" aria-label="a"></a></div>
+<div tabindex="0" role="region" aria-label="list"><a id="in-scroller" href="#b" aria-label="b"></a><p style="height:200px"></p></div>
+<div onclick="void 0"><a id="in-onclick" href="#c" aria-label="c"></a></div>
+<div tabindex="0" role="button" aria-label="card"><a id="in-role" href="#d" aria-label="d"></a></div>
+<div tabindex="0" id="listens"><a id="in-listener" href="#e" aria-label="e"></a></div>
+<div tabindex="0" id="reacts"><a id="in-react" href="#f" aria-label="f"></a></div>
+<script>
+  document.body.addEventListener('click', () => {});
+  document.getElementById('listens').addEventListener('click', () => {});
+  document.getElementById('reacts').__reactProps$x = { onClick: () => {} };
+</script>
+</main></body></html>
