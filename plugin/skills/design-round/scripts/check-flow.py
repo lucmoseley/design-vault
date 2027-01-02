@@ -105,11 +105,10 @@ that moves something must sit where only prefers-reduced-motion: no-preference
 turns it on, and with reduce set no script may move anything on load or on
 scroll, where a part a script rewrites counts only if 5 rewrites come each
 within 250 ms of the last, in a set page time of 100 ms a scroll stop and an 11 s
-dwell, whose first 1 to 5 s run frame by frame and the rest in 40 ms strides. So
-a slide that starts in that time and lasts 200 ms or more counts, however
-seldom, and a straight cut to the next frame does not; a transition of `all`, or
-of a moving property listed beside colours, counts
-only where a rule for a state of the same element moves it or the page
+dwell, or if an inline transition carries it. So a slide that starts in that time
+counts, however seldom, and a straight cut to the next frame does not; a
+transition of `all`, or of a moving property listed beside colours, counts only
+where a rule for a state of the same element moves it or the page
 moves it on load or scroll (vault.motion-base). In the flash check's films no
 part, however small, may flicker faster than its rate past its luminance or
 red limits (vault.flicker-contrast). Each repeating CSS or script animation
@@ -955,8 +954,11 @@ ADVANCE_JS = (
     "async ([ms, stride]) => {"
     + CLOCK_JS
     + " if (!stride) return runPastPageErrors(ms);"
-    + " for (let gone = 0; gone < ms; gone += stride)"
-    + " await clock.fastForward(stride).catch(() => {}); }"
+    + f" const look = {page_reading.REWRITE_SPAN_MS};"
+    + " for (let gone = 0; gone < ms; gone += stride) {"
+    + " await clock.fastForward(stride).catch(() => {});"
+    + " if (performance.now() - window.__motionLog.movedAt >= stride) continue;"
+    + " await runPastPageErrors(look); gone += look; } }"
 )
 
 HUNG_LOADING = "it hung loading on a stopped clock"

@@ -1800,13 +1800,16 @@ def quick_load():
 
 
 class ClockedLoad(unittest.TestCase):
-    def read(self, browser, script, style=""):
-        page = f"<style>{style}</style><p>On</p><script>{script}</script>"
-        at = types.SimpleNamespace(
+    def showing(self, page, **also):
+        return types.SimpleNamespace(
             url=f"data:text/html,{page}",
             timeout=flow.runner.LOAD_TIMEOUT_MS,
             viewport_size={"width": 800, "height": 600},
+            **also,
         )
+
+    def read(self, browser, script, style=""):
+        at = self.showing(f"<style>{style}</style><p>On</p><script>{script}</script>")
         got = flow.swept_answers(
             flow.Opener(browser, at), at, {}, None, checks=[flow.motion_base_load]
         )
@@ -1819,21 +1822,30 @@ class ClockedLoad(unittest.TestCase):
             f" }}, {ms});"
         )
 
-    def easing(self, ms=400):
+    def easing(self, ms=400, at="100 * gone"):
         return (
             "const from = performance.now(), step = () => {"
             f" const gone = Math.min(1, (performance.now() - from) / {ms});"
-            " document.querySelector('p').style.transform = `translateX(${100 * gone}px)`;"
+            f" document.querySelector('p').style.transform = `translateX(${{{at}}}px)`;"
             " if (gone < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);"
         )
 
     def test_an_animated_advance_is_faulted_however_slow_and_a_cut_is_not_1119(self):
         part = "const p = document.querySelector('p'); let n = 0;"
+        lasting = (
+            "p.style.transform = `translateX(${100 * (++n % 3)}px)`;"
+            " p.addEventListener('transitionend',"
+            " () => { p.style.transitionDuration = '0ms'; }, { once: true });"
+        )
         moves = {
             "eased": self.easing(),
             "animated": "p.animate([{ transform: 'none' },"
             " { transform: 'translateX(100px)' }], 400);",
             "cut": "p.style.transform = `translateX(${100 * (++n % 3)}px)`;",
+            "transitioned": "p.style.transition = 'transform 0.4s';"
+            " p.style.transform = `translateX(${100 * (++n % 3)}px)`;",
+            "transitioned then reset": f"{lasting} p.style.transitionDuration = '300ms';",
+            "cut in under a frame": f"{lasting} p.style.transitionDuration = '1ms';",
         }
         cases = [(how, ms) for how in moves for ms in (2000, 5000, 10000)]
         with flow.runner.chromium() as browser:
@@ -1841,28 +1853,31 @@ class ClockedLoad(unittest.TestCase):
                 with self.subTest(how=how, every_ms=ms):
                     script = f"{part} setInterval(() => {{ {moves[how]} }}, {ms});"
                     faults = self.read(browser, script).faults
-                    self.assertEqual(len(faults), int(how != "cut" or ms == 100))
+                    self.assertEqual(len(faults), int("cut" not in how or ms == 100))
 
     def test_a_short_slide_is_faulted_whenever_it_starts_1119(self):
+        whole = "Math.round({} * (1 - 2 ** (-10 * gone)))"
+        slides = {
+            "even": self.easing(200),
+            "whole pixels": self.easing(200, whole.format(100)),
+            "a few whole pixels": self.easing(300, whole.format(24)),
+        }
+        cases = [(how, late) for how in slides for late in range(0, 1000, 50)]
         with flow.runner.chromium() as browser:
-            at = types.SimpleNamespace(
-                url="data:text/html,<p>On</p>",
-                timeout=flow.runner.LOAD_TIMEOUT_MS,
-                viewport_size={"width": 800, "height": 600},
-            )
+            at = self.showing("<p>On</p>")
             opener = flow.Opener(browser, at)
             load = flow.motion_base_load(opener, at, {}, None)
             load.advance(motion_access.DWELL_MS)
-            for slides, late in enumerate(range(0, 1000, 25), 1):
-                with self.subTest(late_ms=late):
+            for moved, (how, late) in enumerate(cases, 1):
+                with self.subTest(how=how, late_ms=late):
                     load.page.evaluate(
                         "() => { const p = document.createElement('p');"
                         " document.querySelector('p').replaceWith(p);"
-                        f" setTimeout(() => {{ {self.easing(200)} }}, {late}); }}"
+                        f" setTimeout(() => {{ {slides[how]} }}, {late}); }}"
                     )
                     load.advance(1500, motion_access.STRIDE_MS)
                     found = load.last(load.page)["scripted"]
-                    self.assertEqual(len(found), slides)
+                    self.assertEqual(len(found), moved)
             opener.close()
 
     def test_real_waiting_adds_no_page_time_1119(self):
@@ -1873,9 +1888,11 @@ class ClockedLoad(unittest.TestCase):
         slowed = unittest.mock.patch.object(
             Page, "wait_for_timeout", lambda page, ms: wait(page, ms + 1500)
         )
-        seldom = f"setInterval(() => {{ {self.easing()} }}, 13000);"
         with flow.runner.chromium() as browser, slowed:
-            self.assertEqual(self.read(browser, seldom).faults, [])
+            for every_ms, faults in ((10000, 1), (13000, 0)):
+                with self.subTest(every_ms=every_ms):
+                    slide = f"setInterval(() => {{ {self.easing()} }}, {every_ms});"
+                    self.assertEqual(len(self.read(browser, slide).faults), faults)
 
     def test_a_part_moved_at_each_scroll_stop_is_faulted_1119(self):
         drifting = (
@@ -1887,10 +1904,13 @@ class ClockedLoad(unittest.TestCase):
             self.assertEqual(len(self.read(browser, drifting).faults), 1)
 
     def test_a_page_whose_own_timer_throws_is_still_read_1111(self):
-        broken = "setTimeout(() => { null.x }, 50);"
+        slide = f"setInterval(() => {{ {self.easing()} }}, 9000);"
         with flow.runner.chromium() as browser:
-            got = self.read(browser, broken + self.moving_every(200))
-        self.assertEqual((len(got.faults), got.unmet), (1, None))
+            for first_ms, moving in ((50, self.moving_every(200)), (6000, slide)):
+                with self.subTest(first_throws_ms=first_ms):
+                    broken = f"setInterval(() => {{ null.x }}, {first_ms});"
+                    got = self.read(browser, broken + moving)
+                    self.assertEqual((len(got.faults), got.unmet), (1, None))
 
     def test_a_page_that_hangs_on_a_stopped_clock_keeps_its_style_faults_1111(self):
         moving = "p { transition: transform 1s; } p:hover { transform: scale(2); }"
@@ -1904,12 +1924,7 @@ class ClockedLoad(unittest.TestCase):
             "<div class=c style='overflow:hidden;width:300px;height:99px'></div>"
             f"<script>{script}</script>"
         )
-        at = types.SimpleNamespace(
-            url=f"data:text/html,{page}",
-            timeout=flow.runner.LOAD_TIMEOUT_MS,
-            viewport_size={"width": 800, "height": 600},
-            parts={"carousel": ".c"},
-        )
+        at = self.showing(page, parts={"carousel": ".c"})
         values = {"carousel": {"least": 5, "wps": 3, "phone": 600, "watch": 6}}
         opener = flow.Opener(browser, at)
         try:
