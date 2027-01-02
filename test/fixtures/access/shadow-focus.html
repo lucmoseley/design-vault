@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>shadow focus</title>
+<style>
+  body { margin: 0; padding: 80px 24px 24px; background: #fff; color: #222; font: 20px sans-serif }
+  div { margin: 30px 0; height: 40px }
+  .painted { background: #eee }
+  #bar { position: fixed; left: 0; right: 0; top: 0; margin: 0; height: 60px; background: #222 }
+  #clear { position: absolute; left: 0; width: 100%; margin: -70px 0 0; height: 40px }
+</style></head><body><main>
+<div id="under-bar" style="position:absolute;top:10px;margin:0"></div>
+<div id="open"></div>
+<div class="painted"><div id="through"></div></div>
+<div id="covered"></div>
+<div id="glazed"></div><div id="clear"></div>
+<div id="bar"></div>
+<script>
+  const root = (id, html) => { document.getElementById(id).attachShadow({ mode: 'open' }).innerHTML =
+    `<style>a { color: #222; outline-offset: 2px } a:focus-visible { outline: 3px solid #0645ad }</style>${html}`; };
+  root('under-bar', '<a id="a-under-bar" href="#a">under the bar</a>');
+  root('open', '<a id="a-open" href="#b">in the open</a>');
+  root('through', '<a id="a-through" href="#c" style="pointer-events:none">clicks pass through</a>');
+  root('covered', '<div style="position:relative"><a id="a-covered" href="#d">under a cover</a><span style="position:absolute;inset:0 auto auto 0;width:300px;height:40px;background:#222"></span></div>');
+  root('glazed', '<a id="a-glazed" href="#e">under clear glass</a>');
+</script>
+</main></body></html>
